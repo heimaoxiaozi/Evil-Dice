@@ -204,7 +204,7 @@ namespace DiceCombat
         {
             if (_impacted || Body == null || Body.isKinematic) return;
             float v = c.relativeVelocity.magnitude;
-            if (v < 2.5f) return;
+            if (v < 2f) return;   // 从 3 米高落下约 7~8 m/s
             _impacted = true;
             onImpact?.Invoke(this, c.contactCount > 0 ? c.GetContact(0).point : transform.position, v);
         }

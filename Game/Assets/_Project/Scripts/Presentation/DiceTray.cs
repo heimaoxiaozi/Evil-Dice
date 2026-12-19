@@ -115,14 +115,37 @@ namespace DiceCombat
             t.Apply(); return _puff = MakeSprite(t);
         }
 
+        /// 掉落中的骰子在地上的影子：越接近地面越小、越深。
+        IEnumerator FallShadow(DieView d)
+        {
+            var go = new GameObject("FallShadow");
+            go.transform.rotation = Quaternion.Euler(90, 0, 0);
+            var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = Puff();
+            float t = 0;
+            while (d && !d.Body.isKinematic && t < 3f)
+            {
+                t += Time.deltaTime;
+                var p = d.transform.position;
+                float h = Mathf.Clamp01((p.y - transform.position.y - .45f) / 3f);   // 0 = 落地，1 = 最高
+                go.transform.position = new Vector3(p.x, transform.position.y + .015f, p.z);
+                go.transform.localScale = Vector3.one * Mathf.Lerp(1.1f, 2.6f, h);
+                sr.color = new Color(0, 0, 0, Mathf.Lerp(.75f, .18f, h));
+                if (h < .02f && t > .3f) break;
+                yield return null;
+            }
+            float f = 0; var c0 = sr.color;
+            while (f < .25f) { f += Time.deltaTime; sr.color = new Color(0, 0, 0, c0.a * (1 - f / .25f)); yield return null; }
+            Destroy(go);
+        }
+
         float _lastLand;
         void Impact(DieView d, Vector3 p, float v)
         {
-            float k = Mathf.Clamp01((v - 2.5f) / 6f);
+            float k = Mathf.Clamp01((v - 2f) / 6f);
             if (Time.time - _lastLand > .07f) { sfx?.Land(); _lastLand = Time.time; }
-            StartCoroutine(RingFx(new Vector3(p.x, transform.position.y + .02f, p.z), .8f + k * .9f));
-            for (int i = 0; i < 6; i++) StartCoroutine(PuffFx(new Vector3(p.x, transform.position.y + .1f, p.z)));
-            Shake(.05f + k * .07f);
+            StartCoroutine(RingFx(new Vector3(p.x, transform.position.y + .02f, p.z), .5f + k * .5f));
+            for (int i = 0; i < 4; i++) StartCoroutine(PuffFx(new Vector3(p.x, transform.position.y + .1f, p.z)));
+            Shake(.03f + k * .05f);
         }
         IEnumerator RingFx(Vector3 p, float size)
         {
@@ -228,18 +251,23 @@ namespace DiceCombat
             int nMine = 0, nFoe = 0;
             foreach (var d in which) if (d.isEnemy) nFoe++; else nMine++;
             int kMine = 0, kFoe = 0;
+            int order = 0;
             foreach (var d in which)
             {
+                // 一颗接一颗落下，看得出是从上面掉的
+                if (order++ > 0) yield return new WaitForSeconds(.12f);
                 d.Body.isKinematic = false;
                 int cnt = d.isEnemy ? nFoe : nMine, k = d.isEnemy ? kFoe++ : kMine++;
                 // 从天而降：落在自己那一边（他：金线上方，你：金线下方）
                 float x = -1.5f + 3f * (cnt == 1 ? 0.5f : k / (float)(cnt - 1)) + UnityEngine.Random.Range(-.25f, .25f);
                 float z = (d.isEnemy ? FoeZ : PlayerZ) + UnityEngine.Random.Range(-.3f, .3f);
                 d.ResetImpact();
-                d.transform.position = transform.TransformPoint(new Vector3(x, 4.6f + UnityEngine.Random.Range(0, .6f), z));
+                // 起点在镜头看得到的高度，慢一点落下（约 0.8 秒）
+                d.transform.position = transform.TransformPoint(new Vector3(x, 3.1f + UnityEngine.Random.Range(0, .35f), z));
                 d.transform.rotation = UnityEngine.Random.rotationUniform;
-                d.Body.linearVelocity = new Vector3(UnityEngine.Random.Range(-.6f, .6f), -7f, UnityEngine.Random.Range(-.4f, .4f));
-                d.Body.angularVelocity = UnityEngine.Random.insideUnitSphere * 16f;
+                d.Body.linearVelocity = new Vector3(UnityEngine.Random.Range(-.4f, .4f), -1.2f, UnityEngine.Random.Range(-.3f, .3f));
+                d.Body.angularVelocity = UnityEngine.Random.insideUnitSphere * 10f;
+                StartCoroutine(FallShadow(d));
             }
             yield return WaitSettle(which);
             Rescue(which);
