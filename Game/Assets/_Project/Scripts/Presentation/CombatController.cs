@@ -191,12 +191,14 @@ namespace DiceCombat
             ui.SetEnemy(_m.enemy, _m.enemyHp, _m.enemyArmor);
             ui.SetPlayer(_m.hp, _m.maxHp);
             string order = _m.playerFirst ? "你先手" : "他先手";
-            if (_m.enemyStunned) ui.SetIntent("他倒在地上，这回合不能行动");
-            else if (!_enemyRolled) ui.SetIntent($"{order} · 他还没掷骰");
+            if (_m.enemyStunned) ui.SetIntent("倒地", "他这回合不能行动");
+            else if (!_enemyRolled) ui.SetIntent(order, "他还没掷骰");
             else
             {
                 var vals = tray.Foes.Select(f => _smash.ContainsValue(f.index) ? "<color=#7a6a55>✕</color>" : f.TopFace.value.ToString());
-                ui.SetIntent($"{order} · 掷出 {string.Join(" ", vals)} → {CombatModel.IntentText(_m.Current)}");
+                var it = _m.Current;
+                string detail = !string.IsNullOrEmpty(it.formula) ? it.formula : CombatModel.IntentText(it);
+                ui.SetIntent(CombatModel.IntentHead(it), $"{order} · 掷出 {string.Join(" ", vals)}\n{detail}");
             }
             ui.SetNext(_m.seeNext ? "窥视：下回合先手骰 +3" : "");
         }

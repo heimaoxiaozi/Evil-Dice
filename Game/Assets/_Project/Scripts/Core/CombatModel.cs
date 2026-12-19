@@ -46,6 +46,15 @@ namespace DiceCombat
             return $"{it.name}（护甲 +{it.armor}，回血 {it.heal}）";
         }
 
+        /// 意图卡的大字：招式 + 伤害（例如「抓挠 7」「横扫 4×3」「举盾 +8」）。
+        public static string IntentHead(IntentDef it)
+        {
+            if (it.kind == IntentKind.Attack) return $"{it.name} {it.damage}{(it.hits > 1 ? "×" + it.hits : "")}";
+            if (it.kind == IntentKind.Defend) return $"{it.name} +{it.armor}";
+            if (it.armor > 0 || it.heal > 0) return $"{it.name}";
+            return it.name;
+        }
+
         public int TotalIncoming(IntentDef it) => it.kind == IntentKind.Attack ? it.damage * Mathf.Max(1, it.hits) : 0;
 
         public class Result

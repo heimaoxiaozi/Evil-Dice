@@ -34,6 +34,14 @@ namespace DiceCombat
             if (floorMat) floorMat.SetColor("_BaseColor", new Color(.085f, .07f, .055f));   // 暗地面，让两边的光和金线显出来
             if (wallMat) wallMat.SetColor("_BaseColor", new Color(.29f, .2f, .14f));
 
+            // 灯光：主光压暗，让两根蜡烛的暖光成为主角；拿掉偏紫的轮廓光
+            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            {
+                if (l.type == LightType.Directional) { l.intensity = 0.8f; l.color = new Color(1f, .85f, .68f); }
+                else if (l.name == "Rim Light") l.enabled = false;
+            }
+            RenderSettings.ambientLight = new Color(.13f, .11f, .1f);
+
             var tray = new GameObject("DiceTray").AddComponent<DiceTray>();
             tray.sfx = sfx;
             tray.Build(floorMat, wallMat);

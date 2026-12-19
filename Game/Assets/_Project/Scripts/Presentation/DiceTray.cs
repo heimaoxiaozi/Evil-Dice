@@ -26,10 +26,26 @@ namespace DiceCombat
             Box("Floor", new Vector3(0, -0.1f, 0), new Vector3(halfWidth * 2 + 0.4f, 0.2f, halfDepth * 2 + 0.4f), null, false);
             Box("Ground", new Vector3(0, -0.16f, 0.6f), new Vector3(18f, 0.1f, 16f), floorMat, true);   // 看得到的地面，铺满整个画面
 
-            // 两块地盘铺满整个画面，纯色，不再由浅到深
-            Flat("FoeZone", Zone(new Color(.36f, .08f, .06f)), new Vector3(0, .005f, MidZ + 5f), new Vector2(24f, 10f));
-            Flat("MyZone", Zone(new Color(.45f, .3f, .13f)), new Vector3(0, .005f, MidZ - 5f), new Vector2(24f, 10f));
-            Flat("GoldLine", Dash(), new Vector3(0, .01f, MidZ), new Vector2(24f, .09f));
+            // 两块地盘：旧石板（会被烛光照亮），他那边偏暗红、你那边偏暖褐；中间一道嵌进石头的铜条
+            var stone = Resources.Load<Texture2D>("Floor/stone");
+            if (stone != null && floorMat != null)
+            {
+                StoneSlab("FoeZone", floorMat, stone, new Color(.62f, .3f, .27f), new Vector3(0, .004f, MidZ + 5f));
+                StoneSlab("MyZone", floorMat, stone, new Color(.78f, .6f, .42f), new Vector3(0, .004f, MidZ - 5f));
+                var cu = new Material(floorMat); cu.mainTexture = null;
+                cu.SetColor("_BaseColor", new Color(.72f, .46f, .2f)); cu.SetFloat("_Metallic", .85f); cu.SetFloat("_Smoothness", .65f);
+                Box("CopperLine", new Vector3(0, .012f, MidZ), new Vector3(24f, .025f, .07f), cu, true);
+                var cuCol = transform.Find("CopperLine")?.GetComponent<Collider>(); if (cuCol) Destroy(cuCol);   // 铜条只是装饰，不挡骰子
+            }
+            else
+            {
+                Flat("FoeZone", Zone(new Color(.36f, .08f, .06f)), new Vector3(0, .005f, MidZ + 5f), new Vector2(24f, 10f));
+                Flat("MyZone", Zone(new Color(.45f, .3f, .13f)), new Vector3(0, .005f, MidZ - 5f), new Vector2(24f, 10f));
+                Flat("GoldLine", Dash(), new Vector3(0, .01f, MidZ), new Vector2(24f, .09f));
+            }
+            // 两根蜡烛：左上、右下，暖光只照亮骰子落点
+            Candle(new Vector3(-2.7f, 1.5f, 2.1f));
+            Candle(new Vector3(2.7f, 1.5f, -2.2f));
             // 小字贴在金线两边的右角，不挡骰子
             // 地盘名字放在各自那块的左边角落，不压金线、不挡骰子
             FloorText("他的地盘", new Vector3(-2.35f, .02f, 2.15f), new Color(1f, .45f, .35f, .32f));
@@ -44,6 +60,29 @@ namespace DiceCombat
         }
 
         // —— 场地小工具 ——
+        void StoneSlab(string n, Material floorMat, Texture2D tex, Color tint, Vector3 pos)
+        {
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            q.name = n; Destroy(q.GetComponent<Collider>());
+            q.transform.SetParent(transform, false);
+            q.transform.localPosition = pos;
+            q.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            q.transform.localScale = new Vector3(24f, 10f, 1f);
+            var m = new Material(floorMat);
+            m.mainTexture = tex; m.SetTexture("_BaseMap", tex);
+            m.mainTextureScale = new Vector2(24f / 2.6f, 10f / 2.6f); m.SetTextureScale("_BaseMap", new Vector2(24f / 2.6f, 10f / 2.6f));
+            m.SetColor("_BaseColor", tint); m.SetFloat("_Smoothness", .12f); m.SetFloat("_Metallic", 0f);
+            q.GetComponent<Renderer>().sharedMaterial = m;
+            q.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        void Candle(Vector3 pos)
+        {
+            var l = new GameObject("Candle").AddComponent<Light>();
+            l.transform.SetParent(transform, false); l.transform.localPosition = pos;
+            l.type = LightType.Point; l.color = new Color(1f, .75f, .43f); l.intensity = 7f; l.range = 6f;
+            l.shadows = LightShadows.None;
+            l.gameObject.AddComponent<CandleFlicker>();
+        }
         static Sprite MakeSprite(Texture2D t) { t.wrapMode = TextureWrapMode.Clamp; return Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f), t.width); }
 
         /// 边缘渐淡的色块（地盘的光）。
@@ -412,5 +451,13 @@ namespace DiceCombat
             }
             for (int i = 0; i < list.Count; i++) if (list[i]) list[i].transform.position = start[i];
         }
+    }
+
+    /// 烛光轻轻闪动。
+    public class CandleFlicker : MonoBehaviour
+    {
+        Light _l; float _base, _seed;
+        void Awake() { _l = GetComponent<Light>(); _base = _l.intensity; _seed = UnityEngine.Random.value * 100f; }
+        void Update() { _l.intensity = _base * (0.9f + 0.1f * Mathf.PerlinNoise(_seed, Time.time * 2.2f)); }
     }
 }

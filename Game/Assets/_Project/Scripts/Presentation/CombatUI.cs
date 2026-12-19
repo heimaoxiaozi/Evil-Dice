@@ -11,19 +11,24 @@ namespace DiceCombat
     {
         public const float TopFrac = 0.30f, BottomFrac = 0.30f;   // 上下面板占屏幕的比例，中间留给 3D 骰盘
 
-        // Darkest Dungeon 风：土褐、旧羊皮、墨黑；红色只给血和危险，金色只给招式
-        static readonly Color Bg = new Color(0.165f, 0.125f, 0.094f, 1f);
-        static readonly Color Btn = new Color(0.5f, 0.36f, 0.24f);       // 木牌
-        static readonly Color Blood = new Color(0.62f, 0.16f, 0.11f);    // 红木牌 / 血
-        static readonly Color Gold = new Color(0.88f, 0.72f, 0.35f);
-        static readonly Color Txt = new Color(0.88f, 0.81f, 0.64f);      // 旧羊皮色
-        static readonly Color Muted = new Color(0.66f, 0.58f, 0.42f);
+        // 精致化配色（5 色）：深黑底、羊皮黄、警示红、友方绿、文字白金；外加木色按钮
+        static readonly Color Bg = new Color32(0x1A, 0x17, 0x14, 0xFF);
+        static readonly Color Parch = new Color32(0xDC, 0xCB, 0xAA, 0xFF);
+        static readonly Color Blood = new Color32(0x8E, 0x2A, 0x25, 0xFF);     // 警示红（血条、出招）
+        static readonly Color Green = new Color32(0x4D, 0x8B, 0x61, 0xFF);
+        static readonly Color Txt = new Color32(0xE1, 0xD6, 0xC1, 0xFF);
+        static readonly Color Muted = new Color32(0x7F, 0x75, 0x63, 0xFF);
+        static readonly Color Btn = new Color32(0x3A, 0x2C, 0x1E, 0xFF);       // 深木
+        static readonly Color Gold = Parch;
         static readonly Color Ink = new Color(0.07f, 0.05f, 0.03f);
+        // 字号 3 级
+        const int L1 = 46, L2 = 32, L3 = 26;
 
         public RectTransform root;
         Text _eName, _eFloor, _eHp, _eArmor, _intent, _trait, _next, _pHp, _hint, _preview, _log, _core;
         Image _eBar, _pBar, _portrait, _portraitBg, _flash;
-        Text _portraitHolder, _narr;
+        Text _portraitHolder, _narr, _intentHead, _logText;
+        Image _logTag;
         RectTransform _buttons, _modal, _modalBody, _floatLayer;
         readonly List<Button> _btnPool = new List<Button>();
         public Action onRules, onPortrait;
@@ -43,52 +48,67 @@ namespace DiceCombat
 
             // —— 上：敌人 ——
             var top = UIKit.Panel("Top", root, Bg, false).rectTransform; UIKit.Anchor(top, 0, 1 - TopFrac, 1, 1);
-            _eName = UIKit.Label("Name", top, "", 46, Txt, TextAnchor.UpperLeft); UIKit.Anchor(_eName.rectTransform, .04f, .82f, .6f, .97f);
-            _eFloor = UIKit.Label("Floor", top, "", 28, Muted, TextAnchor.UpperRight); UIKit.Anchor(_eFloor.rectTransform, .5f, .84f, .96f, .96f);
-            _eBar = Bar(top, .04f, .76f, .78f, .8f, new Color(.75f, .27f, .23f));
-            _eHp = UIKit.Label("Hp", top, "", 28, Txt, TextAnchor.MiddleRight); UIKit.Anchor(_eHp.rectTransform, .78f, .73f, .96f, .83f);
-            _eArmor = UIKit.Label("Armor", top, "", 28, new Color(.6f, .72f, .9f), TextAnchor.MiddleLeft); UIKit.Anchor(_eArmor.rectTransform, .04f, .66f, .4f, .74f);
-            _portraitBg = UIKit.InkPanel("PortraitBg", top, new Color(.23f, .18f, .13f, 1f)); UIKit.Anchor(_portraitBg.rectTransform, .3f, .28f, .7f, .74f);
-            _portrait = UIKit.Panel("Portrait", _portraitBg.transform, new Color(1, 1, 1, 0), false); UIKit.Stretch(_portrait.rectTransform, 14, 0, 14, 14);
+            _eName = UIKit.Label("Name", top, "", L1, Txt, TextAnchor.MiddleLeft); UIKit.Anchor(_eName.rectTransform, .04f, .84f, .6f, .97f);
+            _eFloor = UIKit.Label("Floor", top, "", L3, Muted, TextAnchor.MiddleRight); UIKit.Anchor(_eFloor.rectTransform, .5f, .86f, .84f, .96f);
+            var rules = UIKit.MakeButton("Rules", top, "?", null, Btn, Parch, () => onRules?.Invoke()); UIKit.Anchor((RectTransform)rules.transform, .86f, .85f, .96f, .97f);
+            rules.GetComponentInChildren<Text>().fontSize = L2; rules.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleCenter;
+            Stretch0(rules.GetComponentInChildren<Text>().rectTransform);
+            (_eBar, _eHp) = ThickBar(top, .04f, .72f, .96f, .8f, Blood);
+            _eArmor = UIKit.Label("Armor", top, "", L3, new Color(.62f, .74f, .9f), TextAnchor.MiddleLeft); UIKit.Anchor(_eArmor.rectTransform, .04f, .64f, .5f, .71f);
+
+            // 立绘在左，意图卡在右（羊皮纸：大字招式 + 小字算式）
+            _portraitBg = UIKit.InkPanel("PortraitBg", top, new Color(.23f, .18f, .13f, 1f)); UIKit.Anchor(_portraitBg.rectTransform, .04f, .1f, .36f, .63f);
+            _portrait = UIKit.Panel("Portrait", _portraitBg.transform, new Color(1, 1, 1, 0), false); UIKit.Stretch(_portrait.rectTransform, 12, 0, 12, 12);
             _portrait.preserveAspect = true;
-            _portraitHolder = UIKit.Label("Holder", _portraitBg.transform, "", 30, Muted); UIKit.Stretch(_portraitHolder.rectTransform);
+            _portraitHolder = UIKit.Label("Holder", _portraitBg.transform, "", L3, Muted); UIKit.Stretch(_portraitHolder.rectTransform);
             UIKit.Frame(_portraitBg.transform, Color.white, 10f, 1.1f);
             _portraitBg.raycastTarget = true;   // 点立绘 → 看招式表
             var pbtn = _portraitBg.gameObject.AddComponent<Button>(); pbtn.transition = Selectable.Transition.None;
             pbtn.onClick.AddListener(() => onPortrait?.Invoke());
-            var intentImg = UIKit.Panel("IntentBox", top, new Color(0, 0, 0, .75f));   // 羊皮布条
-            if (UIKit.Banner != null) { intentImg.sprite = UIKit.Banner; intentImg.type = Image.Type.Sliced; intentImg.color = Color.white; }
-            var intentBox = intentImg.rectTransform; UIKit.Anchor(intentBox, .06f, .115f, .94f, .265f);
-            _intent = UIKit.Label("Intent", intentBox, "", 36, UIKit.Banner != null ? new Color(.36f, .07f, .05f) : new Color(1f, .62f, .52f)); UIKit.Stretch(_intent.rectTransform, 40, 0, 40, 0);
-            _intent.fontSize = 28; _intent.verticalOverflow = VerticalWrapMode.Overflow;   // 不用 Best Fit：中文字体 + Best Fit 会让字体贴图无限重建（网页版爆栈）
-            _trait = UIKit.Label("Trait", top, "", 24, new Color(.8f, .63f, .76f)); UIKit.Anchor(_trait.rectTransform, .04f, .0f, .96f, .07f);
-            _next = UIKit.Label("Next", top, "", 24, Muted); UIKit.Anchor(_next.rectTransform, .04f, .06f, .96f, .12f);
+            _trait = UIKit.Label("Trait", top, "", 22, Muted); UIKit.Anchor(_trait.rectTransform, .02f, .0f, .38f, .09f);
+
+            var card = UIKit.Panel("IntentCard", top, Parch, false);
+            var cardRt = card.rectTransform; UIKit.Anchor(cardRt, .39f, .1f, .96f, .63f);
+            card.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .8f);
+            _intentHead = UIKit.Label("IntentHead", cardRt, "", L1, new Color(.48f, .1f, .08f), TextAnchor.MiddleLeft); UIKit.Anchor(_intentHead.rectTransform, .06f, .48f, .96f, .92f);
+            _intent = UIKit.Label("Intent", cardRt, "", L3, new Color(.3f, .22f, .14f), TextAnchor.UpperLeft); UIKit.Anchor(_intent.rectTransform, .06f, .05f, .96f, .48f);
+            _intent.verticalOverflow = VerticalWrapMode.Overflow;   // 不用 Best Fit：中文字体 + Best Fit 会让字体贴图无限重建（网页版爆栈）
+            _next = UIKit.Label("Next", top, "", 22, Muted); UIKit.Anchor(_next.rectTransform, .39f, .0f, .96f, .09f);
 
             // —— 下：你 ——
             var bot = UIKit.Panel("Bottom", root, Bg, false).rectTransform; UIKit.Anchor(bot, 0, 0, 1, BottomFrac);
-            _preview = UIKit.Label("Preview", bot, "", 34, Gold); UIKit.Anchor(_preview.rectTransform, .03f, .86f, .97f, .99f);
-            var you = UIKit.Label("You", bot, "<b>你</b>", 36, Txt, TextAnchor.MiddleLeft); UIKit.Anchor(you.rectTransform, .04f, .77f, .12f, .86f);
-            _pBar = Bar(bot, .13f, .8f, .78f, .83f, new Color(.43f, .68f, .48f));
-            _pHp = UIKit.Label("PHp", bot, "", 28, Txt, TextAnchor.MiddleRight); UIKit.Anchor(_pHp.rectTransform, .78f, .77f, .96f, .86f);
-            _hint = UIKit.Label("Hint", bot, "", 27, Muted, TextAnchor.UpperLeft); UIKit.Anchor(_hint.rectTransform, .04f, .5f, .96f, .76f);
-            _buttons = UIKit.Rect("Buttons", bot); UIKit.Anchor(_buttons, .03f, .18f, .97f, .48f);
-            var hl = _buttons.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 16; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
-            _core = UIKit.Label("Core", bot, "", 26, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(_core.rectTransform, .04f, .03f, .78f, .15f);
-            var rules = UIKit.MakeButton("Rules", bot, "规则", null, Btn, Gold, () => onRules?.Invoke()); UIKit.Anchor((RectTransform)rules.transform, .8f, .03f, .97f, .15f);
-            rules.GetComponentInChildren<Text>().fontSize = 30;
+            _preview = UIKit.Label("Preview", bot, "", L2, Parch); UIKit.Anchor(_preview.rectTransform, .03f, .87f, .97f, .99f);
+            (_pBar, _pHp) = ThickBar(bot, .04f, .76f, .96f, .85f, Green);
+            _hint = UIKit.Label("Hint", bot, "", L3, Muted, TextAnchor.UpperLeft); UIKit.Anchor(_hint.rectTransform, .04f, .5f, .96f, .74f);
+            _buttons = UIKit.Rect("Buttons", bot); UIKit.Anchor(_buttons, .04f, .23f, .96f, .46f);
+            var hl = _buttons.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 24; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
+            _core = UIKit.Label("Core", bot, "", L3, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(_core.rectTransform, .04f, .03f, .96f, .17f);
 
-            // —— 中：战斗记录（浮在骰盘上方）——
-            // 战斗记录放在下面板（跟提示同一格），不再压在骰子上
-            _log = UIKit.Label("Log", bot, "", 24, Txt, TextAnchor.UpperLeft);
-            UIKit.Anchor(_log.rectTransform, .04f, .5f, .96f, .76f);
-            _log.fontSize = 24;
-            _log.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
+            // 战斗记录：不再常驻一大段，改成骰盘下方浮出的一张羊皮纸条，几秒后淡掉
+            _log = UIKit.Label("Log", bot, "", L3, Txt, TextAnchor.UpperLeft);
+            UIKit.Anchor(_log.rectTransform, .04f, .5f, .96f, .74f);
+            _log.enabled = false;
+            _logTag = UIKit.Panel("LogTag", root, Parch, false);
+            UIKit.Anchor(_logTag.rectTransform, .1f, BottomFrac + .01f, .9f, BottomFrac + .085f);
+            _logText = UIKit.Label("LogText", _logTag.transform, "", L3, new Color(.25f, .17f, .1f)); UIKit.Stretch(_logText.rectTransform, 24, 6, 24, 6);
+            _logTag.gameObject.SetActive(false);
 
             // 旁白（骰盘上方，斜体，过一会淡掉）
-            _narr = UIKit.Label("Narration", root, "", 30, Muted, TextAnchor.MiddleCenter);
+            _narr = UIKit.Label("Narration", root, "", L3, Muted, TextAnchor.MiddleCenter);
             _narr.fontStyle = FontStyle.Italic;
-            UIKit.Anchor(_narr.rectTransform, .05f, 1 - TopFrac - .055f, .95f, 1 - TopFrac - .005f);
+            UIKit.Anchor(_narr.rectTransform, .05f, 1 - TopFrac - .05f, .95f, 1 - TopFrac - .005f);
             _narr.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
+
+            // 骰盘四周压暗（烛光感）
+            var vigTex = Resources.Load<Texture2D>("UI/vignette");
+            if (vigTex != null)
+            {
+                var vig = UIKit.Panel("Vignette", root, Color.white, false);
+                vig.sprite = Sprite.Create(vigTex, new Rect(0, 0, vigTex.width, vigTex.height), new Vector2(.5f, .5f));
+                UIKit.Anchor(vig.rectTransform, 0, BottomFrac, 1, 1 - TopFrac);
+                vig.transform.SetSiblingIndex(0);
+                vig.transform.SetSiblingIndex(2);   // 在上下面板之后、文字之前
+            }
 
             _floatLayer = UIKit.Rect("Floats", root); UIKit.Stretch(_floatLayer);
             _flash = UIKit.Panel("Flash", root, new Color(1, 1, 1, 0), false); UIKit.Stretch(_flash.rectTransform);
@@ -109,6 +129,20 @@ namespace DiceCombat
             _modal.gameObject.SetActive(false);
         }
 
+        static void Stretch0(RectTransform r) { r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero; }
+
+        /// 粗血条：木框 + 暗槽 + 填色，数字在正中间。
+        (Image fill, Text label) ThickBar(RectTransform parent, float x0, float y0, float x1, float y1, Color c)
+        {
+            var frame = UIKit.Panel("BarFrame", parent, new Color32(0x5A, 0x43, 0x30, 0xFF), false); UIKit.Anchor(frame.rectTransform, x0, y0, x1, y1);
+            var slot = UIKit.Panel("Slot", frame.transform, new Color(.08f, .06f, .05f), false); UIKit.Stretch(slot.rectTransform, 5, 5, 5, 5);
+            var fill = UIKit.Panel("Fill", slot.transform, c, false); UIKit.Stretch(fill.rectTransform, 0, 0, 0, 0);
+            fill.type = Image.Type.Filled; fill.sprite = null; fill.fillMethod = Image.FillMethod.Horizontal;
+            var t = UIKit.Label("Num", frame.transform, "", L3, Txt); UIKit.Stretch(t.rectTransform);
+            t.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
+            return (fill, t);
+        }
+
         Image Bar(RectTransform parent, float x0, float y0, float x1, float y1, Color c)
         {
             var bg = UIKit.Panel("BarBg", parent, Ink, false); UIKit.Anchor(bg.rectTransform, x0, y0, x1, y1);
@@ -121,9 +155,9 @@ namespace DiceCombat
         public void SetEnemy(EnemyDefinition e, int hp, int armor)
         {
             _eName.text = $"<b>{e.displayName}</b>"; _eFloor.text = e.floorName;
-            _eBar.fillAmount = Mathf.Clamp01(hp / (float)e.maxHp); _eHp.text = $"{Mathf.Max(0, hp)}/{e.maxHp}";
+            _eBar.fillAmount = Mathf.Clamp01(hp / (float)e.maxHp); _eHp.text = $"{Mathf.Max(0, hp)} / {e.maxHp}";
             _eArmor.text = armor > 0 ? $"护甲 {armor}" : "";
-            _trait.text = EnemyDice.TraitShort(e);
+            _trait.text = "点立绘看招式表";
             var pic = e.portrait;
             if (pic == null)   // 还没有正式立绘：用 Resources/Portraits/<id> 的剪影
             {
@@ -133,12 +167,40 @@ namespace DiceCombat
             if (pic) { _portrait.sprite = pic; _portrait.type = Image.Type.Simple; _portrait.preserveAspect = true; _portrait.color = Color.white; _portraitHolder.text = ""; _portraitBg.color = new Color(e.tint.r * .3f + .12f, e.tint.g * .3f + .1f, e.tint.b * .3f + .07f, 1f); }
             else { _portrait.sprite = null; _portrait.color = new Color(1, 1, 1, 0); _portraitBg.color = new Color(e.tint.r * .35f, e.tint.g * .35f, e.tint.b * .35f, 1); _portraitHolder.text = $"<b>{e.displayName}</b>\n<size=22>（立绘位置）</size>"; }
         }
-        public void SetPlayer(int hp, int max) { _pBar.fillAmount = Mathf.Clamp01(hp / (float)max); _pHp.text = $"{Mathf.Max(0, hp)}/{max}"; }
-        public void SetIntent(string s) => _intent.text = s;
+        public void SetPlayer(int hp, int max) { _pBar.fillAmount = Mathf.Clamp01(hp / (float)max); _pHp.text = $"{Mathf.Max(0, hp)} / {max}"; }
+        public void SetIntent(string s) { _intentHead.text = ""; _intent.text = s; }
+        /// 意图卡：大字（招式 + 伤害）+ 小字（谁先手、掷出什么、算式）。
+        public void SetIntent(string head, string sub) { _intentHead.text = head; _intent.text = sub; }
         public void SetNext(string s) => _next.text = s;
         public void SetHint(string s) => _hint.text = s;
         public void SetPreview(string s) => _preview.text = s;
-        public void SetLog(string s) { _log.text = s; _hint.enabled = string.IsNullOrEmpty(s); }
+        Coroutine _logCo;
+        /// 战斗记录：在骰盘下方浮出一张纸条，几秒后淡掉（重要的数字另外会飘字）。
+        public void SetLog(string s)
+        {
+            _log.text = s;
+            if (_logCo != null) StopCoroutine(_logCo);
+            if (string.IsNullOrEmpty(s)) { _logTag.gameObject.SetActive(false); return; }
+            _logCo = StartCoroutine(LogAnim(s));
+        }
+        IEnumerator LogAnim(string s)
+        {
+            var lines = s.Split('\n');
+            _logText.text = string.Join("　", lines);
+            var rt = _logTag.rectTransform;
+            float h = .075f * Mathf.Clamp(lines.Length, 1, 3) / 1.6f + .03f;
+            rt.anchorMin = new Vector2(.06f, BottomFrac + .01f); rt.anchorMax = new Vector2(.94f, BottomFrac + .01f + h);
+            _logTag.gameObject.SetActive(true);
+            float t = 0;
+            while (t < 4.5f)
+            {
+                t += Time.deltaTime;
+                float a = t < .25f ? t / .25f : t > 3.7f ? 1 - (t - 3.7f) / .8f : 1;
+                _logTag.color = new Color(Parch.r, Parch.g, Parch.b, a); _logText.color = new Color(.25f, .17f, .1f, a);
+                yield return null;
+            }
+            _logTag.gameObject.SetActive(false);
+        }
 
         Coroutine _narrCo;
         /// 旁白：骰盘上方出现一句斜体字，几秒后淡掉。
@@ -161,7 +223,11 @@ namespace DiceCombat
             foreach (var b in _btnPool) Destroy(b.gameObject);
             _btnPool.Clear();
             foreach (var b in btns)
-                _btnPool.Add(UIKit.MakeButton("Btn", _buttons, b.text, b.sub, b.primary ? Blood : Btn, Txt, b.act));
+            {
+                var btn = UIKit.MakeButton("Btn", _buttons, b.text, b.sub, b.primary && b.text == "出招" ? Blood : Btn, Txt, b.act);
+                var lab = btn.GetComponentInChildren<Text>(); lab.fontSize = L2;
+                _btnPool.Add(btn);
+            }
         }
 
         // —— 弹窗 ——
@@ -169,8 +235,8 @@ namespace DiceCombat
         {
             foreach (Transform c in _modalBody) Destroy(c.gameObject);
             LastChoices.Clear();
-            AddModalText($"<b>{title}</b>", 44, Txt);
-            if (!string.IsNullOrEmpty(body)) AddModalText(body, 30, Muted);
+            AddModalText($"<b>{title}</b>", L2 + 6, Txt);
+            if (!string.IsNullOrEmpty(body)) AddModalText(body, L3 + 2, new Color(.78f, .71f, .58f));
             foreach (var c in choices)
             {
                 var b = UIKit.MakeButton("Choice", _modalBody, c.text, c.sub, Btn, Txt, c.act);
