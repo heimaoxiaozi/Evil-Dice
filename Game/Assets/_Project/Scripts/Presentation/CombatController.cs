@@ -54,6 +54,7 @@ namespace DiceCombat
             _core = boot.coreDie.Clone();
             _pub.Clear(); _pub.Add(boot.publicDie.Clone()); _pub.Add(boot.publicDie.Clone());
             ui.onRules = ShowRules;
+            ui.onPortrait = ShowEnemySheet;
             ui.SetPlayer(_hp, _maxHp);
             ShowCore();
             PickSpecialDie("骰子战斗",
@@ -72,7 +73,7 @@ namespace DiceCombat
             ui.SetLog(""); ui.SetPreview("");
             tray.Clear();
             _phase = Phase.Intro;
-            ui.Modal($"{e.floorName}：{e.displayName}", e.intro, ("战斗", null, () => { ui.CloseModal(); sfx.Enemy(e.id, "roar"); NextTurn(); }));
+            ui.Modal($"{e.floorName}：{e.displayName}", EnemyDice.Sheet(e), ("战斗", null, () => { ui.CloseModal(); sfx.Enemy(e.id, "roar"); NextTurn(); }));
         }
 
         void NextTurn()
@@ -253,7 +254,7 @@ namespace DiceCombat
             UpdatePreview();
             bool canSmash = _enemyRolled && !_m.playerFirst;
             ui.SetHint((string.IsNullOrEmpty(pre) ? "" : pre + "\n") + (Tutorial
-                ? "点骰子把它变成<b>盾</b>（点数 = 格挡）" + (canSmash ? "，再点一次变成<b>砸骰</b>（砸碎他一颗点数不比它大的骰子，拆掉他的招式）" : "") + "，剩下的组成招式。\n<b>一颗盾都不拿</b>：和他<b>拼招</b>，强的打断弱的。"
+                ? "点骰子把它变成<b>盾</b>（点数 = 格挡）" + (canSmash ? "，再点一次变成<b>砸骰</b>（砸碎他一颗点数不比它大的骰子，拆掉他的招式）" : "") + "，剩下的组成招式。" + (canSmash ? "\n<b>一颗盾都不拿</b>：和他<b>拼招</b>，强的打断弱的。" : "\n你先手：不拼招，你的招式先打出去。")
                 : "点骰子切换：<b>盾</b>" + (canSmash ? " → <b>砸骰</b>" : "") + " → 招式。再按<b>出招</b>。"));
             ui.SetButtons(("出招", null, true, () => StartCoroutine(Fight())));
         }
@@ -328,7 +329,7 @@ namespace DiceCombat
             if (blk > 0) s += $"   <color=#9cc4ff>盾 {blk}{(it.kind == IntentKind.Attack && !_m.enemyStunned && blk == _m.TotalIncoming(it) ? " ★完美" : "")}</color>";
             if (_smash.Count > 0) s += $"   <color=#f08a5a>砸碎 {_smash.Count} 颗</color>";
             if (_phase == Phase.Assign && !_enemyRolled && !_m.enemyStunned)
-                s += "\n<size=24><color=#9a8f86>他还没掷骰：你先出手，盾是先替自己挡着</color></size>";
+                s += "\n<size=24><color=#9a8f86>你先手：不拼招，招式先打出去；盾先替你挡他之后的攻击</color></size>";
             else if (_phase == Phase.Assign && it.kind == IntentKind.Attack && !_m.enemyStunned)
                 s += _block.Count > 0 ? "\n<size=24><color=#9a8f86>有拿盾：不拼招，两边都打中</color></size>" : "\n<size=24><color=#9a8f86>没拿盾：会和他拼招</color></size>";
             ui.SetPreview(s);
@@ -474,13 +475,19 @@ namespace DiceCombat
             ui.SetCore($"本命骰：{string.Join(" ", _core.faces.Select(f => f.Label))}   公骰：{string.Join("、", _pub.Select(p => p.displayName))}");
         }
 
+        void ShowEnemySheet()
+        {
+            if (_m == null || ui.ModalOpen) return;
+            ui.Modal(_m.enemy.displayName, EnemyDice.Sheet(_m.enemy), ("知道了", null, () => ui.CloseModal()));
+        }
+
         void ShowRules()
         {
             ui.Modal("规则", "一回合：掷先手骰（大的先出手，平手算你）→ 后手的人看着对方的骰子再掷 → 掷 3 颗（本命骰 + 2 公骰）→ 选骰重掷（最多 2 次，第 2 次掉 2 血）→ 点骰子分成「盾」「砸骰」和「招式」→ 出招\n\n" +
                 "先手：伤害先打出去；先手打死或击倒他，他这回合就出不了手。\n后手：看得到他掷了什么，还能<b>砸骰</b>——用一颗点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。\n\n" +
-                "他的骰子：" + EnemyDice.Table(_m != null ? _m.enemy : boot.enemies[0]) + "\n\n" +
-                "散点：普通攻击，伤害 = 最大一颗\n对子：重击，对子点数 ×2，无视护甲\n顺子：连击 3 下\n豹子：处决，总点数 ×1.5，击倒一回合\n\n" +
-                "盾：点数 = 挡掉的伤害，但不能组招式\n完美格挡：盾刚好等于他的伤害 → 下回合本命骰 +1\n拼招：不拿盾时和他对撞，等级高的赢，同级比伤害，输的被打断\n\n" +
+                "他的招式表和特质：点上面的立绘查看。\n\n" +
+                "散点：普通攻击，伤害 = 最大一颗（怪物的 +2、+3 是它们自己的特质）\n对子：重击，对子点数 ×2，无视护甲\n顺子：连击 3 下\n豹子：处决，总点数 ×1.5，击倒一回合\n\n" +
+                "盾：点数 = 挡掉的伤害，但不能组招式\n完美格挡：盾刚好等于他的伤害 → 下回合本命骰 +1\n拼招：只有你<b>后手</b>（看得到他的骰子）、又不拿盾时才会拼招：等级高的赢，同级比伤害，输的被打断。你先手时不拼招，你的招式先打出去\n\n" +
                 "特殊招式：1-2-3 起手式（下回合多一颗）· 4-5-6 天顺（4+5+12）· 1-1-1 蛇眼（挡下并反弹 10）· 6-6-6 魔王（54，不会被打断）· 两颗骷髅 献祭（自伤 6，敌人 12 真伤）\n\n" +
                 "特殊面：" + string.Join("；", new[] { FaceKind.Skull, FaceKind.Boom, FaceKind.Eye, FaceKind.Wild, FaceKind.Thorn }.Select(k => $"「{Face.Of(k).Label}」{Face.Name(k)}：{Face.Desc(k)}")),
                 ("知道了", null, () => ui.CloseModal()));

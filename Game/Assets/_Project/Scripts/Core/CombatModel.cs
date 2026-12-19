@@ -38,6 +38,8 @@ namespace DiceCombat
 
         public static string IntentText(IntentDef it)
         {
+            if (it.kind == IntentKind.Attack && !string.IsNullOrEmpty(it.formula)) return $"{it.name}（{Move.RankName[it.rank]}级）：{it.formula}";
+            if (it.kind != IntentKind.Attack && !string.IsNullOrEmpty(it.formula)) return $"{it.name}：{it.formula}";
             if (it.kind == IntentKind.Attack) return $"{it.name} {it.damage}{(it.hits > 1 ? " ×" + it.hits : "")}  [{Move.RankName[it.rank]}级]";
             if (it.kind == IntentKind.Defend) return $"{it.name}（护甲 +{it.armor}）";
             if (it.armor == 0 && it.heal == 0) return it.name;
@@ -80,7 +82,7 @@ namespace DiceCombat
                 if (enemyAttacks) { enemyHits.Clear(); enemyHp -= 10; r.dealt += 10; r.lines.Add("<b>蛇眼</b>：挡下他的攻击，反弹 <b>10</b>"); }
                 else { enemyHp -= 3; r.dealt += 3; r.lines.Add("<b>蛇眼</b>：他没出手，只打出 3"); }
             }
-            else if (enemyAttacks && mv != null && block.Count == 0)
+            else if (enemyAttacks && mv != null && block.Count == 0 && !playerFirst)   // 拼招只属于看得到他骰子的后手
             {
                 r.clash = true;
                 int ePow = it.rank * 100 + it.damage * Mathf.Max(1, it.hits);

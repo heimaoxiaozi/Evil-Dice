@@ -29,8 +29,9 @@ namespace DiceCombat
             Flat("FoeZone", Zone(new Color(.75f, .12f, .08f)), new Vector3(0, .005f, MidZ + foeD / 2), new Vector2(w + 1.2f, foeD + .8f));
             Flat("MyZone", Zone(new Color(.9f, .62f, .28f)), new Vector3(0, .005f, MidZ - myD / 2), new Vector2(w + 1.2f, myD + .8f));
             Flat("GoldLine", Dash(), new Vector3(0, .01f, MidZ), new Vector2(w + .6f, .09f));
-            FloorText("他的地盘", new Vector3(-halfWidth + .9f, .02f, halfDepth - .25f), new Color(1f, .45f, .35f, .55f));
-            FloorText("你的地盘", new Vector3(-halfWidth + .9f, .02f, -halfDepth + .25f), new Color(1f, .85f, .5f, .55f));
+            // 小字贴在金线两边的右角，不挡骰子
+            FloorText("他的地盘", new Vector3(1.45f, .02f, MidZ + .2f), new Color(1f, .45f, .35f, .32f));
+            FloorText("你的地盘", new Vector3(1.45f, .02f, MidZ - .2f), new Color(1f, .85f, .5f, .32f));
 
             // 两盏灯：他那边红、你这边暖
             ZoneLight(new Vector3(0, 2.4f, MidZ + foeD / 2), new Color(1f, .28f, .18f), 5f);
@@ -79,7 +80,7 @@ namespace DiceCombat
         {
             var go = new GameObject("FloorText"); go.transform.SetParent(transform, false);
             go.transform.localPosition = pos; go.transform.localRotation = Quaternion.Euler(90, 0, 0);
-            var tm = go.AddComponent<TextMesh>(); tm.font = UIKit.Font; tm.fontSize = 100; tm.characterSize = .045f;
+            var tm = go.AddComponent<TextMesh>(); tm.font = UIKit.Font; tm.fontSize = 100; tm.characterSize = .026f;
             tm.anchor = TextAnchor.MiddleCenter; tm.text = s; tm.color = c;
             go.GetComponent<MeshRenderer>().sharedMaterial = DieView.LabelMaterial();
         }

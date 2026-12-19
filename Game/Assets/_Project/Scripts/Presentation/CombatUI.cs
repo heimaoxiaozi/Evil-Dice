@@ -26,7 +26,7 @@ namespace DiceCombat
         Text _portraitHolder, _narr;
         RectTransform _buttons, _modal, _modalBody, _floatLayer;
         readonly List<Button> _btnPool = new List<Button>();
-        public Action onRules;
+        public Action onRules, onPortrait;
 
         public void Build()
         {
@@ -53,11 +53,14 @@ namespace DiceCombat
             _portrait.preserveAspect = true;
             _portraitHolder = UIKit.Label("Holder", _portraitBg.transform, "", 30, Muted); UIKit.Stretch(_portraitHolder.rectTransform);
             UIKit.Frame(_portraitBg.transform, Color.white, 10f, 1.1f);
+            _portraitBg.raycastTarget = true;   // 点立绘 → 看招式表
+            var pbtn = _portraitBg.gameObject.AddComponent<Button>(); pbtn.transition = Selectable.Transition.None;
+            pbtn.onClick.AddListener(() => onPortrait?.Invoke());
             var intentImg = UIKit.Panel("IntentBox", top, new Color(0, 0, 0, .75f));   // 羊皮布条
             if (UIKit.Banner != null) { intentImg.sprite = UIKit.Banner; intentImg.type = Image.Type.Sliced; intentImg.color = Color.white; }
             var intentBox = intentImg.rectTransform; UIKit.Anchor(intentBox, .06f, .115f, .94f, .265f);
             _intent = UIKit.Label("Intent", intentBox, "", 36, UIKit.Banner != null ? new Color(.36f, .07f, .05f) : new Color(1f, .62f, .52f)); UIKit.Stretch(_intent.rectTransform, 40, 0, 40, 0);
-            _intent.resizeTextForBestFit = true; _intent.resizeTextMinSize = 22; _intent.resizeTextMaxSize = 36;
+            _intent.resizeTextForBestFit = true; _intent.resizeTextMinSize = 20; _intent.resizeTextMaxSize = 36;
             _trait = UIKit.Label("Trait", top, "", 24, new Color(.8f, .63f, .76f)); UIKit.Anchor(_trait.rectTransform, .04f, .0f, .96f, .07f);
             _next = UIKit.Label("Next", top, "", 24, Muted); UIKit.Anchor(_next.rectTransform, .04f, .06f, .96f, .12f);
 
@@ -75,8 +78,10 @@ namespace DiceCombat
             rules.GetComponentInChildren<Text>().fontSize = 30;
 
             // —— 中：战斗记录（浮在骰盘上方）——
-            _log = UIKit.Label("Log", root, "", 28, Txt, TextAnchor.UpperCenter);
-            UIKit.Anchor(_log.rectTransform, .04f, BottomFrac + .01f, .96f, BottomFrac + .12f);
+            // 战斗记录放在下面板（跟提示同一格），不再压在骰子上
+            _log = UIKit.Label("Log", bot, "", 26, Txt, TextAnchor.UpperLeft);
+            UIKit.Anchor(_log.rectTransform, .04f, .5f, .96f, .76f);
+            _log.resizeTextForBestFit = true; _log.resizeTextMinSize = 18; _log.resizeTextMaxSize = 26;
             _log.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
 
             // 旁白（骰盘上方，斜体，过一会淡掉）
@@ -118,7 +123,7 @@ namespace DiceCombat
             _eName.text = $"<b>{e.displayName}</b>"; _eFloor.text = e.floorName;
             _eBar.fillAmount = Mathf.Clamp01(hp / (float)e.maxHp); _eHp.text = $"{Mathf.Max(0, hp)}/{e.maxHp}";
             _eArmor.text = armor > 0 ? $"护甲 {armor}" : "";
-            _trait.text = e.traitText;
+            _trait.text = EnemyDice.TraitShort(e);
             var pic = e.portrait;
             if (pic == null)   // 还没有正式立绘：用 Resources/Portraits/<id> 的剪影
             {
@@ -133,7 +138,7 @@ namespace DiceCombat
         public void SetNext(string s) => _next.text = s;
         public void SetHint(string s) => _hint.text = s;
         public void SetPreview(string s) => _preview.text = s;
-        public void SetLog(string s) => _log.text = s;
+        public void SetLog(string s) { _log.text = s; _hint.enabled = string.IsNullOrEmpty(s); }
 
         Coroutine _narrCo;
         /// 旁白：骰盘上方出现一句斜体字，几秒后淡掉。
