@@ -26,17 +26,14 @@ namespace DiceCombat
             Box("Floor", new Vector3(0, -0.1f, 0), new Vector3(halfWidth * 2 + 0.4f, 0.2f, halfDepth * 2 + 0.4f), null, false);
             Box("Ground", new Vector3(0, -0.16f, 0.6f), new Vector3(18f, 0.1f, 16f), floorMat, true);   // 看得到的地面，铺满整个画面
 
-            float w = halfWidth * 2, foeD = halfDepth - MidZ, myD = halfDepth + MidZ;
-            Flat("FoeZone", Zone(new Color(.75f, .12f, .08f)), new Vector3(0, .005f, MidZ + foeD / 2), new Vector2(w + 1.2f, foeD + .8f));
-            Flat("MyZone", Zone(new Color(.9f, .62f, .28f)), new Vector3(0, .005f, MidZ - myD / 2), new Vector2(w + 1.2f, myD + .8f));
-            Flat("GoldLine", Dash(), new Vector3(0, .01f, MidZ), new Vector2(w + .6f, .09f));
+            // 两块地盘铺满整个画面，纯色，不再由浅到深
+            Flat("FoeZone", Zone(new Color(.36f, .08f, .06f)), new Vector3(0, .005f, MidZ + 5f), new Vector2(24f, 10f));
+            Flat("MyZone", Zone(new Color(.45f, .3f, .13f)), new Vector3(0, .005f, MidZ - 5f), new Vector2(24f, 10f));
+            Flat("GoldLine", Dash(), new Vector3(0, .01f, MidZ), new Vector2(24f, .09f));
             // 小字贴在金线两边的右角，不挡骰子
             FloorText("他的地盘", new Vector3(1.45f, .02f, MidZ + .2f), new Color(1f, .45f, .35f, .32f));
             FloorText("你的地盘", new Vector3(1.45f, .02f, MidZ - .2f), new Color(1f, .85f, .5f, .32f));
 
-            // 两盏灯：他那边红、你这边暖
-            ZoneLight(new Vector3(0, 2.4f, MidZ + foeD / 2), new Color(1f, .28f, .18f), 5f);
-            ZoneLight(new Vector3(0, 2.4f, MidZ - myD / 2), new Color(1f, .78f, .48f), 5f);
             // 看不见的高墙 + 天花板：四面都封到 6 高，骰子再怎么弹都飞不出去
             Box("Ceiling", new Vector3(0, 6f, 0), new Vector3(halfWidth * 2 + 1.2f, 0.2f, halfDepth * 2 + 1.2f), null, false);
             Box("GlassB", new Vector3(0, 3f, -halfDepth - 0.15f), new Vector3(halfWidth * 2 + 0.6f, 6f, 0.3f), null, false);
@@ -54,9 +51,7 @@ namespace DiceCombat
             int W = 128, H = 128; var t = new Texture2D(W, H, TextureFormat.RGBA32, false);
             for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
             {
-                float ex = Mathf.Min(x, W - 1 - x) / (W * .22f), ey = Mathf.Min(y, H - 1 - y) / (H * .22f);
-                float a = Mathf.Clamp01(Mathf.Min(ex, ey)); a = a * a * .32f;
-                t.SetPixel(x, y, new Color(c.r, c.g, c.b, a));
+                t.SetPixel(x, y, new Color(c.r, c.g, c.b, 1f));   // 纯色
             }
             t.Apply(); return MakeSprite(t);
         }
