@@ -67,9 +67,9 @@ namespace DiceCombat
             pbtn.onClick.AddListener(() => onPortrait?.Invoke());
             _trait = UIKit.Label("Trait", top, "", 22, Muted); UIKit.Anchor(_trait.rectTransform, .02f, .0f, .38f, .09f);
 
-            var card = UIKit.Panel("IntentCard", top, Parch, false);
-            var cardRt = card.rectTransform; UIKit.Anchor(cardRt, .39f, .1f, .96f, .63f);
-            card.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .8f);
+            var intentCard = UIKit.Panel("IntentCard", top, Parch, false);
+            var cardRt = intentCard.rectTransform; UIKit.Anchor(cardRt, .39f, .1f, .96f, .63f);
+            intentCard.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .8f);
             _intentHead = UIKit.Label("IntentHead", cardRt, "", L1, new Color(.48f, .1f, .08f), TextAnchor.MiddleLeft); UIKit.Anchor(_intentHead.rectTransform, .06f, .48f, .96f, .92f);
             _intent = UIKit.Label("Intent", cardRt, "", L3, new Color(.3f, .22f, .14f), TextAnchor.UpperLeft); UIKit.Anchor(_intent.rectTransform, .06f, .05f, .96f, .48f);
             _intent.verticalOverflow = VerticalWrapMode.Overflow;   // 不用 Best Fit：中文字体 + Best Fit 会让字体贴图无限重建（网页版爆栈）
