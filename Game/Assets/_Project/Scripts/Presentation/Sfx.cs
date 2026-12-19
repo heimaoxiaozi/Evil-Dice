@@ -32,6 +32,11 @@ namespace DiceCombat
             Load("page", null, "page_1", "page_2");                                           // 翻开弹窗
             Load("hurt", Tone("hurt", 140, .3f, .35f, false), "hurt_1", "hurt_2");
             LoadPref("skull", null, new[] { "skull_1" }, "hurt_1", "hurt_2");   // 掷到骷髅头：骨头裂开（Pixabay）
+            // 封锁：铁链缠上 / 挂锁扣上 / 铁链断开 / 点被锁的骰子（Pixabay，没有就用格挡、拼招声）
+            LoadPref("chain_lock", null, new[] { "chain_lock_1" }, "block_1", "block_2");
+            LoadPref("padlock", null, new[] { "padlock_1" }, "click_1");
+            LoadPref("chain_break", null, new[] { "chain_break_1" }, "clash_1", "clash_2");
+            LoadPref("chain_rattle", null, new[] { "chain_rattle_1" }, "block_3");
             Load("win", Tone("win", 660, .35f, .25f, false));
             Load("perfect", Tone("perfect", 990, .3f, .25f, false), "perfect_1");
             // 敌人

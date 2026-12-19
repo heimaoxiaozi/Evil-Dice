@@ -149,7 +149,7 @@ namespace DiceCombat
                 _chainB.transform.localPosition = dirB * Mathf.Lerp(2.6f, 0, e);
                 yield return null;
             }
-            Sfx.Instance?.Play("block", 1f);
+            Sfx.Instance?.Play("chain_lock", 1f);
             var tray = FindAnyObjectByType<DiceTray>(); if (tray) tray.Shake(.06f);
 
             // 挂锁从上面扣下来
@@ -162,7 +162,7 @@ namespace DiceCombat
                 _lock.transform.localScale = Vector3.one * Mathf.Lerp(.3f, .2f, t);
                 yield return null;
             }
-            Sfx.Instance?.Play("click", 1f);
+            Sfx.Instance?.Play("padlock", 1f);
         }
 
         /// 点被锁住的骰子时：铁链抖一下。
@@ -172,7 +172,7 @@ namespace DiceCombat
         }
         IEnumerator RattleCo()
         {
-            Sfx.Instance?.Play("block", .5f);
+            Sfx.Instance?.Play("chain_rattle", .8f);
             float t = 0;
             while (t < .25f && !_breaking) { t += Time.deltaTime; float j = Mathf.Sin(t * 80) * .05f * (1 - t / .25f); if (_lock) _lock.transform.localRotation = Quaternion.Euler(0, 0, j * 300); yield return null; }
             if (_lock) _lock.transform.localRotation = Quaternion.identity;
@@ -189,7 +189,7 @@ namespace DiceCombat
         }
         IEnumerator BreakCo()
         {
-            Sfx.Instance?.Play("clash", .8f);
+            Sfx.Instance?.Play("chain_break", 1f);
             var parts = new List<(SpriteRenderer sr, Vector3 v, float spin)>();
             void Fly(SpriteRenderer sr, Vector3 v, float spin) { if (sr) parts.Add((sr, v, spin)); }
             if (_chainA) { var half = Split(_chainA); Fly(_chainA, _chainA.transform.localRotation * Vector3.left * 2.2f + Vector3.up, -220); Fly(half, half.transform.localRotation * Vector3.right * 2.2f + Vector3.up, 260); }

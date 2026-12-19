@@ -452,9 +452,9 @@ namespace DiceCombat
             ui.Modal(title, body, choices.ToArray());
             // 号码改成小骰面：点数用圆点、骷髅用图案，放在按钮上半部正中间
             for (int k = 0; k < opts.Count && k < ui.LastChoices.Count; k++)
-                DiceFaceUI.Strip(ui.LastChoices[k].transform, opts[k].faces, opts[k].look, 56f, new Vector2(.15f, .5f), new Vector2(.85f, .95f), TextAnchor.MiddleCenter);
+                DiceFaceUI.Strip(ui.LastChoices[k].transform, opts[k].faces, opts[k].look, 56f, new Vector2(.15f, .42f), new Vector2(.85f, .84f), TextAnchor.MiddleCenter);   // 上面留白，不贴木牌边
             if (ui.LastChoices.Count > opts.Count)
-                DiceFaceUI.Strip(ui.LastChoices[opts.Count].transform, Face.Numbers(1, 2, 3, 4, 5, 6), DieLook.Wood, 56f, new Vector2(.15f, .5f), new Vector2(.85f, .95f), TextAnchor.MiddleCenter);
+                DiceFaceUI.Strip(ui.LastChoices[opts.Count].transform, Face.Numbers(1, 2, 3, 4, 5, 6), DieLook.Wood, 56f, new Vector2(.15f, .42f), new Vector2(.85f, .84f), TextAnchor.MiddleCenter);   // 上面留白，不贴木牌边
         }
 
         void Engrave()
