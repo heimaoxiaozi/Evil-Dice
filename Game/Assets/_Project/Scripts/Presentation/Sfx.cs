@@ -25,7 +25,8 @@ namespace DiceCombat
             Load("bighit", Thump("bighit", 55, .45f, 1f), "bighit_1", "bighit_2", "bighit_3");
             Load("clash", Tone("clash", 1400, .18f, .35f, true), "clash_1", "clash_2", "clash_3");
             Load("block", Tone("block", 520, .12f, .3f, true), "block_1", "block_2", "block_3");
-            Load("smash", Thump("smash", 70, .3f, .9f), "smash_1", "smash_2", "smash_3");   // 砸骰：碎石声
+            LoadPref("smash", Thump("smash", 70, .3f, .9f), new[] { "smash_4", "smash_5", "smash_6" }, "smash_1", "smash_2", "smash_3");   // 砸骰：骨头碎裂（Pixabay），没有就用碎石声（Kenney）
+            Load("kill", null, "kill_1");                                                     // 击杀：恐怖重击（Pixabay）
             Load("bell", Tone("bell", 220, .8f, .3f, true), "bell_1");                       // 先手揭晓：低沉钟声
             Load("click", null, "click_1", "click_2");                                        // 木牌按钮
             Load("page", null, "page_1", "page_2");                                           // 翻开弹窗
@@ -33,15 +34,33 @@ namespace DiceCombat
             Load("win", Tone("win", 660, .35f, .25f, false));
             Load("perfect", Tone("perfect", 990, .3f, .25f, false), "perfect_1");
             // 敌人
-            Load("ghoul_attack", null, "ghoul_attack_1", "ghoul_attack_2");
-            Load("ghoul_eat", null, "ghoul_eat_1", "ghoul_eat_2");
+            Load("ghoul_attack", null, "ghoul_attack_1", "ghoul_attack_2", "ghoul_attack_3");
+            Load("ghoul_eat", null, "ghoul_eat_1", "ghoul_eat_2", "ghoul_eat_3");
             Load("ghoul_hurt", null, "ghoul_hurt_1", "ghoul_hurt_2");
             Load("ghoul_die", null, "ghoul_die_1");
-            Load("ghoul_roar", null, "ghoul_roar_1");
-            Load("exec_attack", null, "exec_attack_1", "exec_attack_2", "exec_attack_3");
+            LoadPref("ghoul_roar", null, new[] { "ghoul_roar_2", "ghoul_roar_3" }, "ghoul_roar_1");
+            LoadPref("exec_attack", null, new[] { "exec_attack_4", "exec_attack_5" }, "exec_attack_1", "exec_attack_2", "exec_attack_3");
             Load("exec_hurt", null, "exec_hurt_1");
             Load("exec_die", null, "exec_die_1");
             Load("exec_roar", null, "exec_roar_1");
+        }
+
+        /// 先找 primary（通常是 Pixabay 的，没推上 GitHub），一个都没有才用 others。
+        void LoadPref(string key, AudioClip fallback, string[] primary, params string[] others)
+        {
+            Load(key, null, primary);
+            if (_clips[key].Length == 0) Load(key, fallback, others);
+        }
+
+        // —— 背景环境音（地牢风声 + 滴水，循环）——
+        AudioSource _amb1, _amb2;
+        public void StartAmbience()
+        {
+            if (_amb1 != null) return;
+            var a = Resources.Load<AudioClip>("Sfx/ambience_dungeon");
+            var b = Resources.Load<AudioClip>("Sfx/ambience_drip");
+            if (a != null) { _amb1 = gameObject.AddComponent<AudioSource>(); _amb1.clip = a; _amb1.loop = true; _amb1.volume = .45f; _amb1.Play(); }
+            if (b != null) { _amb2 = gameObject.AddComponent<AudioSource>(); _amb2.clip = b; _amb2.loop = true; _amb2.volume = .3f; _amb2.Play(); }
         }
 
         void Load(string key, AudioClip fallback, params string[] files)

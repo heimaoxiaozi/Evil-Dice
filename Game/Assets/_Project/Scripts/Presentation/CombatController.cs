@@ -66,6 +66,7 @@ namespace DiceCombat
         {
             _enemyIdx = i;
             var e = boot.enemies[i];
+            sfx.StartAmbience();
             _m = new CombatModel(_hp, _maxHp, e);
             ui.SetEnemy(e, _m.enemyHp, _m.enemyArmor);
             ui.SetLog(""); ui.SetPreview("");
@@ -406,7 +407,7 @@ namespace DiceCombat
             RefreshTop();
             _hp = _m.hp;
             if (_m.hp <= 0) { yield return new WaitForSeconds(.6f); Lose(); yield break; }
-            if (_m.enemyHp <= 0) { sfx.Enemy(_m.enemy.id, "die"); ui.Narrate(Pick(NarrKill)); yield return new WaitForSeconds(.8f); Win(); yield break; }
+            if (_m.enemyHp <= 0) { sfx.Enemy(_m.enemy.id, "die"); sfx.Play("kill", .8f); ui.Narrate(Pick(NarrKill)); yield return new WaitForSeconds(.8f); Win(); yield break; }
             if (r.taken >= 8 && !r.perfect) ui.Narrate(_m.hp <= _maxHp * .3f ? Pick(NarrLow) : Pick(NarrHurt));
             _phase = Phase.Result;
             ui.SetButtons(("下一回合", null, true, NextTurn));

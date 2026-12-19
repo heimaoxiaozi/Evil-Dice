@@ -27,3 +27,17 @@ Thumbs.db
 
 # 本机打包的网页版
 WebBuild/
+
+# Pixabay 音效：授权不允许单独转发原始文件，所以不放进公开仓库（游戏里会自动改用 Kenney 的声音）
+Game/Assets/_Project/Resources/Sfx/ambience_*
+Game/Assets/_Project/Resources/Sfx/ghoul_roar_2.*
+Game/Assets/_Project/Resources/Sfx/ghoul_roar_3.*
+Game/Assets/_Project/Resources/Sfx/ghoul_attack_3.*
+Game/Assets/_Project/Resources/Sfx/ghoul_eat_3.*
+Game/Assets/_Project/Resources/Sfx/smash_4.*
+Game/Assets/_Project/Resources/Sfx/smash_5.*
+Game/Assets/_Project/Resources/Sfx/smash_6.*
+Game/Assets/_Project/Resources/Sfx/exec_attack_4.*
+Game/Assets/_Project/Resources/Sfx/exec_attack_5.*
+Game/Assets/_Project/Resources/Sfx/kill_*
+Art/Pixabay/
