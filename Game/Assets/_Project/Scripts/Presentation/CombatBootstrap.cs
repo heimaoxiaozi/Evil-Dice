@@ -26,6 +26,7 @@ namespace DiceCombat
         void Start()
         {
             Application.targetFrameRate = 60;
+            Application.runInBackground = true;   // 失去焦点也不暂停（网页版尤其重要）
             DieView.TextMaterial = diceTextMat;
             var sfx = new GameObject("Sfx").AddComponent<Sfx>();
 

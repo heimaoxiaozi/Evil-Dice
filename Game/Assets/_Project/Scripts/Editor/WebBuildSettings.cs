@@ -23,6 +23,7 @@ namespace DiceCombat.EditorTools
         {
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = true;
+            PlayerSettings.runInBackground = true;   // 网页失去焦点（通知、切换视窗）时也继续跑，否则骰子会停在半空
             PlayerSettings.WebGL.nameFilesAsHashes = true;   // 每次打包文件名都不同：手机不会一直用缓存里的旧版
             PlayerSettings.WebGL.debugSymbolMode = WebGLDebugSymbolMode.Embedded;   // 出错时错误讯息显示函数名，方便找问题
             PlayerSettings.defaultWebScreenWidth = 540;
