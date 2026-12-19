@@ -180,6 +180,7 @@ namespace DiceCombat
             }
             if (!_modal.gameObject.activeSelf) Sfx.Instance?.Page();
             _modal.gameObject.SetActive(true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_modalBody);
         }
         public void AddModalText(string s, int size, Color c)
         {
@@ -235,6 +236,7 @@ namespace DiceCombat
             b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
             b.gameObject.AddComponent<LayoutElement>().minHeight = string.IsNullOrEmpty(sub) ? 110 : 150;
             LastChoices.Add(b);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_modalBody);   // 一页建完重新排版（不然说明文字有时只排半宽）
             return b;
         }
 

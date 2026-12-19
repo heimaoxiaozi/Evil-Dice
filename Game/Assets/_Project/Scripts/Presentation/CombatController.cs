@@ -57,6 +57,15 @@ namespace DiceCombat
             ui.onPortrait = ShowEnemySheet;
             ui.SetPlayer(_hp, _maxHp);
             ShowCore();
+            // 测试用：网址加 ?test=boss 直接打第二层 Boss（你的骰先升到 d8）；?test=d12 你的骰直接是 d12
+            string url = Application.absoluteURL ?? "";
+            if (url.Contains("test=boss") || url.Contains("test=d12"))
+            {
+                int to = url.Contains("test=d12") ? 12 : 8;
+                for (int v = _core.faces.Count + 1; v <= to; v++) _core.faces.Add(Face.Num(v));
+                ShowCore(); StartFight(Mathf.Min(1, boot.enemies.Count - 1));
+                return;
+            }
             IntroPage1();
         }
 
