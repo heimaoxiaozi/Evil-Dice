@@ -23,7 +23,7 @@ namespace DiceCombat.EditorTools
                 ti.wrapMode = TextureWrapMode.Clamp;
                 ti.alphaIsTransparency = true;
             }
-            else if (path.Contains("/Resources/FX/") || path.Contains("/Resources/Portraits/"))
+            else if (path.Contains("/Resources/FX/") || path.Contains("/Resources/Portraits/") || path.Contains("/Resources/Icons/"))
             {
                 ti.textureType = TextureImporterType.Default;
                 ti.mipmapEnabled = false;

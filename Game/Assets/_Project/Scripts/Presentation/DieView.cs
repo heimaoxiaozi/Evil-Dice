@@ -60,7 +60,7 @@ namespace DiceCombat
             v.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             var col = go.GetComponent<BoxCollider>();
             col.material = new PhysicsMaterial("Dice") { bounciness = 0.35f, dynamicFriction = 0.5f, staticFriction = 0.6f, bounceCombine = PhysicsMaterialCombine.Maximum };
-            for (int i = 0; i < 6; i++) v._labels[i] = v.MakeLabel(i);
+            for (int i = 0; i < 6; i++) { v._labels[i] = v.MakeLabel(i); v._icons[i] = v.MakeIcon(i); }
             v.Refresh();
             return v;
         }
@@ -105,11 +105,16 @@ namespace DiceCombat
                 ink.transform.SetParent(vis.transform, false);
                 ink.AddComponent<MeshFilter>().sharedMesh = _artMesh;
                 var ir = ink.AddComponent<MeshRenderer>(); ir.sharedMaterial = _inkMat;
+                if (isCore)   // 本命骰：金色描边，一眼认出是你最重要的那颗
+                {
+                    if (_goldInk == null) { _goldInk = new Material(_inkMat); _goldInk.SetColor("_Color", new Color(.95f, .72f, .25f)); _goldInk.SetFloat("_Width", 0.03f); }
+                    ir.sharedMaterial = _goldInk;
+                }
                 ir.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
         }
         Texture2D _tex;
-        static Material _inkMat;
+        static Material _inkMat, _goldInk;
 
         TextMesh MakeLabel(int i)
         {
@@ -129,13 +134,41 @@ namespace DiceCombat
             return tm;
         }
 
+        // —— 特殊面图案（Resources/Icons：骷髅、爆、眼、问号、荆棘）——
+        readonly SpriteRenderer[] _icons = new SpriteRenderer[6];
+        static readonly Dictionary<FaceKind, Sprite> _iconCache = new Dictionary<FaceKind, Sprite>();
+        static Sprite Icon(FaceKind k)
+        {
+            if (_iconCache.TryGetValue(k, out var s)) return s;
+            string n = k switch { FaceKind.Skull => "skull", FaceKind.Boom => "boom", FaceKind.Eye => "eye", FaceKind.Wild => "wild", FaceKind.Thorn => "thorn", _ => null };
+            var tex = n == null ? null : Resources.Load<Texture2D>("Icons/" + n);
+            s = tex == null ? null : Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), tex.width / 0.72f);
+            _iconCache[k] = s;
+            return s;
+        }
+        SpriteRenderer MakeIcon(int i)
+        {
+            var go = new GameObject("Icon" + i);
+            go.transform.SetParent(transform, false);
+            Vector3 n = Dirs[i];
+            go.transform.localPosition = n * 0.506f;
+            Vector3 up = Mathf.Abs(n.y) > 0.9f ? Vector3.forward : Vector3.up;
+            go.transform.localRotation = Quaternion.LookRotation(-n, up);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.enabled = false;
+            return sr;
+        }
+
         public void Refresh()
         {
             var faces = def.faces;
             for (int i = 0; i < 6; i++)
             {
                 var f = i < faces.Count ? faces[i] : Face.Num(0);
-                _labels[i].text = f.Label;
+                var icon = f.IsNumber ? null : Icon(f.kind);
+                _icons[i].sprite = icon;
+                _icons[i].enabled = icon != null;
+                _labels[i].text = icon != null ? "" : f.Label;   // 有图案就不显示字
                 _labels[i].color = LabelColor(f);
             }
             var c = _baseColor;
@@ -147,6 +180,18 @@ namespace DiceCombat
             _rend.GetPropertyBlock(_mpb);
             _mpb.SetColor("_BaseColor", c);
             if (_tex != null) _mpb.SetTexture("_BaseMap", _tex);
+            // 每种骰子的质感：铁骰有金属反光、血骰湿亮、骨骰和腐骨骰粗糙
+            var (metal, smooth) = def.look switch
+            {
+                DieLook.Iron => (.85f, .6f),
+                DieLook.Blood => (0f, .9f),
+                DieLook.Bone => (0f, .25f),
+                DieLook.Rot => (0f, .08f),
+                DieLook.Wood => (0f, .2f),
+                _ => (.15f, .4f),
+            };
+            _mpb.SetFloat("_Metallic", metal);
+            _mpb.SetFloat("_Smoothness", smooth);
             _rend.SetPropertyBlock(_mpb);
         }
 
