@@ -1,0 +1,20 @@
+# Pixabay 音效清单：授权不允许把原始文件放进公开仓库，所以只记下载网址。
+# GitHub 自动打包时会照这张表下载、转成 ogg、放进 Resources/Sfx（打进游戏里使用是授权允许的）。
+# 栏位（Tab 分隔）：项目文件名	下载网址	最长秒数（0=不截）	响度（LUFS）
+ambience_dungeon	https://cdn.pixabay.com/download/audio/2021/08/09/audio_2e51f3fd0e.mp3	0	-22
+ambience_drip	https://cdn.pixabay.com/download/audio/2026/10/22/audio_0446248e84.mp3	0	-24
+ghoul_roar_2	https://cdn.pixabay.com/download/audio/2022/03/26/audio_eb2a68a9ff.mp3	3	-14
+ghoul_roar_3	https://cdn.pixabay.com/download/audio/2021/08/09/audio_49b2c3949f.mp3	3	-14
+ghoul_attack_3	https://cdn.pixabay.com/download/audio/2023/06/25/audio_34073cb7d0.mp3	2	-14
+ghoul_eat_3	https://cdn.pixabay.com/download/audio/2025/01/15/audio_49cf1903fd.mp3	2.5	-14
+smash_4	https://cdn.pixabay.com/download/audio/2025/05/31/audio_0d3fcdc6a1.mp3	2	-14
+smash_5	https://cdn.pixabay.com/download/audio/2024/02/19/audio_1b7ed116f4.mp3	2	-14
+smash_6	https://cdn.pixabay.com/download/audio/2022/10/02/audio_7a8149d7b9.mp3	2	-14
+exec_attack_4	https://cdn.pixabay.com/download/audio/2025/12/11/audio_85ab84a87c.mp3	2.5	-14
+exec_attack_5	https://cdn.pixabay.com/download/audio/2025/12/11/audio_8e2f5d13d0.mp3	2.5	-14
+kill_1	https://cdn.pixabay.com/download/audio/2025/12/21/audio_fa23ab09ac.mp3	3	-14
+hit_4	https://cdn.pixabay.com/download/audio/2024/11/19/audio_f1256606d8.mp3	2.5	-14
+hit_5	https://cdn.pixabay.com/download/audio/2024/11/19/audio_fe88edec63.mp3	2.5	-14
+hit_6	https://cdn.pixabay.com/download/audio/2024/11/19/audio_a9ad61dd4b.mp3	2.5	-14
+bighit_4	https://cdn.pixabay.com/download/audio/2026/11/14/audio_b2ea7aafc2.mp3	2.5	-14
+skull_1	https://cdn.pixabay.com/download/audio/2025/05/31/audio_0d3fcdc6a1.mp3	2.5	-14

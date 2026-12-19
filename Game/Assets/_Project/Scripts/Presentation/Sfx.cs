@@ -21,8 +21,8 @@ namespace DiceCombat
             Load("roll", Noise("roll", .35f, .25f, 40f), "roll_1", "roll_2", "roll_3");        // 一把骰子丢出去（Kenney Casino）
             Load("roll1", Noise("roll1", .25f, .2f, 40f), "roll1_1", "roll1_2", "roll1_3");   // 单颗骰子
             Load("land", Thump("land", 180, .08f, .4f), "land_1", "land_2", "land_3");
-            Load("hit", Thump("hit", 90, .22f, .8f), "hit_1", "hit_2", "hit_3");
-            Load("bighit", Thump("bighit", 55, .45f, 1f), "bighit_1", "bighit_2", "bighit_3");
+            LoadPref("hit", Thump("hit", 90, .22f, .8f), new[] { "hit_4", "hit_5", "hit_6" }, "hit_1", "hit_2", "hit_3");   // 攻击：刀砍进肉，三种轮流（Pixabay），没有就用 Kenney
+            LoadPref("bighit", Thump("bighit", 55, .45f, 1f), new[] { "bighit_4" }, "bighit_1", "bighit_2", "bighit_3");   // 重击：暗黑重击（Pixabay）
             Load("clash", Tone("clash", 1400, .18f, .35f, true), "clash_1", "clash_2", "clash_3");
             Load("block", Tone("block", 520, .12f, .3f, true), "block_1", "block_2", "block_3");
             LoadPref("smash", Thump("smash", 70, .3f, .9f), new[] { "smash_4", "smash_5", "smash_6" }, "smash_1", "smash_2", "smash_3");   // 砸骰：骨头碎裂（Pixabay），没有就用碎石声（Kenney）
@@ -31,6 +31,7 @@ namespace DiceCombat
             Load("click", null, "click_1", "click_2");                                        // 木牌按钮
             Load("page", null, "page_1", "page_2");                                           // 翻开弹窗
             Load("hurt", Tone("hurt", 140, .3f, .35f, false), "hurt_1", "hurt_2");
+            LoadPref("skull", null, new[] { "skull_1" }, "hurt_1", "hurt_2");   // 掷到骷髅头：骨头裂开（Pixabay）
             Load("win", Tone("win", 660, .35f, .25f, false));
             Load("perfect", Tone("perfect", 990, .3f, .25f, false), "perfect_1");
             // 敌人
@@ -88,6 +89,7 @@ namespace DiceCombat
         public void Clash() => Play("clash");
         public void Block() => Play("block");
         public void Hurt() => Play("hurt");
+        public void Skull() => Play("skull");
         public void Win() => Play("win");
         public void Perfect() => Play("perfect");
 

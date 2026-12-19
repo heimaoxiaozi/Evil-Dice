@@ -192,7 +192,7 @@ namespace DiceCombat
             }
             // 骷髅自伤
             int sk = thrown.Count(d => d.TopFace.kind == FaceKind.Skull);
-            if (sk > 0) { _m.hp -= 2 * sk; msg.Add($"掷到骷髅，你自伤 {2 * sk}"); ui.Float($"-{2 * sk}", new Color(1f, .4f, .35f), .36f); sfx.Hurt(); }
+            if (sk > 0) { _m.hp -= 2 * sk; msg.Add($"掷到骷髅，你自伤 {2 * sk}"); ui.Float($"-{2 * sk}", new Color(1f, .4f, .35f), .36f); sfx.Skull(); }
             if (thrown.Any(d => d.TopFace.kind == FaceKind.Eye)) { _m.seeNext = true; msg.Add("<b>窥视</b>：下回合你的先手骰 +3"); }
 
             if (first)

@@ -11,6 +11,7 @@ on:
       - 'Game/Packages/**'
       - 'Game/ProjectSettings/**'
       - 'Prototype/**'
+      - 'Art/pixabay_sfx.tsv'
       - '.github/workflows/webgl.yml'
       - '.github/web/**'
   workflow_dispatch:   # 也可以在 Actions 页面手动按 Run workflow
@@ -52,6 +53,22 @@ jobs:
           path: Game/Library
           key: Library-WebGL-${{ hashFiles('Game/Assets/**', 'Game/Packages/**', 'Game/ProjectSettings/**') }}
           restore-keys: Library-WebGL-
+
+      - name: 下载 Pixabay 音效（不放进仓库，打包时才下载）
+        if: env.UNITY_LICENSE != ''
+        run: |
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          out=Game/Assets/_Project/Resources/Sfx
+          grep -v '^#' Art/pixabay_sfx.tsv | while IFS=$'\t' read -r name url secs lufs; do
+            [ -z "$name" ] && continue
+            if curl -sfL -o /tmp/px.mp3 "$url"; then
+              t=""; [ "$secs" != "0" ] && t="-t $secs"
+              ffmpeg -v error -y -i /tmp/px.mp3 $t -af "silenceremove=start_periods=1:start_threshold=-50dB,loudnorm=I=${lufs}:TP=-1" -ac 1 -ar 44100 -c:a libvorbis -q:a 5 "$out/$name.ogg" < /dev/null \
+                && echo "✓ $name" || echo "::warning::$name 转档失败"
+            else
+              echo "::warning::$name 下载失败，游戏会改用 Kenney 的声音"
+            fi
+          done
 
       - name: Unity 打包 WebGL
         if: env.UNITY_LICENSE != ''
