@@ -184,7 +184,7 @@ namespace DiceCombat
             var (metal, smooth) = def.look switch
             {
                 DieLook.Iron => (.85f, .6f),
-                DieLook.Blood => (0f, .9f),
+                DieLook.Blood => (0f, .35f),   // 反光调弱，不再有白色光斑
                 DieLook.Bone => (0f, .25f),
                 DieLook.Rot => (0f, .08f),
                 DieLook.Wood => (0f, .2f),

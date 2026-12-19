@@ -45,8 +45,8 @@ namespace DiceCombat
                 cam.rect = new Rect(0, CombatUI.BottomFrac, 1, 1 - CombatUI.TopFrac - CombatUI.BottomFrac);
                 cam.backgroundColor = new Color(.07f, .05f, .035f);
                 // 镜头拉高、接近俯视（75°）：场地更大，掉在半空的骰子也不会看起来跑到对方那边
-                cam.fieldOfView = 40f;
-                cam.transform.SetPositionAndRotation(new Vector3(0, 8.0f, -2.1f), Quaternion.Euler(75f, 0, 0));
+                cam.fieldOfView = 22f;   // 视角收窄、镜头拉远：近大远小变轻微，三颗骰子看起来一样高
+                cam.transform.SetPositionAndRotation(new Vector3(0, 15.0f, -3.98f), Quaternion.Euler(75f, 0, 0));
                 var pr = cam.GetComponent<PhysicsRaycaster>();
                 if (pr == null) pr = cam.gameObject.AddComponent<PhysicsRaycaster>();
                 pr.eventMask = ~(1 << 2); // 不打到 Ignore Raycast 层（骰盘、天花板、玻璃）
