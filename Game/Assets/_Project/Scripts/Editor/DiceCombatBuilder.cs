@@ -81,7 +81,7 @@ namespace DiceCombat.EditorTools
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(.07f, .05f, .035f);
             cam.fieldOfView = 40f; cam.nearClipPlane = .3f; cam.farClipPlane = 40f;
-            camGo.transform.SetPositionAndRotation(new Vector3(0, 6.0f, -3.35f), Quaternion.Euler(60f, 0, 0));
+            camGo.transform.SetPositionAndRotation(new Vector3(0, 8.0f, -2.1f), Quaternion.Euler(75f, 0, 0));
             camGo.AddComponent<AudioListener>();
 
             var key = new GameObject("Candle Light").AddComponent<Light>();

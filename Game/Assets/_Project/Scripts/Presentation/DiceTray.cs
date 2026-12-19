@@ -15,13 +15,14 @@ namespace DiceCombat
         readonly List<DieView> _temps = new List<DieView>();   // 先手骰等临时骰子
         public IReadOnlyList<DieView> Dice => _dice;
         public IReadOnlyList<DieView> Foes => _foes;
-        public const float PlayerZ = -0.75f, FoeZ = 1.35f;
+        public const float PlayerZ = -0.95f, FoeZ = 1.55f;
 
         public const float MidZ = 0.3f;   // 金线：上面是他的地盘，下面是你的
 
         /// 场地：没有盘子。一大片暗色地面，金线分成上下两边（他：红光，你：暖光），四面是看不见的墙。
         public void Build(Material floorMat, Material wallMat)
         {
+            halfWidth = 3.0f; halfDepth = 2.4f;   // 场地加大（场景里存的旧值一律以这里为准）
             Box("Floor", new Vector3(0, -0.1f, 0), new Vector3(halfWidth * 2 + 0.4f, 0.2f, halfDepth * 2 + 0.4f), null, false);
             Box("Ground", new Vector3(0, -0.16f, 0.6f), new Vector3(18f, 0.1f, 16f), floorMat, true);   // 看得到的地面，铺满整个画面
 
@@ -127,7 +128,7 @@ namespace DiceCombat
             {
                 t += Time.deltaTime;
                 var p = d.transform.position;
-                float h = Mathf.Clamp01((p.y - transform.position.y - .45f) / 3f);   // 0 = 落地，1 = 最高
+                float h = Mathf.Clamp01((p.y - transform.position.y - .45f) / 1.8f);   // 0 = 落地，1 = 最高
                 go.transform.position = new Vector3(p.x, transform.position.y + .015f, p.z);
                 go.transform.localScale = Vector3.one * Mathf.Lerp(1.1f, 2.6f, h);
                 sr.color = new Color(0, 0, 0, Mathf.Lerp(.75f, .18f, h));
@@ -263,19 +264,19 @@ namespace DiceCombat
             foreach (var d in which)
             {
                 // 一颗接一颗落下，看得出是从上面掉的
-                if (order++ > 0) yield return new WaitForSeconds(.12f);
+                if (order++ > 0 && !d.temp) yield return new WaitForSeconds(.04f);   // 先手骰一起掉；其他几乎同时，只差一点听得到哒哒声
                 d.Body.isKinematic = false;
                 int cnt = d.isEnemy ? nFoe : nMine, k = d.isEnemy ? kFoe++ : kMine++;
                 // 从天而降：落在自己那一边（他：金线上方，你：金线下方）
-                float x = cnt == 1 ? UnityEngine.Random.Range(-1.6f, 1.6f)   // 单颗：落在自己那半边任何位置
-                                   : -1.5f + 3f * k / (float)(cnt - 1) + UnityEngine.Random.Range(-.25f, .25f);
-                float z = (d.isEnemy ? FoeZ : PlayerZ) + UnityEngine.Random.Range(-.3f, .3f);
+                float x = cnt == 1 ? UnityEngine.Random.Range(-1.9f, 1.9f)   // 单颗：落在自己那半边任何位置
+                                   : -1.8f + 3.6f * k / (float)(cnt - 1) + UnityEngine.Random.Range(-.25f, .25f);
+                float z = (d.isEnemy ? FoeZ : PlayerZ) + UnityEngine.Random.Range(-.25f, .25f);
                 d.ResetImpact();
                 // 起点在镜头看得到的高度，慢一点落下（约 0.8 秒）
-                d.transform.position = transform.TransformPoint(new Vector3(x, 3.1f + UnityEngine.Random.Range(0, .35f), z));
+                d.transform.position = transform.TransformPoint(new Vector3(x, 1.8f + UnityEngine.Random.Range(0, .2f), z));
                 d.transform.rotation = UnityEngine.Random.rotationUniform;
                 // 带一点横向的力和足够的旋转，落地后一定会翻滚几圈
-                d.Body.linearVelocity = new Vector3(UnityEngine.Random.Range(-1.2f, 1.2f), -1.2f, UnityEngine.Random.Range(-.6f, .6f));
+                d.Body.linearVelocity = new Vector3(UnityEngine.Random.Range(-.8f, .8f), -1.5f, UnityEngine.Random.Range(-.3f, .3f));   // 比较直地落进自己那一边
                 d.Body.angularVelocity = UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(14f, 20f);
                 StartCoroutine(FallShadow(d));
             }
