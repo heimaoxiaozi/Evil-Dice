@@ -8,6 +8,17 @@ namespace DiceCombat
     /// 战斗流程：意图 → 掷骰 → 留骰重掷 → 分盾和招式 → 出招结算 → 下一回合；战后换骰、刻面。
     public class CombatController : MonoBehaviour
     {
+        // —— 旁白（Darkest Dungeon 式，一句一句随机挑）——
+        static readonly string[] NarrRoll = { "骨头在桌上滚动，像是在挣扎……", "命运从指缝间落下。", "骰子在石板上低语。", "掷出去的，收不回来。" };
+        static readonly string[] NarrReroll = { "再赌一次，代价自负。", "贪心，是另一种勇气。" };
+        static readonly string[] NarrClash = { "铁与骨相撞，火星四溅！", "两股力量在黑暗中咬合。" };
+        static readonly string[] NarrBig = { "一击，干净利落。", "它的骨头裂开了！", "这一下，连墓窖都在颤抖。" };
+        static readonly string[] NarrHurt = { "血，渗进了石缝。", "痛楚让人清醒。", "再挨几下，就要倒下了。" };
+        static readonly string[] NarrLow = { "呼吸越来越重……", "死亡在耳边数着骰点。" };
+        static readonly string[] NarrPerfect = { "分毫不差的格挡！", "它的攻击撞上了一堵墙。" };
+        static readonly string[] NarrKill = { "那东西不再动了。", "墓窖又安静了一些。" };
+        static string Pick(string[] a) => a[Random.Range(0, a.Length)];
+
         enum Phase { Intro, Intent, Busy, Keep, Assign, Result }
 
         public CombatBootstrap boot;
@@ -80,6 +91,7 @@ namespace DiceCombat
             foreach (var p in _pub) all.Add(tray.Add(p, false, boot.Mat(p.look)));
             if (_m.extraNextTurn) { all.Add(tray.Add(boot.publicDie, false, boot.Mat(DieLook.Wood))); _m.extraNextTurn = false; }
             foreach (var d in all) d.onClick = OnDieClicked;
+            ui.Narrate(Pick(NarrRoll));
             StartCoroutine(tray.Throw(all, () => StartCoroutine(AfterThrow(all, true))));
         }
 
@@ -146,6 +158,7 @@ namespace DiceCombat
             _sel.Clear();
             foreach (var d in tray.Dice) d.Refresh();
             _phase = Phase.Busy; ui.SetButtons();
+            ui.Narrate(Pick(NarrReroll));
             StartCoroutine(tray.Throw(list, () => StartCoroutine(AfterThrow(list, false))));
         }
 
@@ -211,7 +224,7 @@ namespace DiceCombat
             var r = _m.Resolve(faces, _block, _sealed);
 
             var atkDice = AttackIdx().Select(i => tray.Dice[i]).ToList();
-            if (r.clash) { sfx.Clash(); ui.Float("拼招！", new Color(1f, .9f, .7f), .62f, 90); ui.Flash(new Color(1f, .6f, .3f)); ui.SparkFx(.62f); UIKit.Vibrate(); }
+            if (r.clash) { sfx.Clash(); ui.Float("拼招！", new Color(1f, .9f, .7f), .62f, 90); ui.Flash(new Color(1f, .6f, .3f)); ui.SparkFx(.62f); ui.Narrate(Pick(NarrClash)); UIKit.Vibrate(); }
             if (atkDice.Count > 0) yield return tray.Punch(atkDice);
 
             if (r.dealt > 0)
@@ -221,7 +234,7 @@ namespace DiceCombat
                 ui.Float($"-{r.dealt}", r.bigHit ? new Color(1f, .7f, .28f) : new Color(1f, .87f, .54f), .84f, r.bigHit ? 96 : 70);
                 ui.HitPortrait();
                 ui.SlashFx(r.bigHit);
-                if (r.bigHit) { ui.Shake(28); UIKit.Vibrate(); }
+                if (r.bigHit) { ui.Shake(28); UIKit.Vibrate(); if (!r.clash) ui.Narrate(Pick(NarrBig)); }
             }
             yield return new WaitForSeconds(.25f);
             if (enemyActs && _m.enemyHp > 0)
@@ -232,13 +245,14 @@ namespace DiceCombat
             }
             if (r.blocked > 0) { sfx.Block(); ui.Float($"格挡 {r.blocked}", new Color(.6f, .77f, 1f), .5f, 54); }
             if (r.taken > 0) { sfx.Hurt(); ui.ClawFx(); ui.Float($"-{r.taken}", new Color(1f, .4f, .35f), .36f); ui.Flash(new Color(.8f, .1f, .1f)); if (r.taken >= 10) { ui.Shake(24); UIKit.Vibrate(); } }
-            if (r.perfect) { sfx.Perfect(); ui.StarFx(.44f); ui.Float("完美格挡！", new Color(1f, .85f, .4f), .44f, 60); }
+            if (r.perfect) { sfx.Perfect(); ui.StarFx(.44f); ui.Narrate(Pick(NarrPerfect)); ui.Float("完美格挡！", new Color(1f, .85f, .4f), .44f, 60); }
 
             ui.SetLog(string.Join("\n", r.lines));
             RefreshTop();
             _hp = _m.hp;
             if (_m.hp <= 0) { yield return new WaitForSeconds(.6f); Lose(); yield break; }
-            if (_m.enemyHp <= 0) { sfx.Enemy(_m.enemy.id, "die"); yield return new WaitForSeconds(.8f); Win(); yield break; }
+            if (_m.enemyHp <= 0) { sfx.Enemy(_m.enemy.id, "die"); ui.Narrate(Pick(NarrKill)); yield return new WaitForSeconds(.8f); Win(); yield break; }
+            if (r.taken >= 8 && !r.perfect) ui.Narrate(_m.hp <= _maxHp * .3f ? Pick(NarrLow) : Pick(NarrHurt));
             _phase = Phase.Result;
             ui.SetButtons(("下一回合", null, true, NextTurn));
         }

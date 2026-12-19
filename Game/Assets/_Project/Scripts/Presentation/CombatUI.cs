@@ -11,17 +11,19 @@ namespace DiceCombat
     {
         public const float TopFrac = 0.30f, BottomFrac = 0.30f;   // 上下面板占屏幕的比例，中间留给 3D 骰盘
 
-        static readonly Color Bg = new Color(0.04f, 0.035f, 0.05f, 1f);
-        static readonly Color Btn = new Color(0.12f, 0.1f, 0.14f);
-        static readonly Color Blood = new Color(0.62f, 0.2f, 0.17f);
-        static readonly Color Gold = new Color(0.84f, 0.65f, 0.29f);
-        static readonly Color Txt = new Color(0.92f, 0.89f, 0.84f);
-        static readonly Color Muted = new Color(0.6f, 0.56f, 0.52f);
+        // Darkest Dungeon 风：土褐、旧羊皮、墨黑；红色只给血和危险，金色只给招式
+        static readonly Color Bg = new Color(0.165f, 0.125f, 0.094f, 1f);
+        static readonly Color Btn = new Color(0.5f, 0.36f, 0.24f);       // 木牌
+        static readonly Color Blood = new Color(0.62f, 0.16f, 0.11f);    // 红木牌 / 血
+        static readonly Color Gold = new Color(0.88f, 0.72f, 0.35f);
+        static readonly Color Txt = new Color(0.88f, 0.81f, 0.64f);      // 旧羊皮色
+        static readonly Color Muted = new Color(0.66f, 0.58f, 0.42f);
+        static readonly Color Ink = new Color(0.07f, 0.05f, 0.03f);
 
         public RectTransform root;
         Text _eName, _eFloor, _eHp, _eArmor, _intent, _trait, _next, _pHp, _hint, _preview, _log, _core;
-        Image _eBar, _pBar, _portrait, _flash;
-        Text _portraitHolder;
+        Image _eBar, _pBar, _portrait, _portraitBg, _flash;
+        Text _portraitHolder, _narr;
         RectTransform _buttons, _modal, _modalBody, _floatLayer;
         readonly List<Button> _btnPool = new List<Button>();
         public Action onRules;
@@ -46,13 +48,15 @@ namespace DiceCombat
             _eBar = Bar(top, .04f, .76f, .78f, .8f, new Color(.75f, .27f, .23f));
             _eHp = UIKit.Label("Hp", top, "", 28, Txt, TextAnchor.MiddleRight); UIKit.Anchor(_eHp.rectTransform, .78f, .73f, .96f, .83f);
             _eArmor = UIKit.Label("Armor", top, "", 28, new Color(.6f, .72f, .9f), TextAnchor.MiddleLeft); UIKit.Anchor(_eArmor.rectTransform, .04f, .66f, .4f, .74f);
-            _portrait = UIKit.Panel("Portrait", top, new Color(.18f, .12f, .2f, 1f)); UIKit.Anchor(_portrait.rectTransform, .3f, .28f, .7f, .74f);
+            _portraitBg = UIKit.InkPanel("PortraitBg", top, new Color(.23f, .18f, .13f, 1f)); UIKit.Anchor(_portraitBg.rectTransform, .3f, .28f, .7f, .74f);
+            _portrait = UIKit.Panel("Portrait", _portraitBg.transform, new Color(1, 1, 1, 0), false); UIKit.Stretch(_portrait.rectTransform, 14, 0, 14, 14);
             _portrait.preserveAspect = true;
-            _portraitHolder = UIKit.Label("Holder", _portrait.transform, "", 30, Muted); UIKit.Stretch(_portraitHolder.rectTransform);
-            UIKit.Frame(_portrait.transform, new Color(.62f, .2f, .18f, .9f), 10f, 3f);
-            var intentBox = UIKit.Panel("IntentBox", top, new Color(0, 0, 0, .75f)).rectTransform; UIKit.Anchor(intentBox, .08f, .12f, .92f, .26f);
-            _intent = UIKit.Label("Intent", intentBox, "", 36, new Color(1f, .62f, .52f)); UIKit.Stretch(_intent.rectTransform, 10, 0, 10, 0);
-            UIKit.Frame(intentBox, new Color(.7f, .25f, .2f, .8f), 4f, 2.2f);
+            _portraitHolder = UIKit.Label("Holder", _portraitBg.transform, "", 30, Muted); UIKit.Stretch(_portraitHolder.rectTransform);
+            UIKit.Frame(_portraitBg.transform, Color.white, 10f, 1.1f);
+            var intentImg = UIKit.Panel("IntentBox", top, new Color(0, 0, 0, .75f));   // 羊皮布条
+            if (UIKit.Banner != null) { intentImg.sprite = UIKit.Banner; intentImg.type = Image.Type.Sliced; intentImg.color = Color.white; }
+            var intentBox = intentImg.rectTransform; UIKit.Anchor(intentBox, .06f, .115f, .94f, .265f);
+            _intent = UIKit.Label("Intent", intentBox, "", 36, UIKit.Banner != null ? new Color(.36f, .07f, .05f) : new Color(1f, .62f, .52f)); UIKit.Stretch(_intent.rectTransform, 40, 0, 40, 0);
             _trait = UIKit.Label("Trait", top, "", 24, new Color(.8f, .63f, .76f)); UIKit.Anchor(_trait.rectTransform, .04f, .0f, .96f, .07f);
             _next = UIKit.Label("Next", top, "", 24, Muted); UIKit.Anchor(_next.rectTransform, .04f, .06f, .96f, .12f);
 
@@ -74,14 +78,20 @@ namespace DiceCombat
             UIKit.Anchor(_log.rectTransform, .04f, BottomFrac + .01f, .96f, BottomFrac + .12f);
             _log.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
 
+            // 旁白（骰盘上方，斜体，过一会淡掉）
+            _narr = UIKit.Label("Narration", root, "", 30, Muted, TextAnchor.MiddleCenter);
+            _narr.fontStyle = FontStyle.Italic;
+            UIKit.Anchor(_narr.rectTransform, .05f, 1 - TopFrac - .055f, .95f, 1 - TopFrac - .005f);
+            _narr.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
+
             _floatLayer = UIKit.Rect("Floats", root); UIKit.Stretch(_floatLayer);
             _flash = UIKit.Panel("Flash", root, new Color(1, 1, 1, 0), false); UIKit.Stretch(_flash.rectTransform);
 
             // —— 弹窗 ——
             var dim = UIKit.Panel("Modal", root, new Color(0, 0, 0, .85f), false); UIKit.Stretch(dim.rectTransform); dim.raycastTarget = true;
             _modal = dim.rectTransform;
-            var card = UIKit.Panel("Card", _modal, new Color(.08f, .07f, .1f)).rectTransform; UIKit.Anchor(card, .05f, .12f, .95f, .88f);
-            UIKit.Frame(card, new Color(.8f, .62f, .32f, .85f), 6f, 2f);
+            var card = UIKit.InkPanel("Card", _modal, new Color(.2f, .155f, .115f)).rectTransform; UIKit.Anchor(card, .05f, .12f, .95f, .88f);
+            UIKit.Frame(card, Color.white, 8f, 1.2f);
             var scroll = card.gameObject.AddComponent<ScrollRect>(); scroll.horizontal = false;
             var vp = UIKit.Rect("Viewport", card); UIKit.Stretch(vp, 30, 30, 30, 30); vp.gameObject.AddComponent<RectMask2D>();
             _modalBody = UIKit.Rect("Body", vp);
@@ -95,8 +105,8 @@ namespace DiceCombat
 
         Image Bar(RectTransform parent, float x0, float y0, float x1, float y1, Color c)
         {
-            var bg = UIKit.Panel("BarBg", parent, new Color(.17f, .14f, .19f)); UIKit.Anchor(bg.rectTransform, x0, y0, x1, y1);
-            var fill = UIKit.Panel("Fill", bg.transform, c); UIKit.Stretch(fill.rectTransform);
+            var bg = UIKit.Panel("BarBg", parent, Ink, false); UIKit.Anchor(bg.rectTransform, x0, y0, x1, y1);
+            var fill = UIKit.Panel("Fill", bg.transform, c, false); UIKit.Stretch(fill.rectTransform, 6, 6, 6, 6);
             fill.type = Image.Type.Filled; fill.sprite = null; fill.fillMethod = Image.FillMethod.Horizontal;
             return fill;
         }
@@ -108,8 +118,14 @@ namespace DiceCombat
             _eBar.fillAmount = Mathf.Clamp01(hp / (float)e.maxHp); _eHp.text = $"{Mathf.Max(0, hp)}/{e.maxHp}";
             _eArmor.text = armor > 0 ? $"护甲 {armor}" : "";
             _trait.text = e.traitText;
-            if (e.portrait) { _portrait.sprite = e.portrait; _portrait.type = Image.Type.Simple; _portrait.color = Color.white; _portraitHolder.text = ""; }
-            else { _portrait.color = new Color(e.tint.r * .35f, e.tint.g * .35f, e.tint.b * .35f, 1); _portraitHolder.text = $"<b>{e.displayName}</b>\n<size=22>（立绘位置）</size>"; }
+            var pic = e.portrait;
+            if (pic == null)   // 还没有正式立绘：用 Resources/Portraits/<id> 的剪影
+            {
+                var tex = Resources.Load<Texture2D>("Portraits/" + e.id);
+                if (tex != null) pic = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), 100);
+            }
+            if (pic) { _portrait.sprite = pic; _portrait.type = Image.Type.Simple; _portrait.preserveAspect = true; _portrait.color = Color.white; _portraitHolder.text = ""; _portraitBg.color = new Color(e.tint.r * .3f + .12f, e.tint.g * .3f + .1f, e.tint.b * .3f + .07f, 1f); }
+            else { _portrait.sprite = null; _portrait.color = new Color(1, 1, 1, 0); _portraitBg.color = new Color(e.tint.r * .35f, e.tint.g * .35f, e.tint.b * .35f, 1); _portraitHolder.text = $"<b>{e.displayName}</b>\n<size=22>（立绘位置）</size>"; }
         }
         public void SetPlayer(int hp, int max) { _pBar.fillAmount = Mathf.Clamp01(hp / (float)max); _pHp.text = $"{Mathf.Max(0, hp)}/{max}"; }
         public void SetIntent(string s) => _intent.text = s;
@@ -117,6 +133,21 @@ namespace DiceCombat
         public void SetHint(string s) => _hint.text = s;
         public void SetPreview(string s) => _preview.text = s;
         public void SetLog(string s) => _log.text = s;
+
+        Coroutine _narrCo;
+        /// 旁白：骰盘上方出现一句斜体字，几秒后淡掉。
+        public void Narrate(string s)
+        {
+            if (_narrCo != null) StopCoroutine(_narrCo);
+            _narrCo = StartCoroutine(NarrAnim(s));
+        }
+        IEnumerator NarrAnim(string s)
+        {
+            _narr.text = $"「{s}」";
+            float t = 0; var c = Muted;
+            while (t < 3.2f) { t += Time.deltaTime; c.a = t < .4f ? t / .4f : (t > 2.4f ? 1 - (t - 2.4f) / .8f : 1); _narr.color = c; yield return null; }
+            _narr.text = "";
+        }
         public void SetCore(string s) => _core.text = s;
 
         public void SetButtons(params (string text, string sub, bool primary, Action act)[] btns)
@@ -155,7 +186,7 @@ namespace DiceCombat
             for (int i = 0; i < labels.Count; i++)
             {
                 int k = i;
-                var b = UIKit.MakeButton("Slot", row, labels[i], null, new Color(.2f, .17f, .22f), Gold, () => onPick(k));
+                var b = UIKit.MakeButton("Slot", row, labels[i], null, new Color(.3f, .22f, .15f), Gold, () => onPick(k));
                 b.GetComponentInChildren<Text>().fontSize = 48;
             }
         }
@@ -242,9 +273,10 @@ namespace DiceCombat
         public void HitPortrait() => StartCoroutine(PortraitHit());
         IEnumerator PortraitHit()
         {
-            var rt = _portrait.rectTransform; var c0 = _portrait.color; float t = 0;
-            while (t < .3f) { t += Time.deltaTime; rt.anchoredPosition = new Vector2(Mathf.Sin(t * 80) * 18 * (1 - t / .3f), 0); _portrait.color = Color.Lerp(Color.white, c0, t / .3f); yield return null; }
-            rt.anchoredPosition = Vector2.zero; _portrait.color = c0;
+            var rt = _portrait.rectTransform; var p0 = rt.anchoredPosition; var c0 = _portraitBg.color; float t = 0;
+            var hit = new Color(.75f, .16f, .1f, 1f);   // 底色闪一下血红
+            while (t < .3f) { t += Time.deltaTime; rt.anchoredPosition = p0 + new Vector2(Mathf.Sin(t * 80) * 18 * (1 - t / .3f), 0); _portraitBg.color = Color.Lerp(hit, c0, t / .3f); yield return null; }
+            rt.anchoredPosition = p0; _portraitBg.color = c0;
         }
     }
 }

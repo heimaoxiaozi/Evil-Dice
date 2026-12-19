@@ -92,8 +92,20 @@ namespace DiceCombat
             _rend.enabled = false;
             _rend = r;
             if (tex != null) { _tex = tex; _baseColor = Color.white; }
+
+            // 墨线描边（Resources/Shaders/DiceInk）
+            if (_inkMat == null) { var sh = Shader.Find("DiceCombat/DiceInk"); if (sh != null) { _inkMat = new Material(sh); _inkMat.SetFloat("_Width", 0.022f); } }
+            if (_inkMat != null)
+            {
+                var ink = new GameObject("Ink");
+                ink.transform.SetParent(vis.transform, false);
+                ink.AddComponent<MeshFilter>().sharedMesh = _artMesh;
+                var ir = ink.AddComponent<MeshRenderer>(); ir.sharedMaterial = _inkMat;
+                ir.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
         }
         Texture2D _tex;
+        static Material _inkMat;
 
         TextMesh MakeLabel(int i)
         {
@@ -136,14 +148,14 @@ namespace DiceCombat
         Color LabelColor(Face f)
         {
             if (f.kind == FaceKind.Skull) return def.look == DieLook.Blood ? new Color(1f, 0.92f, 0.8f) : new Color(1f, 0.25f, 0.2f);
-            if (!f.IsNumber) return new Color(1f, 0.78f, 0.3f);
-            bool art = _tex != null;
+            bool lightFace = def.look == DieLook.Core || def.look == DieLook.Bone;
+            if (!f.IsNumber) return lightFace ? new Color(0.5f, 0.1f, 0.06f) : new Color(1f, 0.78f, 0.3f);
             return def.look switch
             {
-                DieLook.Wood => art ? new Color(0.95f, 0.3f, 0.26f) : new Color(0.92f, 0.9f, 0.85f),   // 黑底红字（跟原版骰子一样）
-                DieLook.Blood => new Color(1f, 0.82f, 0.35f),
-                DieLook.Bone => new Color(0.25f, 0.2f, 0.15f),
-                _ => art ? new Color(1f, 0.8f, 0.42f) : new Color(0.3f, 0.18f, 0.05f),                  // 本命骰：深铜底金字
+                DieLook.Wood => new Color(0.86f, 0.76f, 0.56f),    // 黑木骰：旧羊皮色字
+                DieLook.Blood => new Color(0.95f, 0.82f, 0.55f),   // 血骰：淡金字
+                DieLook.Bone => new Color(0.22f, 0.15f, 0.1f),     // 骨骰：深褐墨字
+                _ => new Color(0.1f, 0.07f, 0.05f),                // 本命骰：羊皮底、墨字
             };
         }
 

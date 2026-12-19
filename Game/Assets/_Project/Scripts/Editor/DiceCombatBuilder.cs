@@ -63,8 +63,8 @@ namespace DiceCombat.EditorTools
             var mWood = Mat("M_Die_Wood", lit, new Color(.13f, .1f, .09f), .2f, 0f);
             var mBone = Mat("M_Die_Bone", lit, new Color(.88f, .85f, .76f), .25f, 0f);
             var mBlood = Mat("M_Die_Blood", lit, new Color(.42f, .04f, .06f), .85f, 0f);
-            var mFloor = Mat("M_Tray_Felt", lit, new Color(.12f, .08f, .11f), .1f, 0f);
-            var mWall = Mat("M_Tray_Wood", lit, new Color(.18f, .11f, .07f), .3f, 0f);
+            var mFloor = Mat("M_Tray_Felt", lit, new Color(.17f, .165f, .14f), .1f, 0f);
+            var mWall = Mat("M_Tray_Wood", lit, new Color(.29f, .2f, .14f), .3f, 0f);
             var textShader = Shader.Find("DiceCombat/DiceText");
             Material mText = null;
             if (textShader != null)
@@ -79,7 +79,7 @@ namespace DiceCombat.EditorTools
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(.03f, .025f, .035f);
+            cam.backgroundColor = new Color(.07f, .05f, .035f);
             cam.fieldOfView = 42f; cam.nearClipPlane = .3f; cam.farClipPlane = 40f;
             camGo.transform.SetPositionAndRotation(new Vector3(0, 7.2f, -4.6f), Quaternion.Euler(58f, 0, 0));
             camGo.AddComponent<AudioListener>();

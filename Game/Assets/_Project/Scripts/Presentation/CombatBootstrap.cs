@@ -29,6 +29,10 @@ namespace DiceCombat
             DieView.TextMaterial = diceTextMat;
             var sfx = new GameObject("Sfx").AddComponent<Sfx>();
 
+            // Darkest Dungeon 风配色：旧木桌 + 石板台面（直接改材质颜色，重跑 Build Scene 也会用这组）
+            if (floorMat) floorMat.SetColor("_BaseColor", new Color(.17f, .165f, .14f));
+            if (wallMat) wallMat.SetColor("_BaseColor", new Color(.29f, .2f, .14f));
+
             var tray = new GameObject("DiceTray").AddComponent<DiceTray>();
             tray.sfx = sfx;
             tray.Build(floorMat, wallMat);
@@ -38,6 +42,7 @@ namespace DiceCombat
             {
                 // 3D 骰盘只画在屏幕中间那一段，上下留给 UI
                 cam.rect = new Rect(0, CombatUI.BottomFrac, 1, 1 - CombatUI.TopFrac - CombatUI.BottomFrac);
+                cam.backgroundColor = new Color(.07f, .05f, .035f);
                 var pr = cam.GetComponent<PhysicsRaycaster>();
                 if (pr == null) pr = cam.gameObject.AddComponent<PhysicsRaycaster>();
                 pr.eventMask = ~(1 << 2); // 不打到 Ignore Raycast 层（骰盘、天花板、玻璃）

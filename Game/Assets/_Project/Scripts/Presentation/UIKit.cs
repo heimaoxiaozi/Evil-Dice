@@ -16,7 +16,8 @@ namespace DiceCombat
             get
             {
                 if (_font != null) return _font;
-                _font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", "Droid Sans Fallback", "Arial" }, 40);
+                // Darkest Dungeon 风：优先用宋体/明朝类衬线字，没有就退回黑体
+                _font = Font.CreateDynamicFontFromOSFont(new[] { "Source Han Serif SC", "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", "NSimSun", "Microsoft YaHei", "Noto Sans CJK SC", "PingFang SC", "Droid Sans Fallback", "Arial" }, 40);
                 if (_font == null) _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 return _font;
             }
@@ -48,7 +49,31 @@ namespace DiceCombat
         static bool _frameTried;
         static readonly System.Collections.Generic.Dictionary<string, Sprite> _fx = new System.Collections.Generic.Dictionary<string, Sprite>();
 
-        /// 暗黑花边框（Kenney Fantasy UI Borders），九宫格拉伸。找不到素材就返回 null。
+        static readonly System.Collections.Generic.Dictionary<string, Sprite> _sliced = new System.Collections.Generic.Dictionary<string, Sprite>();
+        /// Resources/UI 里的九宫格贴图（墨线框、木牌、布条、旧面板）。找不到就返回 null。
+        public static Sprite Sliced(string name, Vector4 border)
+        {
+            if (_sliced.TryGetValue(name, out var sp)) return sp;
+            var tex = Resources.Load<Texture2D>("UI/" + name);
+            if (tex != null) { tex.wrapMode = TextureWrapMode.Clamp; sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, border); }
+            _sliced[name] = sp;
+            return sp;
+        }
+        public static Sprite InkFrame => Sliced("ink_frame", new Vector4(40, 40, 40, 40));
+        public static Sprite Plank => Sliced("plank", new Vector4(36, 32, 36, 32));
+        public static Sprite Banner => Sliced("banner", new Vector4(48, 30, 48, 30));
+        public static Sprite Grime => Sliced("panel", new Vector4(40, 40, 40, 40));
+
+        /// 旧面板：脏污质感 + 墨线边，颜色用 tint 决定。
+        public static Image InkPanel(string name, Transform parent, Color c, float thickness = 1f)
+        {
+            var img = Panel(name, parent, c, false);
+            var sp = Grime;
+            if (sp != null) { img.sprite = sp; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 1f / thickness; }
+            return img;
+        }
+
+        /// 旧版细花边（Kenney Fantasy UI Borders），保留给以后用。
         public static Sprite FrameSprite
         {
             get
@@ -63,14 +88,14 @@ namespace DiceCombat
             }
         }
 
-        /// 给一个 UI 块加上花边框。thickness 越大框越粗。
-        public static Image Frame(Transform parent, Color c, float pad = 6f, float thickness = 2.6f)
+        /// 给一个 UI 块加上手绘墨线框。thickness 越大框越粗（1 ≈ 18px）。
+        public static Image Frame(Transform parent, Color c, float pad = 6f, float thickness = 1f)
         {
-            var sp = FrameSprite;
+            var sp = InkFrame;
             if (sp == null) return null;
             var rt = Rect("Frame", parent); Stretch(rt, -pad, -pad, -pad, -pad);
             var img = rt.gameObject.AddComponent<Image>();
-            img.sprite = sp; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 4f / thickness;
+            img.sprite = sp; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 1f / thickness;
             img.color = c; img.raycastTarget = false;
             return img;
         }
@@ -128,12 +153,13 @@ namespace DiceCombat
         public static Button MakeButton(string name, Transform parent, string text, string sub, Color bg, Color fg, Action onClick)
         {
             var img = Panel(name, parent, bg);
+            var plank = Plank;   // 木牌按钮
+            if (plank != null) { img.sprite = plank; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 1f; }
             img.raycastTarget = true;
             var btn = img.gameObject.AddComponent<Button>();
             btn.transition = Selectable.Transition.ColorTint;
             var cb = btn.colors; cb.pressedColor = new Color(.75f, .75f, .75f); cb.disabledColor = new Color(1, 1, 1, .35f); btn.colors = cb;
             btn.onClick.AddListener(() => onClick?.Invoke());
-            Frame(img.transform, new Color(.78f, .6f, .34f, .55f), 4f, 2f);
             var label = Label("Text", img.transform, string.IsNullOrEmpty(sub) ? $"<b>{text}</b>" : $"<b>{text}</b>\n<size=26>{sub}</size>", 40, fg);
             Stretch(label.rectTransform, 8, 4, 8, 4);
             return btn;
