@@ -450,11 +450,11 @@ namespace DiceCombat
             }))).ToList();
             choices.Add(("不换", "保留普通公骰", () => next()));
             ui.Modal(title, body, choices.ToArray());
-            // 号码改成小骰面：点数用圆点、骷髅用图案，放在按钮右上
+            // 号码改成小骰面：点数用圆点、骷髅用图案，放在按钮上半部正中间
             for (int k = 0; k < opts.Count && k < ui.LastChoices.Count; k++)
-                DiceFaceUI.Strip(ui.LastChoices[k].transform, opts[k].faces, opts[k].look, 52f, new Vector2(.3f, .5f), new Vector2(.97f, .95f));
+                DiceFaceUI.Strip(ui.LastChoices[k].transform, opts[k].faces, opts[k].look, 56f, new Vector2(.15f, .5f), new Vector2(.85f, .95f), TextAnchor.MiddleCenter);
             if (ui.LastChoices.Count > opts.Count)
-                DiceFaceUI.Strip(ui.LastChoices[opts.Count].transform, Face.Numbers(1, 2, 3, 4, 5, 6), DieLook.Wood, 52f, new Vector2(.3f, .5f), new Vector2(.97f, .95f));
+                DiceFaceUI.Strip(ui.LastChoices[opts.Count].transform, Face.Numbers(1, 2, 3, 4, 5, 6), DieLook.Wood, 56f, new Vector2(.15f, .5f), new Vector2(.85f, .95f), TextAnchor.MiddleCenter);
         }
 
         void Engrave()
