@@ -81,11 +81,12 @@ namespace DiceCombat
             var dim = UIKit.Panel("Modal", root, new Color(0, 0, 0, .85f), false); UIKit.Stretch(dim.rectTransform); dim.raycastTarget = true;
             _modal = dim.rectTransform;
             var card = UIKit.Panel("Card", _modal, new Color(.08f, .07f, .1f)).rectTransform; UIKit.Anchor(card, .05f, .12f, .95f, .88f);
-            UIKit.Frame(card, new Color(.8f, .62f, .32f, .85f), 8f, 3f);
+            UIKit.Frame(card, new Color(.8f, .62f, .32f, .85f), 6f, 2f);
             var scroll = card.gameObject.AddComponent<ScrollRect>(); scroll.horizontal = false;
             var vp = UIKit.Rect("Viewport", card); UIKit.Stretch(vp, 30, 30, 30, 30); vp.gameObject.AddComponent<RectMask2D>();
             _modalBody = UIKit.Rect("Body", vp);
             _modalBody.anchorMin = new Vector2(0, 1); _modalBody.anchorMax = new Vector2(1, 1); _modalBody.pivot = new Vector2(.5f, 1);
+            _modalBody.sizeDelta = Vector2.zero; _modalBody.anchoredPosition = Vector2.zero; // 宽度跟视窗一样，否则左右各被裁掉一截
             var vl = _modalBody.gameObject.AddComponent<VerticalLayoutGroup>(); vl.spacing = 18; vl.childControlHeight = true; vl.childControlWidth = true; vl.childForceExpandHeight = false;
             _modalBody.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             scroll.viewport = vp; scroll.content = _modalBody;

@@ -58,7 +58,7 @@ namespace DiceCombat
                 var tex = Resources.Load<Texture2D>("UI/frame");
                 if (tex == null) return null;
                 tex.filterMode = FilterMode.Point; tex.wrapMode = TextureWrapMode.Clamp;
-                _frame = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, new Vector4(12, 12, 12, 12));
+                _frame = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, new Vector4(48, 48, 48, 48)); // frame.png 是原图放大 4 倍（192px），角花 48px
                 return _frame;
             }
         }
@@ -70,7 +70,7 @@ namespace DiceCombat
             if (sp == null) return null;
             var rt = Rect("Frame", parent); Stretch(rt, -pad, -pad, -pad, -pad);
             var img = rt.gameObject.AddComponent<Image>();
-            img.sprite = sp; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 1f / thickness;
+            img.sprite = sp; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 4f / thickness;
             img.color = c; img.raycastTarget = false;
             return img;
         }

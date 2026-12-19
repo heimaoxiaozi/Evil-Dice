@@ -1,0 +1,36 @@
+using UnityEditor;
+using UnityEngine;
+
+namespace DiceCombat.EditorTools
+{
+    /// 自动设定素材的导入方式，免得 Unity 默认压缩把像素花边和特效弄糊。
+    public class DiceCombatTextureImport : AssetPostprocessor
+    {
+        public override uint GetVersion() => 2;
+
+        void OnPreprocessTexture()
+        {
+            var path = assetPath.Replace('\\', '/');
+            if (!path.Contains("/_Project/Resources/")) return;
+            var ti = (TextureImporter)assetImporter;
+            if (path.Contains("/Resources/UI/"))
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.mipmapEnabled = false;
+                ti.filterMode = FilterMode.Point;
+                ti.textureCompression = TextureImporterCompression.Uncompressed;
+                ti.npotScale = TextureImporterNPOTScale.None;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.alphaIsTransparency = true;
+            }
+            else if (path.Contains("/Resources/FX/"))
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.mipmapEnabled = false;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.alphaIsTransparency = true;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+            }
+        }
+    }
+}
