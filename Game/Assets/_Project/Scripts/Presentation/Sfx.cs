@@ -7,31 +7,38 @@ namespace DiceCombat
     /// 找不到某个文件时退回代码合成的占位音。
     public class Sfx : MonoBehaviour
     {
+        public static Sfx Instance { get; private set; }
         AudioSource _src;
         readonly Dictionary<string, AudioClip[]> _clips = new Dictionary<string, AudioClip[]>();
         const int Rate = 44100;
 
         void Awake()
         {
+            Instance = this;
             _src = gameObject.AddComponent<AudioSource>();
             _src.playOnAwake = false;
             // 名字 → 录音文件（同一类放多个，播放时随机挑一个，听起来不会太重复）
-            Load("roll", Noise("roll", .35f, .25f, 40f), "roll_1", "roll_2");
+            Load("roll", Noise("roll", .35f, .25f, 40f), "roll_1", "roll_2", "roll_3");        // 一把骰子丢出去（Kenney Casino）
+            Load("roll1", Noise("roll1", .25f, .2f, 40f), "roll1_1", "roll1_2", "roll1_3");   // 单颗骰子
             Load("land", Thump("land", 180, .08f, .4f), "land_1", "land_2", "land_3");
             Load("hit", Thump("hit", 90, .22f, .8f), "hit_1", "hit_2", "hit_3");
-            Load("bighit", Thump("bighit", 55, .45f, 1f), "bighit_1");
-            Load("clash", Tone("clash", 1400, .18f, .35f, true), "clash_1", "clash_2");
-            Load("block", Tone("block", 520, .12f, .3f, true), "block_1", "block_2");
+            Load("bighit", Thump("bighit", 55, .45f, 1f), "bighit_1", "bighit_2", "bighit_3");
+            Load("clash", Tone("clash", 1400, .18f, .35f, true), "clash_1", "clash_2", "clash_3");
+            Load("block", Tone("block", 520, .12f, .3f, true), "block_1", "block_2", "block_3");
+            Load("smash", Thump("smash", 70, .3f, .9f), "smash_1", "smash_2", "smash_3");   // 砸骰：碎石声
+            Load("bell", Tone("bell", 220, .8f, .3f, true), "bell_1");                       // 先手揭晓：低沉钟声
+            Load("click", null, "click_1", "click_2");                                        // 木牌按钮
+            Load("page", null, "page_1", "page_2");                                           // 翻开弹窗
             Load("hurt", Tone("hurt", 140, .3f, .35f, false), "hurt_1", "hurt_2");
             Load("win", Tone("win", 660, .35f, .25f, false));
-            Load("perfect", Tone("perfect", 990, .3f, .25f, false));
+            Load("perfect", Tone("perfect", 990, .3f, .25f, false), "perfect_1");
             // 敌人
             Load("ghoul_attack", null, "ghoul_attack_1", "ghoul_attack_2");
             Load("ghoul_eat", null, "ghoul_eat_1", "ghoul_eat_2");
             Load("ghoul_hurt", null, "ghoul_hurt_1", "ghoul_hurt_2");
             Load("ghoul_die", null, "ghoul_die_1");
             Load("ghoul_roar", null, "ghoul_roar_1");
-            Load("exec_attack", null, "exec_attack_1", "exec_attack_2");
+            Load("exec_attack", null, "exec_attack_1", "exec_attack_2", "exec_attack_3");
             Load("exec_hurt", null, "exec_hurt_1");
             Load("exec_die", null, "exec_die_1");
             Load("exec_roar", null, "exec_roar_1");
@@ -52,7 +59,11 @@ namespace DiceCombat
             _src.PlayOneShot(arr[Random.Range(0, arr.Length)], vol);
         }
 
-        public void Roll() => Play("roll", .7f);
+        public void Roll(int count = 3) => Play(count <= 1 ? "roll1" : "roll", .8f);
+        public void Smash() => Play("smash");
+        public void Bell() => Play("bell", .7f);
+        public void Click() => Play("click", .5f);
+        public void Page() => Play("page", .6f);
         public void Land() => Play("land", .6f);
         public void Hit(bool big) => Play(big ? "bighit" : "hit");
         public void Clash() => Play("clash");

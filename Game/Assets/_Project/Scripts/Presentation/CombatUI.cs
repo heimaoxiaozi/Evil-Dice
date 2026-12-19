@@ -171,6 +171,7 @@ namespace DiceCombat
                 b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
                 var le = b.gameObject.AddComponent<LayoutElement>(); le.minHeight = string.IsNullOrEmpty(c.sub) ? 110 : 150;
             }
+            if (!_modal.gameObject.activeSelf) Sfx.Instance?.Page();
             _modal.gameObject.SetActive(true);
         }
         public void AddModalText(string s, int size, Color c)

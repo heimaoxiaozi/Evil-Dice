@@ -110,7 +110,7 @@ namespace DiceCombat
             string detail = $"先手骰：你 {mine.TopFace.value}{(myBonus > 0 ? "+3" : "")} 对 他 {foe.TopFace.value}{(EnemyDice.InitBonus(e) > 0 ? "+" + EnemyDice.InitBonus(e) : "")}";
             ui.Float(_m.playerFirst ? "你先手" : "他先手", _m.playerFirst ? new Color(.95f, .85f, .55f) : new Color(1f, .45f, .35f), .52f, 80);
             ui.Narrate(Pick(_m.playerFirst ? NarrFirstMe : NarrFirstFoe));
-            sfx.Land();
+            sfx.Bell();
             yield return new WaitForSeconds(.9f);
             tray.ClearTemps();
 
@@ -351,7 +351,7 @@ namespace DiceCombat
             {
                 var smashers = _smash.Keys.Select(i => tray.Dice[i]).ToList();
                 yield return tray.Punch(smashers);
-                sfx.Hit(true); ui.Shake(16); ui.SparkFx(.6f); ui.Narrate(Pick(NarrSmash));
+                sfx.Smash(); ui.Shake(16); ui.SparkFx(.6f); ui.Narrate(Pick(NarrSmash));
                 foreach (var t in _smash.Values) tray.Foes[t].gameObject.SetActive(false);
                 yield return new WaitForSeconds(.35f);
             }

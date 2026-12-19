@@ -82,7 +82,7 @@ namespace DiceCombat
         /// 丢出指定的骰子，等全部停下并排好后回调。
         public IEnumerator Throw(IList<DieView> which, Action done)
         {
-            sfx?.Roll();
+            sfx?.Roll(which.Count);
             int nMine = 0, nFoe = 0;
             foreach (var d in which) if (d.isEnemy) nFoe++; else nMine++;
             int kMine = 0, kFoe = 0;
