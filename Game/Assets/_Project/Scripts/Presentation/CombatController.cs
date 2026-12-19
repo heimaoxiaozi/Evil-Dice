@@ -101,7 +101,7 @@ namespace DiceCombat
         {
             _enemyIdx = i;
             var e = boot.enemies[i];
-            sfx.StartAmbience();
+            // 背景音乐已拿掉（2026-12-20）
             _m = new CombatModel(_hp, _maxHp, e);
             ui.SetEnemy(e, _m.enemyHp, _m.enemyArmor);
             ui.SetLog(""); ui.SetPreview("");
