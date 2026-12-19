@@ -30,8 +30,8 @@ namespace DiceCombat
             var stone = Resources.Load<Texture2D>("Floor/stone");
             if (stone != null && floorMat != null)
             {
-                StoneSlab("FoeZone", floorMat, stone, new Color(.62f, .3f, .27f), new Vector3(0, .004f, MidZ + 5f));
-                StoneSlab("MyZone", floorMat, stone, new Color(.78f, .6f, .42f), new Vector3(0, .004f, MidZ - 5f));
+                StoneSlab("FoeZone", floorMat, stone, new Color(.5f, .24f, .21f), new Vector3(0, .004f, MidZ + 5f));
+                StoneSlab("MyZone", floorMat, stone, new Color(.64f, .49f, .34f), new Vector3(0, .004f, MidZ - 5f));
                 var cu = new Material(floorMat); cu.mainTexture = null;
                 cu.SetColor("_BaseColor", new Color(.72f, .46f, .2f)); cu.SetFloat("_Metallic", .85f); cu.SetFloat("_Smoothness", .65f);
                 Box("CopperLine", new Vector3(0, .012f, MidZ), new Vector3(24f, .025f, .07f), cu, true);
@@ -79,7 +79,7 @@ namespace DiceCombat
         {
             var l = new GameObject("Candle").AddComponent<Light>();
             l.transform.SetParent(transform, false); l.transform.localPosition = pos;
-            l.type = LightType.Point; l.color = new Color(1f, .75f, .43f); l.intensity = 7f; l.range = 6f;
+            l.type = LightType.Point; l.color = new Color(1f, .75f, .43f); l.intensity = 6f; l.range = 6f;
             l.shadows = LightShadows.None;
             l.gameObject.AddComponent<CandleFlicker>();
         }
