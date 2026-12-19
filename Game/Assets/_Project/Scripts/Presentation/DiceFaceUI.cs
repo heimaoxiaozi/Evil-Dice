@@ -15,7 +15,7 @@ namespace DiceCombat
             DieLook.Wood  => (new Color(.3f, .2f, .13f),   new Color(.86f, .76f, .56f)),
             DieLook.Rot   => (new Color(.3f, .32f, .2f),   new Color(.78f, .84f, .55f)),
             DieLook.Iron  => (new Color(.25f, .25f, .27f), new Color(.95f, .55f, .25f)),
-            _             => (new Color(.93f, .84f, .64f), new Color(.1f, .07f, .05f)),   // 本命骰：羊皮
+            _             => (new Color(.93f, .84f, .64f), new Color(.1f, .07f, .05f)),   // 你的骰：羊皮
         };
 
         // 3×3 格子里的点位（0~8，左上起）

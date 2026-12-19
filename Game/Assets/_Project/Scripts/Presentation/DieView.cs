@@ -6,8 +6,9 @@ using UnityEngine.EventSystems;
 namespace DiceCombat
 {
     /// 一颗 3D 骰子：真实物理滚动，停下后看哪一面朝上。
-    /// 面的顺序：0 上(+Y) 1 下(-Y) 2 右(+X) 3 左(-X) 4 前(+Z) 5 后(-Z)
-    [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
+    /// d6 面的顺序：0 上(+Y) 1 下(-Y) 2 右(+X) 3 左(-X) 4 前(+Z) 5 后(-Z)
+    /// d8 / d10 / d12：面的方向从碰撞体模型算出来（Resources/Dice/LP-D8Collider 等），骰子有几面就用哪个形状。
+    [RequireComponent(typeof(Rigidbody))]
     public class DieView : MonoBehaviour, IPointerClickHandler
     {
         public static readonly Vector3[] Dirs = { Vector3.up, Vector3.down, Vector3.right, Vector3.left, Vector3.forward, Vector3.back };
@@ -30,7 +31,13 @@ namespace DiceCombat
             return TextMaterial;
         }
 
-        readonly TextMesh[] _labels = new TextMesh[6];
+        // 每一面：方向（本地）、文字位置、文字往上的方向、字的大小
+        Vector3[] _dirs = Dirs;
+        Vector3[] _facePos, _faceUp;
+        float[] _faceScale;
+        public int Sides => _dirs.Length;
+        Collider _col;
+        TextMesh[] _labels = new TextMesh[6];
         Renderer _rend;
         MaterialPropertyBlock _mpb;
         Color _baseColor;
@@ -51,16 +58,21 @@ namespace DiceCombat
             v._rend.sharedMaterial = mat;
             v._baseColor = mat != null && mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor") : Color.white;
             v._mpb = new MaterialPropertyBlock();
-            v.UseArtMesh(def.look, mat);
+            v._col = go.GetComponent<BoxCollider>();
+            int sides = def.faces.Count;
+            if ((sides == 8 || sides == 10 || sides == 12) && v.UsePolyhedron(sides, mat)) { }
+            else v.UseArtMesh(def.look, mat);
             v.Body = go.GetComponent<Rigidbody>();
             v.Body.mass = 1f;
             v.Body.linearDamping = 0.2f;
             v.Body.angularDamping = 0.4f;
             v.Body.interpolation = RigidbodyInterpolation.Interpolate;
             v.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            var col = go.GetComponent<BoxCollider>();
+            var col = v._col;
             col.material = new PhysicsMaterial("Dice") { bounciness = 0.35f, dynamicFriction = 0.5f, staticFriction = 0.6f, bounceCombine = PhysicsMaterialCombine.Maximum };
-            for (int i = 0; i < 6; i++) { v._labels[i] = v.MakeLabel(i); v._icons[i] = v.MakeIcon(i); }
+            int n = v._dirs.Length;
+            v._labels = new TextMesh[n]; v._icons = new SpriteRenderer[n];
+            for (int i = 0; i < n; i++) { v._labels[i] = v.MakeLabel(i); v._icons[i] = v.MakeIcon(i); }
             v.Refresh();
             return v;
         }
@@ -105,7 +117,7 @@ namespace DiceCombat
                 ink.transform.SetParent(vis.transform, false);
                 ink.AddComponent<MeshFilter>().sharedMesh = _artMesh;
                 var ir = ink.AddComponent<MeshRenderer>(); ir.sharedMaterial = _inkMat;
-                if (isCore)   // 本命骰：金色描边，一眼认出是你最重要的那颗
+                if (isCore)   // 你的骰：金色描边，一眼认出是你最重要的那颗
                 {
                     if (_goldInk == null) { _goldInk = new Material(_inkMat); _goldInk.SetColor("_Color", new Color(.95f, .72f, .25f)); _goldInk.SetFloat("_Width", 0.03f); }
                     ir.sharedMaterial = _goldInk;
@@ -116,18 +128,98 @@ namespace DiceCombat
         Texture2D _tex;
         static Material _inkMat, _goldInk;
 
+        // —— d8 / d10 / d12（D:\GameResources\full_dice_set，CC0）——
+        static readonly Dictionary<int, (Mesh vis, Mesh col)> _poly = new Dictionary<int, (Mesh, Mesh)>();
+        static Mesh LoadMesh(string n) { var m = Resources.LoadAll<Mesh>("Dice/" + n); return m != null && m.Length > 0 ? m[0] : null; }
+
+        /// 底色（多面骰不用贴图，只用颜色；数字照样是我们自己画的字）
+        public static Color LookColor(DieLook look) => look switch
+        {
+            DieLook.Bone => new Color(.86f, .82f, .7f),
+            DieLook.Blood => new Color(.55f, .08f, .07f),
+            DieLook.Wood => new Color(.3f, .2f, .13f),
+            DieLook.Rot => new Color(.3f, .32f, .2f),
+            DieLook.Iron => new Color(.32f, .32f, .34f),
+            _ => new Color(.93f, .84f, .64f),
+        };
+
+        bool UsePolyhedron(int sides, Material mat)
+        {
+            if (!_poly.TryGetValue(sides, out var pm)) { pm = (LoadMesh("LP-D" + sides), LoadMesh("LP-D" + sides + "Collider")); _poly[sides] = pm; }
+            if (pm.vis == null || pm.col == null) { Debug.LogWarning($"[DiceCombat] 找不到 d{sides} 模型，改用方块骰子。"); return false; }
+
+            // 大小：最长边 = 1.15（比方块骰子稍大，面才不会太小）
+            Vector3 size = pm.col.bounds.size;
+            float k = 1.15f / Mathf.Max(0.001f, Mathf.Max(size.x, Mathf.Max(size.y, size.z)));
+            Vector3 off = -pm.col.bounds.center * k;
+
+            var vis = new GameObject("Visual");
+            vis.transform.SetParent(transform, false);
+            vis.transform.localScale = Vector3.one * k; vis.transform.localPosition = off;
+            vis.AddComponent<MeshFilter>().sharedMesh = pm.vis;
+            var r = vis.AddComponent<MeshRenderer>(); r.sharedMaterial = mat;
+            _rend.enabled = false; _rend = r;
+            _tex = Texture2D.whiteTexture; _baseColor = LookColor(def.look);
+
+            // 碰撞体：换成凸多面体
+            var box = GetComponent<BoxCollider>(); if (box) DestroyImmediate(box);
+            var cgo = new GameObject("Collider"); cgo.transform.SetParent(transform, false);
+            cgo.transform.localScale = Vector3.one * k; cgo.transform.localPosition = off;
+            var mc = cgo.AddComponent<MeshCollider>(); mc.sharedMesh = pm.col; mc.convex = true;
+            _col = mc;
+
+            // 墨线描边
+            if (_inkMat == null) { var sh = Shader.Find("DiceCombat/DiceInk"); if (sh != null) { _inkMat = new Material(sh); _inkMat.SetFloat("_Width", 0.022f); } }
+            if (_inkMat != null)
+            {
+                var ink = new GameObject("Ink"); ink.transform.SetParent(vis.transform, false);
+                ink.AddComponent<MeshFilter>().sharedMesh = pm.vis;
+                var ir = ink.AddComponent<MeshRenderer>(); ir.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (isCore) { if (_goldInk == null) { _goldInk = new Material(_inkMat); _goldInk.SetColor("_Color", new Color(.95f, .72f, .25f)); _goldInk.SetFloat("_Width", 0.03f); } ir.sharedMaterial = _goldInk; }
+                else ir.sharedMaterial = _inkMat;
+            }
+
+            // 从碰撞体算出每一面：把法线相同的三角形并成一面
+            var verts = pm.col.vertices; var tris = pm.col.triangles;
+            var normals = new List<Vector3>(); var centers = new List<Vector3>(); var counts = new List<int>(); var radius = new List<float>();
+            var faceVerts = new List<List<Vector3>>();
+            for (int t = 0; t < tris.Length; t += 3)
+            {
+                Vector3 a = verts[tris[t]] * k + off, b = verts[tris[t + 1]] * k + off, c = verts[tris[t + 2]] * k + off;
+                Vector3 nrm = Vector3.Cross(b - a, c - a).normalized;
+                if ((a + b + c).sqrMagnitude > 0 && Vector3.Dot(nrm, a + b + c) < 0) nrm = -nrm;   // 一律朝外
+                int f = normals.FindIndex(x => Vector3.Dot(x, nrm) > 0.98f);
+                if (f < 0) { normals.Add(nrm); faceVerts.Add(new List<Vector3>()); f = normals.Count - 1; }
+                foreach (var p in new[] { a, b, c }) if (!faceVerts[f].Exists(q => (q - p).sqrMagnitude < 1e-6f)) faceVerts[f].Add(p);
+            }
+            int n = normals.Count;
+            if (n != sides) { Debug.LogWarning($"[DiceCombat] d{sides} 算出 {n} 面，改用方块骰子。"); }
+            _dirs = normals.ToArray();
+            _facePos = new Vector3[n]; _faceUp = new Vector3[n]; _faceScale = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                var fv = faceVerts[i]; Vector3 c = Vector3.zero; foreach (var p in fv) c += p; c /= fv.Count;
+                float rOut = 0;   // 外接半径 × cos(π/边数) ≈ 内切半径，决定字多大
+                foreach (var p in fv) rOut = Mathf.Max(rOut, (p - c).magnitude);
+                float rIn = rOut * Mathf.Cos(Mathf.PI / Mathf.Max(3, fv.Count));
+                _facePos[i] = c + _dirs[i] * .004f;
+                // 字往上的方向：指向离中心最远的那个顶点（三角形面就是指向尖角）
+                Vector3 far = fv[0]; foreach (var p in fv) if ((p - c).sqrMagnitude > (far - c).sqrMagnitude) far = p;
+                _faceUp[i] = Vector3.ProjectOnPlane(far - c, _dirs[i]).normalized;
+                _faceScale[i] = Mathf.Clamp(rIn / 0.45f, .3f, 1f);
+            }
+            return true;
+        }
+
         TextMesh MakeLabel(int i)
         {
             var go = new GameObject("Face" + i);
             go.transform.SetParent(transform, false);
-            Vector3 n = Dirs[i];
-            go.transform.localPosition = n * 0.502f;
-            Vector3 up = Mathf.Abs(n.y) > 0.9f ? Vector3.forward : Vector3.up;
-            go.transform.localRotation = Quaternion.LookRotation(-n, up);
+            PlaceOnFace(go.transform, i, .502f);
             var tm = go.AddComponent<TextMesh>();
             tm.font = UIKit.Font;
             tm.fontSize = 64;
-            tm.characterSize = 0.084f;   // 字号降到 64（省字体贴图），characterSize 放大保持一样大
+            tm.characterSize = 0.084f * (_faceScale != null ? _faceScale[i] : 1f);   // 字号 64（省字体贴图），多面骰按面的大小缩字
             tm.anchor = TextAnchor.MiddleCenter;
             tm.alignment = TextAlignment.Center;
             go.GetComponent<MeshRenderer>().sharedMaterial = TextMat();
@@ -135,7 +227,22 @@ namespace DiceCombat
         }
 
         // —— 特殊面图案（Resources/Icons：骷髅、爆、眼、问号、荆棘）——
-        readonly SpriteRenderer[] _icons = new SpriteRenderer[6];
+        SpriteRenderer[] _icons = new SpriteRenderer[6];
+        void PlaceOnFace(Transform t, int i, float cubeDist)
+        {
+            Vector3 n = _dirs[i];
+            if (_facePos == null)
+            {
+                t.localPosition = n * cubeDist;
+                Vector3 up = Mathf.Abs(n.y) > 0.9f ? Vector3.forward : Vector3.up;
+                t.localRotation = Quaternion.LookRotation(-n, up);
+            }
+            else
+            {
+                t.localPosition = _facePos[i] + n * (cubeDist - .5f);
+                t.localRotation = Quaternion.LookRotation(-n, _faceUp[i]);
+            }
+        }
         static readonly Dictionary<FaceKind, Sprite> _iconCache = new Dictionary<FaceKind, Sprite>();
         public static Sprite Icon(FaceKind k)
         {
@@ -150,10 +257,8 @@ namespace DiceCombat
         {
             var go = new GameObject("Icon" + i);
             go.transform.SetParent(transform, false);
-            Vector3 n = Dirs[i];
-            go.transform.localPosition = n * 0.506f;
-            Vector3 up = Mathf.Abs(n.y) > 0.9f ? Vector3.forward : Vector3.up;
-            go.transform.localRotation = Quaternion.LookRotation(-n, up);
+            PlaceOnFace(go.transform, i, .506f);
+            if (_faceScale != null) go.transform.localScale = Vector3.one * _faceScale[i];
             var sr = go.AddComponent<SpriteRenderer>();
             sr.enabled = false;
             return sr;
@@ -162,7 +267,7 @@ namespace DiceCombat
         public void Refresh()
         {
             var faces = def.faces;
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < _labels.Length; i++)
             {
                 var f = i < faces.Count ? faces[i] : Face.Num(0);
                 var icon = f.IsNumber ? null : Icon(f.kind);
@@ -207,7 +312,7 @@ namespace DiceCombat
                 DieLook.Bone => new Color(0.22f, 0.15f, 0.1f),     // 骨骰：深褐墨字
                 DieLook.Rot => new Color(0.78f, 0.84f, 0.55f),     // 腐骨骰：病绿字
                 DieLook.Iron => new Color(0.95f, 0.55f, 0.25f),    // 铁骰：炭火橙字
-                _ => new Color(0.1f, 0.07f, 0.05f),                // 本命骰：羊皮底、墨字
+                _ => new Color(0.1f, 0.07f, 0.05f),                // 你的骰：羊皮底、墨字
             };
         }
 
@@ -215,20 +320,20 @@ namespace DiceCombat
         public int TopIndex()
         {
             int best = 0; float bd = -2;
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < _dirs.Length; i++)
             {
-                float d = Vector3.Dot(transform.TransformDirection(Dirs[i]), Vector3.up);
+                float d = Vector3.Dot(transform.TransformDirection(_dirs[i]), Vector3.up);
                 if (d > bd) { bd = d; best = i; }
             }
             return best;
         }
-        public float Flatness() => Vector3.Dot(transform.TransformDirection(Dirs[TopIndex()]), Vector3.up);
-        public Face TopFace => def.faces[TopIndex()];
+        public float Flatness() => Vector3.Dot(transform.TransformDirection(_dirs[TopIndex()]), Vector3.up);
+        public Face TopFace { get { int i = TopIndex(); return i < def.faces.Count ? def.faces[i] : Face.Num(0); } }
 
         /// 让第 i 面朝上、文字正对镜头（+Z 为上）。
         public Quaternion RotationFor(int i)
         {
-            Quaternion r = Quaternion.FromToRotation(transform.rotation * Dirs[i], Vector3.up) * transform.rotation;
+            Quaternion r = Quaternion.FromToRotation(transform.rotation * _dirs[i], Vector3.up) * transform.rotation;
             Vector3 labelUp = r * _labels[i].transform.localRotation * Vector3.up;
             labelUp.y = 0;
             if (labelUp.sqrMagnitude > 0.001f)
@@ -248,8 +353,7 @@ namespace DiceCombat
         /// 暂时让这颗骰子不跟其他骰子碰撞（别的骰子在掷的时候用），点击照样有效。
         public void SetSolid(bool solid)
         {
-            var col = GetComponent<BoxCollider>();
-            if (col) col.isTrigger = !solid;
+            if (_col) _col.isTrigger = !solid;   // 凸多面体碰撞体也支持触发器
         }
         void OnCollisionEnter(Collision c)
         {

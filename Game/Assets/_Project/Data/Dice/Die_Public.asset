@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d72a7a6fc11b8d042a3d1f2d0112802c, type: 3}
   m_Name: Die_Public
   m_EditorClassIdentifier: Assembly-CSharp::DiceCombat.DieDefinition
-  displayName: "\u516C\u9AB0"
+  displayName: "\u666E\u901A\u9AB0"
   look: 1
   description: "\u666E\u901A\u7684\u6728\u9AB0\u3002"
   faces:

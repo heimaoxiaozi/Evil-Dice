@@ -7,17 +7,22 @@ namespace DiceCombat
     /// 敌人掷骰：掷出的点数 → 牌型 → 这回合的招式。每个敌人有自己的招式表。
     public static class EnemyDice
     {
-        public static int Count(EnemyDefinition e) => e.diceCount > 0 ? e.diceCount : (e.id == "exec" ? 3 : 2);
+        public static int Count(EnemyDefinition e) => e.id == "exec" ? 2 : e.diceCount > 0 ? e.diceCount : 2;   // 刽子手是第二层 Boss：2 颗 d12
         public static DieLook Look(EnemyDefinition e) => e.id == "exec" ? DieLook.Iron : e.id == "ghoul" ? DieLook.Rot : e.diceLook;
         public static int InitBonus(EnemyDefinition e) => e.initiativeBonus != 0 ? e.initiativeBonus : (e.id == "exec" ? 1 : 0);
 
-        /// 敌人骰子的样子（普通 d6）。
+        /// 敌人骰子是几面骰（Boss 用大骰）。
+        public static int Sides(EnemyDefinition e) => e.id == "exec" ? 12 : 6;
+
+        /// 敌人骰子的样子。
         public static DieDefinition MakeDie(EnemyDefinition e)
         {
             var d = ScriptableObject.CreateInstance<DieDefinition>();
             d.displayName = e.id == "exec" ? "铁骰" : "腐骨骰";
             d.look = Look(e);
-            d.faces = Face.Numbers(1, 2, 3, 4, 5, 6);
+            var nums = new int[Sides(e)]; for (int i = 0; i < nums.Length; i++) nums[i] = i + 1;
+            d.faces = Face.Numbers(nums);
+            if (e.id == "exec") d.displayName = "铁骰 d12";
             return d;
         }
 
@@ -35,13 +40,13 @@ namespace DiceCombat
             bool straight = v.Count >= 3 && v.Distinct().Count() == v.Count && v.Last() - v.First() == v.Count - 1;
 
             string P(int k, int add) => add > 0 ? $"对子 {k}×2 + {add} = {k * 2 + add}" : $"对子 {k}×2 = {k * 2}";
-            if (e.id == "exec")
+            if (e.id == "exec")   // 2 颗 d12：点数大、骰子少
             {
-                if (triple) return new IntentDef { name = "处刑", kind = IntentKind.Attack, rank = 3, damage = 20, hits = 1, fixedValue = true, formula = "豹子 → 固定 20" };
-                if (straight) return new IntentDef { name = "横扫", kind = IntentKind.Attack, rank = 2, damage = 4, hits = 3, formula = "顺子 → 4 × 3 下" };
-                if (pair) return new IntentDef { name = "重劈", kind = IntentKind.Attack, rank = 1, damage = pairVal * 2 + 2, hits = 1, formula = P(pairVal, 2) };
-                if (sum <= 9 && v.Count >= 3) return new IntentDef { name = "举盾", kind = IntentKind.Defend, armor = 8, formula = $"点数和 {sum} ≤ 9 → 护甲 +8" };
-                return new IntentDef { name = "劈砍", kind = IntentKind.Attack, rank = 0, damage = max + 3, hits = 1, formula = $"最大 {max} + 3（巨斧）= {max + 3}" };
+                bool adj = v.Count == 2 && v[1] - v[0] == 1;
+                if (pair) return new IntentDef { name = "处刑", kind = IntentKind.Attack, rank = 3, damage = pairVal * 2 + 4, hits = 1, fixedValue = true, formula = P(pairVal, 4) };
+                if (adj) return new IntentDef { name = "横扫", kind = IntentKind.Attack, rank = 2, damage = 4, hits = 3, formula = $"相邻 {v[0]}-{v[1]} → 4 × 3 下" };
+                if (sum <= 8) return new IntentDef { name = "举盾", kind = IntentKind.Defend, armor = 8, formula = $"点数和 {sum} ≤ 8 → 护甲 +8" };
+                return new IntentDef { name = "劈砍", kind = IntentKind.Attack, rank = 0, damage = max + 1, hits = 1, formula = $"最大 {max} + 1（巨斧）= {max + 1}" };
             }
             if (e.id == "ghoul")
             {
@@ -77,18 +82,18 @@ namespace DiceCombat
                 "· 散点，最大 ≤ 3 → <b>啃食尸骨</b>：护甲 +5、回血 4\n\n" +
                 H + "特质" + E + "\n" +
                 "· <b>利爪</b>：散点攻击 +2（这是它的能力，你的散点没有）\n" +
-                "· <b>暴食</b>：第 2、4 回合开始时咬住你一颗公骰，那一回合不能用";
+                "· <b>暴食</b>：第 2、4 回合开始时咬住你一颗普通骰，那一回合不能用";
             if (e.id == "exec") return
-                "戴铁面的刽子手，斧头从不落空。\n\n" +
-                H + "他的骰子" + E + "：铁骰 × 3\n\n" +
+                "戴铁面的刽子手，第二层的 Boss。他只掷两颗骰子，但每颗都是 12 面的大铁骰。\n\n" +
+                H + "他的骰子" + E + "：铁骰 d12 × 2（1～12）\n" +
+                "你的骰子比 d12 小的话，砸不碎他的骰子。\n\n" +
                 H + "招式表" + E + "（掷出什么就出什么招）\n" +
-                "· 豹子 → <b>处刑</b>：固定 20\n" +
-                "· 顺子 → <b>横扫</b>：4 × 3 下\n" +
-                "· 对子 → <b>重劈</b>：对子点数 ×2 + 2\n" +
-                "· 散点，点数和 ≤ 9 → <b>举盾</b>：护甲 +8\n" +
-                "· 其他散点 → <b>劈砍</b>：最大 + 3（巨斧）\n\n" +
+                "· 对子 → <b>处刑</b>：对子点数 ×2 + 4\n" +
+                "· 两颗相邻（例如 7-8）→ <b>横扫</b>：4 × 3 下\n" +
+                "· 点数和 ≤ 8 → <b>举盾</b>：护甲 +8\n" +
+                "· 其他 → <b>劈砍</b>：最大 + 1（巨斧）\n\n" +
                 H + "特质" + E + "\n" +
-                "· <b>巨斧</b>：散点攻击 +3\n" +
+                "· <b>巨斧</b>：劈砍 +1\n"  +
                 "· <b>铁律</b>：他举盾的回合，盾先生效，你的对子不能无视护甲\n" +
                 "· <b>老练</b>：先手骰 +1";
             return e.intro;

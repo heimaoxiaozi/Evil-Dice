@@ -11,7 +11,7 @@ namespace DiceCombat
     public struct Face
     {
         public FaceKind kind;
-        [Range(0, 6)] public int value;
+        [Range(0, 20)] public int value;
 
         public static Face Num(int v) => new Face { kind = FaceKind.Number, value = v };
         public static Face Of(FaceKind k) => new Face { kind = k, value = 0 };

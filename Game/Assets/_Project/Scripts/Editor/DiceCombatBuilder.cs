@@ -20,8 +20,8 @@ namespace DiceCombat.EditorTools
             Folder(Root + "/Data/Dice"); Folder(Root + "/Data/Enemies"); Folder(Root + "/Materials"); Folder(Root + "/Scenes");
 
             // —— 骰子 ——
-            var core = Die("Die_Core", "本命骰", DieLook.Core, "你的骰子。打赢后可以刻上特殊面。", Face.Numbers(1, 2, 3, 4, 5, 6));
-            var pub = Die("Die_Public", "公骰", DieLook.Wood, "普通的木骰。", Face.Numbers(1, 2, 3, 4, 5, 6));
+            var core = Die("Die_Core", "你的骰", DieLook.Core, "你的骰子。打赢后可以刻上特殊面。", Face.Numbers(1, 2, 3, 4, 5, 6));
+            var pub = Die("Die_Public", "普通骰", DieLook.Wood, "普通的木骰。", Face.Numbers(1, 2, 3, 4, 5, 6));
             var bone = Die("Die_Bone", "骨骰", DieLook.Bone, "只有 1、3、5，很容易凑对子", Face.Numbers(1, 1, 3, 3, 5, 5));
             var bloodFaces = Face.Numbers(2, 4, 6, 6, 6); bloodFaces.Add(Face.Of(FaceKind.Skull));
             var blood = Die("Die_Blood", "血骰", DieLook.Blood, "点数大（三面是 6），但有一面骷髅会伤到自己", bloodFaces);
@@ -30,8 +30,8 @@ namespace DiceCombat.EditorTools
             var ghoul = Enemy("Enemy_Ghoul", e =>
             {
                 e.id = "ghoul"; e.displayName = "食尸鬼"; e.floorName = "第一层 · 墓窖"; e.maxHp = 30; e.baseArmor = 0;
-                e.trait = EnemyTrait.Gluttony; e.diceCount = 2; e.diceLook = DieLook.Rot; e.traitText = "暴食：每第 2、4 回合封印你一颗公骰";
-                e.intro = "墓窖里啃食尸骨的东西。它不懂防守，只会一直扑上来。\n特质「暴食」：每第 2、4 回合开始，会咬住你一颗公骰，那一回合不能用。";
+                e.trait = EnemyTrait.Gluttony; e.diceCount = 2; e.diceLook = DieLook.Rot; e.traitText = "暴食：每第 2、4 回合封印你一颗普通骰";
+                e.intro = "墓窖里啃食尸骨的东西。它不懂防守，只会一直扑上来。\n特质「暴食」：每第 2、4 回合开始，会咬住你一颗普通骰，那一回合不能用。";
                 e.tint = new Color(.55f, .75f, .35f);
                 e.pattern = new List<IntentDef>
                 {

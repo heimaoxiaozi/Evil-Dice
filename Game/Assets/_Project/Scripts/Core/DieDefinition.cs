@@ -10,7 +10,7 @@ namespace DiceCombat
     [CreateAssetMenu(menuName = "DiceCombat/Die", fileName = "Die_")]
     public class DieDefinition : ScriptableObject
     {
-        public string displayName = "公骰";
+        public string displayName = "普通骰";
         public DieLook look = DieLook.Wood;
         [TextArea] public string description;
         public List<Face> faces = Face.Numbers(1, 2, 3, 4, 5, 6);

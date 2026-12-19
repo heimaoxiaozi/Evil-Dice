@@ -210,6 +210,53 @@ namespace DiceCombat
                 b.GetComponentInChildren<Text>().fontSize = 48;
             }
         }
+        /// 在说明框里加一行：左边一排小骰面，右边一段说明。
+        public void AddModalFaceRow(IList<Face> faces, DieLook look, string text, float size = 44f, int copies = 1)
+        {
+            var row = UIKit.Rect("FaceRow", _modalBody);
+            float w = faces.Count * size * 1.18f + 10;
+            int lines = Mathf.Max(1, Mathf.CeilToInt(text.Length / 22f));
+            row.gameObject.AddComponent<LayoutElement>().minHeight = Mathf.Max(size + 16, 36 * lines + 10) * copies;
+            for (int c = 0; c < copies; c++)
+            {
+                float y0 = 1f - (c + 1f) / copies, y1 = 1f - (float)c / copies;
+                var strip = DiceFaceUI.Strip(row, faces, look, size, new Vector2(0, y0), new Vector2(0, y1), TextAnchor.MiddleLeft);
+                strip.sizeDelta = new Vector2(w, 0); strip.pivot = new Vector2(0, .5f); strip.anchoredPosition = Vector2.zero;
+            }
+            var t = UIKit.Label("T", row, text, 28, Txt, TextAnchor.MiddleLeft);
+            t.rectTransform.anchorMin = Vector2.zero; t.rectTransform.anchorMax = Vector2.one;
+            t.rectTransform.offsetMin = new Vector2(w + 18, 0); t.rectTransform.offsetMax = Vector2.zero;
+        }
+
+        /// 在说明框最后加一个选项按钮。
+        public Button AddModalChoice(string text, string sub, Action act)
+        {
+            var b = UIKit.MakeButton("Choice", _modalBody, text, sub, Btn, Txt, act);
+            b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
+            b.gameObject.AddComponent<LayoutElement>().minHeight = string.IsNullOrEmpty(sub) ? 110 : 150;
+            LastChoices.Add(b);
+            return b;
+        }
+
+        /// 底部那行：你的骰 + 普通骰，用小骰面显示。
+        public void SetCoreFaces(IList<Face> core, IList<DieDefinition> pubs)
+        {
+            _core.text = "";
+            if (_coreRow != null) Destroy(_coreRow.gameObject);
+            _coreRow = UIKit.Rect("CoreFaces", _core.transform.parent);
+            UIKit.Anchor(_coreRow, .04f, .02f, .80f, .16f);
+            float s1 = core.Count > 8 ? 22f : 26f;
+            var l1 = UIKit.Label("L", _coreRow, "你的骰", 24, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(l1.rectTransform, 0, .5f, .2f, 1);
+            DiceFaceUI.Strip(_coreRow, core, DieLook.Core, s1, new Vector2(.2f, .5f), new Vector2(1, 1), TextAnchor.MiddleLeft);
+            var l2 = UIKit.Label("L", _coreRow, "普通骰", 24, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(l2.rectTransform, 0, 0, .2f, .5f);
+            for (int i = 0; i < pubs.Count; i++)
+            {
+                float x0 = .2f + i * .4f;
+                DiceFaceUI.Strip(_coreRow, pubs[i].faces, pubs[i].look, 20f, new Vector2(x0, 0), new Vector2(x0 + .38f, .5f), TextAnchor.MiddleLeft);
+            }
+        }
+        RectTransform _coreRow;
+
         /// 最近一次 Modal 建出来的选项按钮（可以在上面加骰面）。
         public readonly List<Button> LastChoices = new List<Button>();
 

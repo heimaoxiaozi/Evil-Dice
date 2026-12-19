@@ -57,9 +57,34 @@ namespace DiceCombat
             ui.onPortrait = ShowEnemySheet;
             ui.SetPlayer(_hp, _maxHp);
             ShowCore();
-            PickSpecialDie("骰子战斗",
-                "你只有一颗本命骰（羊皮色），和两颗黑木公骰。\n每回合先掷<b>先手骰</b>，大的先出手。敌人也掷骰，它掷出的牌型就是它的招式。\n你掷骰、选骰重掷，凑出的牌型就是招式；骰子也能拿去当盾，或在你后手时去<b>砸碎</b>它的骰子。\n\n先挑一颗特殊骰带进墓窖，换掉一颗公骰：",
-                () => StartFight(0));
+            IntroPage1();
+        }
+
+        // —— 开场说明：分页，一页只讲一件事 ——
+        static List<Face> F(params int[] v) => Face.Numbers(v);
+        void IntroPage1()
+        {
+            ui.Modal("骰子战斗 · 1/3　你的骰子", "你每回合掷 3 颗骰子：");
+            ui.AddModalFaceRow(_core.faces, DieLook.Core, "<b>你的骰</b>（金边那颗）：一直跟着你，打赢会变强、能刻上特殊面。");
+            ui.AddModalFaceRow(_pub[0].faces, DieLook.Wood, "<b>普通骰</b> × 2：每场带进去，可以换成特殊骰。", 44f, 2);
+            ui.AddModalChoice("下一页", null, IntroPage2);
+        }
+        void IntroPage2()
+        {
+            ui.Modal("骰子战斗 · 2/3　凑招式", "掷完可以挑不满意的骰子重掷（最多 2 次）。凑出来的组合就是你的招式：");
+            ui.AddModalFaceRow(F(6, 3, 1), DieLook.Core, "<b>散点 → 普通攻击</b>：最大那颗");
+            ui.AddModalFaceRow(F(4, 4, 1), DieLook.Core, "<b>对子 → 重击</b>：对子 ×2，无视护甲");
+            ui.AddModalFaceRow(F(2, 3, 4), DieLook.Core, "<b>顺子 → 连击</b>：每颗打一下");
+            ui.AddModalFaceRow(F(5, 5, 5), DieLook.Core, "<b>豹子 → 处决</b>：总和 ×1.5，打倒他");
+            ui.AddModalChoice("下一页", null, IntroPage3);
+        }
+        void IntroPage3()
+        {
+            ui.Modal("骰子战斗 · 3/3　先手、盾、砸骰", "每回合双方先掷一颗<b>先手骰</b>，大的先出手。他也会掷骰，掷出什么就出什么招。");
+            ui.AddModalFaceRow(F(4), DieLook.Wood, "<b>盾</b>：点一下骰子拿去挡，点数 = 挡掉的伤害。");
+            ui.AddModalFaceRow(F(5), DieLook.Wood, "<b>砸骰</b>：你后手时再点一下，用点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。");
+            ui.AddModalChoice("开始", null, () =>
+                PickSpecialDie("出发前", "先挑一颗特殊骰带进墓窖，换掉一颗普通骰：", () => StartFight(0)));
         }
 
         // —— 一场 ——
@@ -198,7 +223,7 @@ namespace DiceCombat
 
             if (first)
             {
-                // 完美格挡：本命骰 +1
+                // 完美格挡：你的骰 +1
                 if (_m.perfectNext)
                 {
                     _m.perfectNext = false;
@@ -206,10 +231,10 @@ namespace DiceCombat
                     if (f.IsNumber && f.value < 6)
                     {
                         int target = _core.faces.FindIndex(x => x.IsNumber && x.value == f.value + 1);
-                        if (target >= 0) { tray.ShowFace(c, target); msg.Add("<b>完美格挡</b>：本命骰 +1"); ui.Float("+1", new Color(1f, .85f, .4f), .5f); }
+                        if (target >= 0) { tray.ShowFace(c, target); msg.Add("<b>完美格挡</b>：你的骰 +1"); ui.Float("+1", new Color(1f, .85f, .4f), .5f); }
                     }
                 }
-                // 暴食：第 2、4 回合封印一颗公骰
+                // 暴食：第 2、4 回合封印一颗普通骰
                 if (_m.enemy.trait == EnemyTrait.Gluttony && (_m.turn == 2 || _m.turn == 4) && !_m.enemyStunned)
                 {
                     var cand = Enumerable.Range(1, tray.Dice.Count - 1).ToList();
@@ -275,6 +300,8 @@ namespace DiceCombat
                 {
                     _block.Remove(i); d.blocked = false;
                     int target = BestSmashTarget(i);
+                    if (target < 0 && _enemyRolled && !_m.playerFirst && tray.Foes.Any(f => f.Sides > d.Sides))
+                        ui.SetHint($"你这颗是 d{d.Sides}，砸不碎他的 d{tray.Foes.Max(f => f.Sides)}：小骰子砸不碎大骰子。");
                     if (target >= 0)
                     {
                         _smash[i] = target; d.smashing = true; d.smashTarget = tray.Foes[target];
@@ -309,6 +336,7 @@ namespace DiceCombat
             foreach (var foe in tray.Foes)
             {
                 if (_smash.ContainsValue(foe.index) || foe.TopFace.value > power) continue;
+                if (foe.Sides > tray.Dice[i].Sides) continue;   // 小骰子砸不碎大骰子
                 var rest = tray.Foes.Where(x => x != foe && !_smash.ContainsValue(x.index)).Select(x => x.TopFace.value).ToList();
                 var it = EnemyDice.Decide(_m.enemy, rest);
                 float threat = _m.TotalIncoming(it) + it.rank * 5 + it.armor * .5f + it.heal * .5f;
@@ -434,7 +462,21 @@ namespace DiceCombat
                     ("再玩一次", null, () => UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex)));
                 return;
             }
-            PickSpecialDie("战利品：一颗骰子", "你回了 8 点血。从它的巢穴里找到的，可以换掉一颗公骰。", Engrave);
+            UpgradeCore(() => PickSpecialDie("战利品：一颗骰子", "你回了 8 点血。从它的巢穴里找到的，可以换掉一颗普通骰。", Engrave));
+        }
+
+        /// 打赢这一层：你的骰升级一阶（d6 → d8 → d10 → d12，最多 d12），多出来的面之后可以刻。
+        void UpgradeCore(System.Action next)
+        {
+            int n = _core.faces.Count;
+            if (n >= 12) { next(); return; }
+            var before = new List<Face>(_core.faces);
+            _core.faces.Add(Face.Num(n + 1)); _core.faces.Add(Face.Num(n + 2));
+            ShowCore();
+            ui.Modal($"你的骰升级：d{n} → d{n + 2}", $"多了 {n + 1} 和 {n + 2} 两面：点数更大，打散点更痛；但面多了，凑对子和顺子会比较难。\n多出来的面可以用骨片刻成别的。");
+            ui.AddModalFaceRow(before, DieLook.Core, $"之前：d{n}", 40f);
+            ui.AddModalFaceRow(_core.faces, DieLook.Core, $"现在：d{n + 2}", 40f);
+            ui.AddModalChoice("好", null, next);
         }
 
         void PickSpecialDie(string title, string body, System.Action next)
@@ -448,7 +490,7 @@ namespace DiceCombat
                 if (i >= 0) _pub[i] = d.Clone();
                 ShowCore(); next();
             }))).ToList();
-            choices.Add(("不换", "保留普通公骰", () => next()));
+            choices.Add(("不换", "保留普通骰", () => next()));
             ui.Modal(title, body, choices.ToArray());
             // 号码改成小骰面：点数用圆点、骷髅用图案，放在按钮上半部正中间
             for (int k = 0; k < opts.Count && k < ui.LastChoices.Count; k++)
@@ -462,13 +504,27 @@ namespace DiceCombat
             var pool = new List<FaceKind> { FaceKind.Boom, FaceKind.Eye, FaceKind.Wild, FaceKind.Thorn, FaceKind.Skull };
             var picks = pool.OrderBy(_ => Random.value).Take(3).ToList();
             var choices = picks.Select(k => ($"「{Face.Of(k).Label}」{Face.Name(k)}", Face.Desc(k), (System.Action)(() => ChooseSlot(k)))).ToList();
+            choices.Add(("刻成数字", "把一面改成你想要的点数（例如多刻一个 6，更容易凑 6-6）", ChooseNumber));
             choices.Add(("不刻了", null, () => StartFight(_enemyIdx + 1)));
-            ui.Modal("战利品：一块骨片", "可以刻成本命骰的一个特殊面。先选要刻的面。", choices.ToArray());
+            ui.Modal("战利品：一块骨片", "可以刻成你的骰的一个特殊面。先选要刻的面。", choices.ToArray());
+        }
+
+        void ChooseNumber()
+        {
+            ui.Modal("刻成数字", "先选要刻的点数：");
+            int max = Mathf.Max(6, _core.faces.Count);
+            var nums = new List<Face>(); for (int v = 1; v <= max; v++) nums.Add(Face.Num(v));
+            ui.AddModalFaceSlots(nums, DieLook.Core, i =>
+            {
+                var f = nums[i];
+                ui.Modal($"刻上 {f.value}", "点你的骰上要换掉的那一面。");
+                ui.AddModalFaceSlots(_core.faces, DieLook.Core, j => { _core.faces[j] = f; ShowCore(); StartFight(_enemyIdx + 1); });
+            });
         }
 
         void ChooseSlot(FaceKind k)
         {
-            ui.Modal($"刻上「{Face.Of(k).Label}」{Face.Name(k)}", "点你本命骰上要换掉的那一格。");
+            ui.Modal($"刻上「{Face.Of(k).Label}」{Face.Name(k)}", "点你的骰上要换掉的那一格。");
             ui.AddModalFaceSlots(_core.faces, DieLook.Core, i =>
             {
                 _core.faces[i] = Face.Of(k);
@@ -479,7 +535,7 @@ namespace DiceCombat
 
         void ShowCore()
         {
-            ui.SetCore($"本命骰：{string.Join(" ", _core.faces.Select(f => f.Label))}   公骰：{string.Join("、", _pub.Select(p => p.displayName))}");
+            ui.SetCoreFaces(_core.faces, _pub);
         }
 
         void ShowEnemySheet()
@@ -490,11 +546,11 @@ namespace DiceCombat
 
         void ShowRules()
         {
-            ui.Modal("规则", "一回合：掷先手骰（大的先出手，平手算你）→ 后手的人看着对方的骰子再掷 → 掷 3 颗（本命骰 + 2 公骰）→ 选骰重掷（最多 2 次，第 2 次掉 2 血）→ 点骰子分成「盾」「砸骰」和「招式」→ 出招\n\n" +
-                "先手：伤害先打出去；先手打死或击倒他，他这回合就出不了手。\n后手：看得到他掷了什么，还能<b>砸骰</b>——用一颗点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。\n\n" +
+            ui.Modal("规则", "一回合：掷先手骰（大的先出手，平手算你）→ 后手的人看着对方的骰子再掷 → 掷 3 颗（你的骰 + 2 普通骰）→ 选骰重掷（最多 2 次，第 2 次掉 2 血）→ 点骰子分成「盾」「砸骰」和「招式」→ 出招\n\n" +
+                "先手：伤害先打出去；先手打死或击倒他，他这回合就出不了手。\n后手：看得到他掷了什么，还能<b>砸骰</b>——用一颗点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。小骰子砸不碎大骰子（d6 砸不动 d12）。\n\n你的骰：每打赢一层升一阶 d6 → d8 → d10 → d12，点数更大，但比较难凑招式。\n\n" +
                 "他的招式表和特质：点上面的立绘查看。\n\n" +
-                "散点：普通攻击，伤害 = 最大一颗（怪物的 +2、+3 是它们自己的特质）\n对子：重击，对子点数 ×2，无视护甲\n顺子：连击 3 下\n豹子：处决，总点数 ×1.5，击倒一回合\n\n" +
-                "盾：点数 = 挡掉的伤害，但不能组招式\n完美格挡：盾刚好等于他的伤害 → 下回合本命骰 +1\n拼招：只有你<b>后手</b>（看得到他的骰子）、又不拿盾时才会拼招：等级高的赢，同级比伤害，输的被打断。你先手时不拼招，你的招式先打出去\n\n" +
+                "散点：普通攻击，伤害 = 最大一颗（怪物的 +2、+1 是它们自己的特质）\n对子：重击，对子点数 ×2，无视护甲\n顺子：连续的点数，连击 3 下（7-8-9 也算）\n豹子：处决，总点数 ×1.5，击倒一回合\n\n" +
+                "盾：点数 = 挡掉的伤害，但不能组招式\n完美格挡：盾刚好等于他的伤害 → 下回合你的骰 +1\n拼招：只有你<b>后手</b>（看得到他的骰子）、又不拿盾时才会拼招：等级高的赢，同级比伤害，输的被打断。你先手时不拼招，你的招式先打出去\n\n" +
                 "特殊招式：1-2-3 起手式（下回合多一颗）· 4-5-6 天顺（4+5+12）· 1-1-1 蛇眼（挡下并反弹 10）· 6-6-6 魔王（54，不会被打断）· 两颗骷髅 献祭（自伤 6，敌人 12 真伤）\n\n" +
                 "特殊面：" + string.Join("；", new[] { FaceKind.Skull, FaceKind.Boom, FaceKind.Eye, FaceKind.Wild, FaceKind.Thorn }.Select(k => $"「{Face.Of(k).Label}」{Face.Name(k)}：{Face.Desc(k)}")),
                 ("知道了", null, () => ui.CloseModal()));

@@ -6,7 +6,17 @@ namespace DiceCombat.EditorTools
     /// 自动设定素材的导入方式，免得 Unity 默认压缩把像素花边和特效弄糊。
     public class DiceCombatTextureImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
+
+        /// 骰子模型要能在运行时读顶点（多面骰从碰撞体模型算出每一面的方向）。
+        void OnPreprocessModel()
+        {
+            var path = assetPath.Replace('\\', '/');
+            if (!path.Contains("/_Project/Resources/Dice/")) return;
+            var mi = (ModelImporter)assetImporter;
+            mi.isReadable = true;
+            mi.materialImportMode = ModelImporterMaterialImportMode.None;   // 不用模型自带的材质（mtl 文件本来就没附）
+        }
 
         void OnPreprocessTexture()
         {
