@@ -1,0 +1,8 @@
+// Evil Dice 网页版（web 分支专用）：public/ 里是 Unity WebGL 打包结果，/proto/ 是旧的网页原型
+{
+  "name": "evil-dice",
+  "compatibility_date": "2026-06-01",
+  "assets": {
+    "directory": "./public"
+  }
+}

@@ -24,3 +24,6 @@ Game/.gradle/
 _to_delete/
 .DS_Store
 Thumbs.db
+
+# 本机打包的网页版
+WebBuild/

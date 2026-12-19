@@ -12,3 +12,4 @@
 *.ogg binary
 *.ogg binary
 *.obj text eol=lf
+*.ttf binary

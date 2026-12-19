@@ -1,0 +1,49 @@
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace DiceCombat.EditorTools
+{
+    /// 打包网页版（WebGL）前自动套用适合 Cloudflare 的设定：gzip + 浏览器端解压，不需要服务器额外设定。
+    /// GitHub Actions 自动打包和本机菜单打包都会经过这里。
+    public class WebBuildSettings : IPreprocessBuildWithReport
+    {
+        public int callbackOrder => 0;
+
+        public void OnPreprocessBuild(BuildReport report)
+        {
+            if (report.summary.platform != BuildTarget.WebGL) return;
+            Apply();
+        }
+
+        static void Apply()
+        {
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.decompressionFallback = true;
+            PlayerSettings.WebGL.nameFilesAsHashes = false;
+            PlayerSettings.defaultWebScreenWidth = 540;
+            PlayerSettings.defaultWebScreenHeight = 960;
+            PlayerSettings.productName = "Evil Dice";
+        }
+
+        /// 本机打包：输出到 D:\PathOfExileMobile\WebBuild（需要 Unity Hub 装好 Web Build Support）。
+        [MenuItem("DiceCombat/打包网页版（WebGL）", priority = 20)]
+        static void BuildLocal()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL, BuildTarget.WebGL))
+            {
+                EditorUtility.DisplayDialog("DiceCombat", "还没有安装 Web Build Support。\n请在 Unity Hub → Installs → 6000.6.12f1 → Add modules 勾选 Web Build Support。", "好");
+                return;
+            }
+            Apply();
+            string outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "WebBuild"));
+            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = scenes, locationPathName = outDir, target = BuildTarget.WebGL });
+            if (r.summary.result == BuildResult.Succeeded) { Debug.Log($"[DiceCombat] 网页版打包完成：{outDir}"); EditorUtility.RevealInFinder(outDir); }
+            else Debug.LogError($"[DiceCombat] 网页版打包失败：{r.summary.result}");
+        }
+    }
+}

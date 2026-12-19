@@ -16,6 +16,9 @@ namespace DiceCombat
             get
             {
                 if (_font != null) return _font;
+                // 内置字体（网页版和手机上都有）：思源宋体子集
+                _font = Resources.Load<Font>("Fonts/NotoSerifSC-SemiBold");
+                if (_font != null) return _font;
                 // Darkest Dungeon 风：优先用宋体/明朝类衬线字，没有就退回黑体
                 _font = Font.CreateDynamicFontFromOSFont(new[] { "Source Han Serif SC", "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", "NSimSun", "Microsoft YaHei", "Noto Sans CJK SC", "PingFang SC", "Droid Sans Fallback", "Arial" }, 40);
                 if (_font == null) _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
