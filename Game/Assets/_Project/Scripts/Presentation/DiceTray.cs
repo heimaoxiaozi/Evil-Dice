@@ -319,6 +319,7 @@ namespace DiceCombat
                 StartCoroutine(FallShadow(d));
             }
             yield return WaitSettle(which);
+            Shake(.02f);   // 全部停下：轻轻「咚」一下
             Rescue(which);
             // 卡在墙边、斜立的骰子再推一下
             for (int tries = 0; tries < 3; tries++)

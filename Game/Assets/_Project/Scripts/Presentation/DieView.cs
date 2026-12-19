@@ -38,6 +38,7 @@ namespace DiceCombat
         public int Sides => _dirs.Length;
         Collider _col;
         TextMesh[] _labels = new TextMesh[6];
+        TextMesh[] _hi = new TextMesh[6];   // 凹刻效果：字的右下方一道亮边
         Renderer _rend;
         MaterialPropertyBlock _mpb;
         Color _baseColor;
@@ -71,7 +72,7 @@ namespace DiceCombat
             var col = v._col;
             col.material = new PhysicsMaterial("Dice") { bounciness = 0.35f, dynamicFriction = 0.5f, staticFriction = 0.6f, bounceCombine = PhysicsMaterialCombine.Maximum };
             int n = v._dirs.Length;
-            v._labels = new TextMesh[n]; v._icons = new SpriteRenderer[n];
+            v._labels = new TextMesh[n]; v._icons = new SpriteRenderer[n]; v._hi = new TextMesh[n];
             for (int i = 0; i < n; i++) { v._labels[i] = v.MakeLabel(i); v._icons[i] = v.MakeIcon(i); }
             v.Refresh();
             return v;
@@ -160,7 +161,9 @@ namespace DiceCombat
             vis.AddComponent<MeshFilter>().sharedMesh = pm.vis;
             var r = vis.AddComponent<MeshRenderer>(); r.sharedMaterial = mat;
             _rend.enabled = false; _rend = r;
-            _tex = Texture2D.whiteTexture; _baseColor = LookColor(def.look);
+            var ptex = Resources.Load<Texture2D>($"Dice/Die_{def.look}_D{sides}");   // 有做好的多面骰贴图就用（纹理、磨损、金线）
+            if (ptex != null) { _tex = ptex; _baseColor = Color.white; }
+            else { _tex = Texture2D.whiteTexture; _baseColor = LookColor(def.look); }
 
             // 碰撞体：换成凸多面体
             var box = GetComponent<BoxCollider>(); if (box) DestroyImmediate(box);
@@ -224,6 +227,13 @@ namespace DiceCombat
             tm.anchor = TextAnchor.MiddleCenter;
             tm.alignment = TextAlignment.Center;
             go.GetComponent<MeshRenderer>().sharedMaterial = TextMat();
+            // 凹刻：同样的字往右下偏一点、颜色较亮，放在墨字后面，看起来像刻进去的槽口边缘
+            var hgo = new GameObject("Hi"); hgo.transform.SetParent(go.transform, false);
+            hgo.transform.localPosition = new Vector3(.018f, -.018f, .0015f);
+            var hm = hgo.AddComponent<TextMesh>();
+            hm.font = tm.font; hm.fontSize = tm.fontSize; hm.characterSize = tm.characterSize; hm.anchor = tm.anchor; hm.alignment = tm.alignment;
+            hgo.GetComponent<MeshRenderer>().sharedMaterial = TextMat();
+            _hi[i] = hm;
             return tm;
         }
 
@@ -275,7 +285,9 @@ namespace DiceCombat
                 _icons[i].sprite = icon;
                 _icons[i].enabled = icon != null;
                 _labels[i].text = icon != null ? "" : f.Label;   // 有图案就不显示字
-                _labels[i].color = LabelColor(f);
+                var lc = LabelColor(f);
+                _labels[i].color = lc;
+                if (_hi[i] != null) { _hi[i].text = _labels[i].text; _hi[i].color = EdgeColor(lc); }
             }
             var c = _baseColor;
             if (sealedDie) c = Color.Lerp(c, Color.black, 0.75f);
@@ -299,6 +311,13 @@ namespace DiceCombat
             _mpb.SetFloat("_Metallic", metal);
             _mpb.SetFloat("_Smoothness", smooth);
             _rend.SetPropertyBlock(_mpb);
+        }
+
+        /// 凹刻亮边：比骰子底色亮一点（深色字配浅亮边、浅色字配暗边）。
+        Color EdgeColor(Color label)
+        {
+            float lum = label.r * .3f + label.g * .59f + label.b * .11f;
+            return lum < .45f ? new Color(1f, .95f, .82f, .55f) : new Color(0f, 0f, 0f, .65f);
         }
 
         Color LabelColor(Face f)

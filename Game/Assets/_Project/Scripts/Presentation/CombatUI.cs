@@ -99,6 +99,10 @@ namespace DiceCombat
             UIKit.Anchor(_narr.rectTransform, .05f, 1 - TopFrac - .05f, .95f, 1 - TopFrac - .005f);
             _narr.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
 
+            // 烛光里的灰尘
+            var motes = UIKit.Rect("Motes", root); UIKit.Anchor(motes, 0, BottomFrac, 1, 1 - TopFrac);
+            motes.gameObject.AddComponent<DustMotes>().Init(motes);
+
             // 骰盘四周压暗（烛光感）
             var vigTex = Resources.Load<Texture2D>("UI/vignette");
             if (vigTex != null)
@@ -170,7 +174,21 @@ namespace DiceCombat
         public void SetPlayer(int hp, int max) { _pBar.fillAmount = Mathf.Clamp01(hp / (float)max); _pHp.text = $"{Mathf.Max(0, hp)} / {max}"; }
         public void SetIntent(string s) { _intentHead.text = ""; _intent.text = s; }
         /// 意图卡：大字（招式 + 伤害）+ 小字（谁先手、掷出什么、算式）。
-        public void SetIntent(string head, string sub) { _intentHead.text = head; _intent.text = sub; }
+        public void SetIntent(string head, string sub)
+        {
+            bool changed = _intentHead.text != head && !string.IsNullOrEmpty(head);
+            _intentHead.text = head; _intent.text = sub;
+            if (changed) { if (_unroll != null) StopCoroutine(_unroll); _unroll = StartCoroutine(Unroll((RectTransform)_intentHead.transform.parent)); }
+        }
+        Coroutine _unroll;
+        /// 意图卡像卷轴一样展开。
+        IEnumerator Unroll(RectTransform card)
+        {
+            card.pivot = new Vector2(0f, .5f); card.anchoredPosition = Vector2.zero;
+            float t = 0;
+            while (t < 1) { t += Time.deltaTime / .28f; float e = 1 - (1 - t) * (1 - t); card.localScale = new Vector3(Mathf.Lerp(.05f, 1f, e), 1, 1); yield return null; }
+            card.localScale = Vector3.one;
+        }
         public void SetNext(string s) => _next.text = s;
         public void SetHint(string s) => _hint.text = s;
         public void SetPreview(string s) => _preview.text = s;
