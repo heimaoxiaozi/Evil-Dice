@@ -79,6 +79,7 @@ namespace DiceCombat
         void NextTurn()
         {
             _m.turn++;
+            SealFx.ReleaseAll();   // 上回合锁住的骰子：铁链断开
             _sel.Clear(); _block.Clear(); _sealed.Clear(); _smash.Clear(); _rerolls = 0;
             _m.rolled = null; _enemyRolled = false;
             tray.Clear();
@@ -214,7 +215,8 @@ namespace DiceCombat
                     var cand = Enumerable.Range(1, tray.Dice.Count - 1).ToList();
                     int si = cand[Random.Range(0, cand.Count)];
                     _sealed.Add(si); tray.Dice[si].sealedDie = true; tray.Dice[si].Refresh();
-                    sfx.Enemy(_m.enemy.id, "eat");
+                    SealFx.Seal(tray.Dice[si], bite: true);   // 獠牙咬住 → 铁链锁住（咬声在特效里播）
+                    yield return new WaitForSeconds(.9f);
                     msg.Add($"<b>暴食</b>：{_m.enemy.displayName}咬住了你一颗{tray.Dice[si].def.displayName}，这回合不能用");
                 }
             }
@@ -264,7 +266,7 @@ namespace DiceCombat
             int i = d.index;
             var f = d.TopFace;
             if (!f.IsNumber) ui.SetLog($"「{f.Label}」{Face.Name(f.kind)}：{Face.Desc(f.kind)}");
-            if (_sealed.Contains(i)) { ui.SetHint("这颗被封印了，这回合不能用。"); return; }
+            if (_sealed.Contains(i)) { SealFx.Rattle(tray.Dice[i]); ui.SetHint("这颗被锁住了，这回合不能用。"); return; }
             if (_phase == Phase.Keep) { if (!_sel.Remove(i)) _sel.Add(i); d.selected = _sel.Contains(i); }
             else if (_phase == Phase.Assign)
             {
