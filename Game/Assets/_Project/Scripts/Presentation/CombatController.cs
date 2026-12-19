@@ -440,7 +440,7 @@ namespace DiceCombat
             var owned = _pub.Select(p => p.displayName).ToList();
             var opts = boot.specialDice.Where(d => !owned.Contains(d.displayName)).ToList();
             if (opts.Count == 0) { next(); return; }
-            var choices = opts.Select(d => (d.displayName + "　" + string.Join(" ", d.faces.Select(f => f.Label)), d.description, (System.Action)(() =>
+            var choices = opts.Select(d => (d.displayName, d.description, (System.Action)(() =>
             {
                 int i = _pub.FindIndex(p => p.look == DieLook.Wood);
                 if (i >= 0) _pub[i] = d.Clone();
@@ -448,6 +448,11 @@ namespace DiceCombat
             }))).ToList();
             choices.Add(("不换", "保留普通公骰", () => next()));
             ui.Modal(title, body, choices.ToArray());
+            // 号码改成小骰面：点数用圆点、骷髅用图案，放在按钮右上
+            for (int k = 0; k < opts.Count && k < ui.LastChoices.Count; k++)
+                DiceFaceUI.Strip(ui.LastChoices[k].transform, opts[k].faces, opts[k].look, 52f, new Vector2(.3f, .5f), new Vector2(.97f, .95f));
+            if (ui.LastChoices.Count > opts.Count)
+                DiceFaceUI.Strip(ui.LastChoices[opts.Count].transform, Face.Numbers(1, 2, 3, 4, 5, 6), DieLook.Wood, 52f, new Vector2(.3f, .5f), new Vector2(.97f, .95f));
         }
 
         void Engrave()
@@ -462,7 +467,7 @@ namespace DiceCombat
         void ChooseSlot(FaceKind k)
         {
             ui.Modal($"刻上「{Face.Of(k).Label}」{Face.Name(k)}", "点你本命骰上要换掉的那一格。");
-            ui.AddModalSlots(_core.faces.Select(f => f.Label).ToList(), i =>
+            ui.AddModalFaceSlots(_core.faces, DieLook.Core, i =>
             {
                 _core.faces[i] = Face.Of(k);
                 ShowCore();

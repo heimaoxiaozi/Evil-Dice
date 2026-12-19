@@ -137,7 +137,7 @@ namespace DiceCombat
         // —— 特殊面图案（Resources/Icons：骷髅、爆、眼、问号、荆棘）——
         readonly SpriteRenderer[] _icons = new SpriteRenderer[6];
         static readonly Dictionary<FaceKind, Sprite> _iconCache = new Dictionary<FaceKind, Sprite>();
-        static Sprite Icon(FaceKind k)
+        public static Sprite Icon(FaceKind k)
         {
             if (_iconCache.TryGetValue(k, out var s)) return s;
             string n = k switch { FaceKind.Skull => "skull", FaceKind.Boom => "boom", FaceKind.Eye => "eye", FaceKind.Wild => "wild", FaceKind.Thorn => "thorn", _ => null };

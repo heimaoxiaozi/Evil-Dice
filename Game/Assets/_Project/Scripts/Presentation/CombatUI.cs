@@ -168,6 +168,7 @@ namespace DiceCombat
         public void Modal(string title, string body, params (string text, string sub, Action act)[] choices)
         {
             foreach (Transform c in _modalBody) Destroy(c.gameObject);
+            LastChoices.Clear();
             AddModalText($"<b>{title}</b>", 44, Txt);
             if (!string.IsNullOrEmpty(body)) AddModalText(body, 30, Muted);
             foreach (var c in choices)
@@ -175,6 +176,7 @@ namespace DiceCombat
                 var b = UIKit.MakeButton("Choice", _modalBody, c.text, c.sub, Btn, Txt, c.act);
                 b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
                 var le = b.gameObject.AddComponent<LayoutElement>(); le.minHeight = string.IsNullOrEmpty(c.sub) ? 110 : 150;
+                LastChoices.Add(b);
             }
             if (!_modal.gameObject.activeSelf) Sfx.Instance?.Page();
             _modal.gameObject.SetActive(true);
@@ -183,6 +185,17 @@ namespace DiceCombat
         {
             var t = UIKit.Label("T", _modalBody, s, size, c, TextAnchor.UpperLeft);
             t.gameObject.AddComponent<LayoutElement>();
+        }
+        /// 一排可点的骰面（刻面时选要换掉的那一面）。
+        public void AddModalFaceSlots(IList<Face> faces, DieLook look, Action<int> onPick)
+        {
+            AddModalSlots(new string[faces.Count], onPick);
+            var row = _modalBody.GetChild(_modalBody.childCount - 1);
+            for (int i = 0; i < faces.Count && i < row.childCount; i++)
+            {
+                var cell = DiceFaceUI.Face(row.GetChild(i), faces[i], look, 86f);
+                cell.anchorMin = cell.anchorMax = new Vector2(.5f, .5f); cell.anchoredPosition = Vector2.zero;
+            }
         }
         /// 一排可点的格子（刻面时选要换掉的格子）。
         public void AddModalSlots(IList<string> labels, Action<int> onPick)
@@ -197,6 +210,9 @@ namespace DiceCombat
                 b.GetComponentInChildren<Text>().fontSize = 48;
             }
         }
+        /// 最近一次 Modal 建出来的选项按钮（可以在上面加骰面）。
+        public readonly List<Button> LastChoices = new List<Button>();
+
         public void CloseModal() => _modal.gameObject.SetActive(false);
         public bool ModalOpen => _modal.gameObject.activeSelf;
 
