@@ -47,6 +47,7 @@ namespace DiceCombat
             v._rend.sharedMaterial = mat;
             v._baseColor = mat != null && mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor") : Color.white;
             v._mpb = new MaterialPropertyBlock();
+            v.UseArtMesh(def.look, mat);
             v.Body = go.GetComponent<Rigidbody>();
             v.Body.mass = 1f;
             v.Body.linearDamping = 0.2f;
@@ -59,6 +60,40 @@ namespace DiceCombat
             v.Refresh();
             return v;
         }
+
+        // —— 美术骰子（D:\GameResources\full_dice_set，CC0）——
+        // 圆角骰子模型 + 按外观换颜色的空白贴图。找不到素材时就保留方块骰子。
+        static Mesh _artMesh;
+        static bool _artTried;
+        static readonly Dictionary<DieLook, Texture2D> _artTex = new Dictionary<DieLook, Texture2D>();
+
+        void UseArtMesh(DieLook look, Material mat)
+        {
+            if (!_artTried)
+            {
+                _artTried = true;
+                var meshes = Resources.LoadAll<Mesh>("Dice/LP-D6");
+                if (meshes != null && meshes.Length > 0) _artMesh = meshes[0];
+                else Debug.LogWarning("[DiceCombat] 找不到 Resources/Dice/LP-D6，先用方块骰子。");
+            }
+            if (_artMesh == null) return;
+            if (!_artTex.TryGetValue(look, out var tex)) { tex = Resources.Load<Texture2D>("Dice/Die_" + look); _artTex[look] = tex; }
+
+            // 模型放在子物体上，按模型大小缩放到 1 个单位，碰撞体和骰面文字都不用改
+            var vis = new GameObject("Visual");
+            vis.transform.SetParent(transform, false);
+            vis.AddComponent<MeshFilter>().sharedMesh = _artMesh;
+            var r = vis.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            Vector3 size = _artMesh.bounds.size;
+            float k = 1f / Mathf.Max(0.001f, Mathf.Max(size.x, Mathf.Max(size.y, size.z)));
+            vis.transform.localScale = Vector3.one * k;
+            vis.transform.localPosition = -_artMesh.bounds.center * k;
+            _rend.enabled = false;
+            _rend = r;
+            if (tex != null) { _tex = tex; _baseColor = Color.white; }
+        }
+        Texture2D _tex;
 
         TextMesh MakeLabel(int i)
         {
@@ -94,19 +129,21 @@ namespace DiceCombat
             else if (dimmed) c = Color.Lerp(c, Color.black, 0.45f);
             _rend.GetPropertyBlock(_mpb);
             _mpb.SetColor("_BaseColor", c);
+            if (_tex != null) _mpb.SetTexture("_BaseMap", _tex);
             _rend.SetPropertyBlock(_mpb);
         }
 
         Color LabelColor(Face f)
         {
-            if (f.kind == FaceKind.Skull) return new Color(1f, 0.25f, 0.2f);
+            if (f.kind == FaceKind.Skull) return def.look == DieLook.Blood ? new Color(1f, 0.92f, 0.8f) : new Color(1f, 0.25f, 0.2f);
             if (!f.IsNumber) return new Color(1f, 0.78f, 0.3f);
+            bool art = _tex != null;
             return def.look switch
             {
-                DieLook.Wood => new Color(0.92f, 0.9f, 0.85f),
+                DieLook.Wood => art ? new Color(0.95f, 0.3f, 0.26f) : new Color(0.92f, 0.9f, 0.85f),   // 黑底红字（跟原版骰子一样）
                 DieLook.Blood => new Color(1f, 0.82f, 0.35f),
                 DieLook.Bone => new Color(0.25f, 0.2f, 0.15f),
-                _ => new Color(0.3f, 0.18f, 0.05f),
+                _ => art ? new Color(1f, 0.8f, 0.42f) : new Color(0.3f, 0.18f, 0.05f),                  // 本命骰：深铜底金字
             };
         }
 

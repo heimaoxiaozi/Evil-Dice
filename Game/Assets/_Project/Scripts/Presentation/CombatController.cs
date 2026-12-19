@@ -49,7 +49,7 @@ namespace DiceCombat
             ui.SetLog(""); ui.SetPreview("");
             tray.Clear();
             _phase = Phase.Intro;
-            ui.Modal($"{e.floorName}：{e.displayName}", e.intro, ("战斗", null, () => { ui.CloseModal(); NextTurn(); }));
+            ui.Modal($"{e.floorName}：{e.displayName}", e.intro, ("战斗", null, () => { ui.CloseModal(); sfx.Enemy(e.id, "roar"); NextTurn(); }));
         }
 
         void NextTurn()
@@ -119,6 +119,7 @@ namespace DiceCombat
                     var cand = Enumerable.Range(1, tray.Dice.Count - 1).ToList();
                     int si = cand[Random.Range(0, cand.Count)];
                     _sealed.Add(si); tray.Dice[si].sealedDie = true; tray.Dice[si].Refresh();
+                    sfx.Enemy(_m.enemy.id, "eat");
                     msg.Add($"<b>暴食</b>：{_m.enemy.displayName}咬住了你一颗{tray.Dice[si].def.displayName}，这回合不能用");
                 }
             }
@@ -205,29 +206,39 @@ namespace DiceCombat
             _phase = Phase.Busy; ui.SetButtons(); ui.SetHint("");
             var faces = Faces();
             int hpBefore = _m.hp;
+            var intent = _m.Current;
+            bool enemyActs = !_m.enemyStunned;
             var r = _m.Resolve(faces, _block, _sealed);
 
             var atkDice = AttackIdx().Select(i => tray.Dice[i]).ToList();
-            if (r.clash) { sfx.Clash(); ui.Float("拼招！", new Color(1f, .9f, .7f), .62f, 90); ui.Flash(new Color(1f, .6f, .3f)); UIKit.Vibrate(); }
+            if (r.clash) { sfx.Clash(); ui.Float("拼招！", new Color(1f, .9f, .7f), .62f, 90); ui.Flash(new Color(1f, .6f, .3f)); ui.SparkFx(.62f); UIKit.Vibrate(); }
             if (atkDice.Count > 0) yield return tray.Punch(atkDice);
 
             if (r.dealt > 0)
             {
                 sfx.Hit(r.bigHit);
+                if (_m.enemyHp > 0) sfx.Enemy(_m.enemy.id, "hurt", .8f);
                 ui.Float($"-{r.dealt}", r.bigHit ? new Color(1f, .7f, .28f) : new Color(1f, .87f, .54f), .84f, r.bigHit ? 96 : 70);
                 ui.HitPortrait();
+                ui.SlashFx(r.bigHit);
                 if (r.bigHit) { ui.Shake(28); UIKit.Vibrate(); }
             }
             yield return new WaitForSeconds(.25f);
+            if (enemyActs && _m.enemyHp > 0)
+            {
+                if (intent.kind == IntentKind.Attack) sfx.Enemy(_m.enemy.id, "attack");
+                else if (intent.kind == IntentKind.Buff && _m.enemy.id == "ghoul") sfx.Enemy("ghoul", "eat");
+                else sfx.Block();
+            }
             if (r.blocked > 0) { sfx.Block(); ui.Float($"格挡 {r.blocked}", new Color(.6f, .77f, 1f), .5f, 54); }
-            if (r.taken > 0) { sfx.Hurt(); ui.Float($"-{r.taken}", new Color(1f, .4f, .35f), .36f); ui.Flash(new Color(.8f, .1f, .1f)); if (r.taken >= 10) { ui.Shake(24); UIKit.Vibrate(); } }
-            if (r.perfect) { sfx.Perfect(); ui.Float("完美格挡！", new Color(1f, .85f, .4f), .44f, 60); }
+            if (r.taken > 0) { sfx.Hurt(); ui.ClawFx(); ui.Float($"-{r.taken}", new Color(1f, .4f, .35f), .36f); ui.Flash(new Color(.8f, .1f, .1f)); if (r.taken >= 10) { ui.Shake(24); UIKit.Vibrate(); } }
+            if (r.perfect) { sfx.Perfect(); ui.StarFx(.44f); ui.Float("完美格挡！", new Color(1f, .85f, .4f), .44f, 60); }
 
             ui.SetLog(string.Join("\n", r.lines));
             RefreshTop();
             _hp = _m.hp;
             if (_m.hp <= 0) { yield return new WaitForSeconds(.6f); Lose(); yield break; }
-            if (_m.enemyHp <= 0) { yield return new WaitForSeconds(.6f); Win(); yield break; }
+            if (_m.enemyHp <= 0) { sfx.Enemy(_m.enemy.id, "die"); yield return new WaitForSeconds(.8f); Win(); yield break; }
             _phase = Phase.Result;
             ui.SetButtons(("下一回合", null, true, NextTurn));
         }

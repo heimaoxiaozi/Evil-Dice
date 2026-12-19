@@ -49,8 +49,10 @@ namespace DiceCombat
             _portrait = UIKit.Panel("Portrait", top, new Color(.18f, .12f, .2f, 1f)); UIKit.Anchor(_portrait.rectTransform, .3f, .28f, .7f, .74f);
             _portrait.preserveAspect = true;
             _portraitHolder = UIKit.Label("Holder", _portrait.transform, "", 30, Muted); UIKit.Stretch(_portraitHolder.rectTransform);
+            UIKit.Frame(_portrait.transform, new Color(.62f, .2f, .18f, .9f), 10f, 3f);
             var intentBox = UIKit.Panel("IntentBox", top, new Color(0, 0, 0, .75f)).rectTransform; UIKit.Anchor(intentBox, .08f, .12f, .92f, .26f);
             _intent = UIKit.Label("Intent", intentBox, "", 36, new Color(1f, .62f, .52f)); UIKit.Stretch(_intent.rectTransform, 10, 0, 10, 0);
+            UIKit.Frame(intentBox, new Color(.7f, .25f, .2f, .8f), 4f, 2.2f);
             _trait = UIKit.Label("Trait", top, "", 24, new Color(.8f, .63f, .76f)); UIKit.Anchor(_trait.rectTransform, .04f, .0f, .96f, .07f);
             _next = UIKit.Label("Next", top, "", 24, Muted); UIKit.Anchor(_next.rectTransform, .04f, .06f, .96f, .12f);
 
@@ -79,6 +81,7 @@ namespace DiceCombat
             var dim = UIKit.Panel("Modal", root, new Color(0, 0, 0, .85f), false); UIKit.Stretch(dim.rectTransform); dim.raycastTarget = true;
             _modal = dim.rectTransform;
             var card = UIKit.Panel("Card", _modal, new Color(.08f, .07f, .1f)).rectTransform; UIKit.Anchor(card, .05f, .12f, .95f, .88f);
+            UIKit.Frame(card, new Color(.8f, .62f, .32f, .85f), 8f, 3f);
             var scroll = card.gameObject.AddComponent<ScrollRect>(); scroll.horizontal = false;
             var vp = UIKit.Rect("Viewport", card); UIKit.Stretch(vp, 30, 30, 30, 30); vp.gameObject.AddComponent<RectMask2D>();
             _modalBody = UIKit.Rect("Body", vp);
@@ -186,6 +189,55 @@ namespace DiceCombat
             while (t < .3f) { t += Time.deltaTime; c.a = .45f * (1 - t / .3f); _flash.color = c; yield return null; }
             _flash.color = new Color(1, 1, 1, 0);
         }
+        // —— 特效（Kenney Particle Pack）——
+        const float PortraitY = .855f; // 立绘中心在屏幕上的高度（0 底 1 顶）
+
+        /// 你打中敌人：两道交叉刀光（大招再加一颗爆闪）。
+        public void SlashFx(bool big)
+        {
+            var c = big ? new Color(1f, .72f, .3f) : new Color(1f, .93f, .8f);
+            Burst("slash_03", PortraitY, big ? 520 : 400, 35, c, .28f, 1.5f);
+            Burst("slash_03", PortraitY, big ? 520 : 400, -35, c, .32f, 1.5f, .05f);
+            if (big) Burst("star_06", PortraitY, 600, 0, new Color(1f, .8f, .45f), .4f, 2f);
+        }
+        /// 敌人打中你：三道红色爪痕。
+        public void ClawFx()
+        {
+            for (int i = 0; i < 3; i++)
+                Burst("slash_03", .36f, 380, -60, new Color(.95f, .18f, .15f), .35f, 1.2f, i * .04f, new Vector2((i - 1) * 70, 0));
+        }
+        /// 拼招：火花。
+        public void SparkFx(float y01) => Burst("spark_01", y01, 520, UnityEngine.Random.Range(0, 360), new Color(1f, .85f, .5f), .35f, 1.6f);
+        /// 完美格挡：金色星光。
+        public void StarFx(float y01) => Burst("star_06", y01, 460, 0, new Color(1f, .85f, .4f), .5f, 1.4f);
+
+        void Burst(string fx, float y01, float size, float rot, Color c, float life, float grow, float delay = 0f, Vector2 offset = default)
+        {
+            var sp = UIKit.Fx(fx);
+            if (sp == null) return;
+            var rt = UIKit.Rect("Fx", _floatLayer);
+            rt.anchorMin = rt.anchorMax = new Vector2(.5f, y01);
+            rt.sizeDelta = new Vector2(size, size);
+            rt.anchoredPosition = offset;
+            rt.localRotation = Quaternion.Euler(0, 0, rot);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = sp; img.raycastTarget = false; img.color = new Color(c.r, c.g, c.b, 0);
+            StartCoroutine(BurstAnim(img, c, life, grow, delay));
+        }
+        IEnumerator BurstAnim(Image img, Color c, float life, float grow, float delay)
+        {
+            if (delay > 0) yield return new WaitForSeconds(delay);
+            float t = 0; var rt = img.rectTransform;
+            while (t < life)
+            {
+                t += Time.deltaTime; float a = t / life;
+                rt.localScale = Vector3.one * Mathf.Lerp(.6f, grow, Mathf.Sqrt(a));
+                c.a = a < .2f ? a / .2f : 1 - (a - .2f) / .8f; img.color = c;
+                yield return null;
+            }
+            Destroy(img.gameObject);
+        }
+
         public void HitPortrait() => StartCoroutine(PortraitHit());
         IEnumerator PortraitHit()
         {

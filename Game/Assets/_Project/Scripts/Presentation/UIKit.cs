@@ -43,6 +43,48 @@ namespace DiceCombat
             return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
         }
 
+        // —— 素材（Resources 里，来自 D:\GameResources 的 Kenney CC0 素材）——
+        static Sprite _frame;
+        static bool _frameTried;
+        static readonly System.Collections.Generic.Dictionary<string, Sprite> _fx = new System.Collections.Generic.Dictionary<string, Sprite>();
+
+        /// 暗黑花边框（Kenney Fantasy UI Borders），九宫格拉伸。找不到素材就返回 null。
+        public static Sprite FrameSprite
+        {
+            get
+            {
+                if (_frameTried) return _frame;
+                _frameTried = true;
+                var tex = Resources.Load<Texture2D>("UI/frame");
+                if (tex == null) return null;
+                tex.filterMode = FilterMode.Point; tex.wrapMode = TextureWrapMode.Clamp;
+                _frame = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, new Vector4(12, 12, 12, 12));
+                return _frame;
+            }
+        }
+
+        /// 给一个 UI 块加上花边框。thickness 越大框越粗。
+        public static Image Frame(Transform parent, Color c, float pad = 6f, float thickness = 2.6f)
+        {
+            var sp = FrameSprite;
+            if (sp == null) return null;
+            var rt = Rect("Frame", parent); Stretch(rt, -pad, -pad, -pad, -pad);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = sp; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 1f / thickness;
+            img.color = c; img.raycastTarget = false;
+            return img;
+        }
+
+        /// 特效贴图（Kenney Particle Pack）：FX/slash_02 等。
+        public static Sprite Fx(string name)
+        {
+            if (_fx.TryGetValue(name, out var sp)) return sp;
+            var tex = Resources.Load<Texture2D>("FX/" + name);
+            sp = tex == null ? null : Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), 100);
+            _fx[name] = sp;
+            return sp;
+        }
+
         public static RectTransform Rect(string name, Transform parent)
         {
             var go = new GameObject(name, typeof(RectTransform));
@@ -91,6 +133,7 @@ namespace DiceCombat
             btn.transition = Selectable.Transition.ColorTint;
             var cb = btn.colors; cb.pressedColor = new Color(.75f, .75f, .75f); cb.disabledColor = new Color(1, 1, 1, .35f); btn.colors = cb;
             btn.onClick.AddListener(() => onClick?.Invoke());
+            Frame(img.transform, new Color(.78f, .6f, .34f, .55f), 4f, 2f);
             var label = Label("Text", img.transform, string.IsNullOrEmpty(sub) ? $"<b>{text}</b>" : $"<b>{text}</b>\n<size=26>{sub}</size>", 40, fg);
             Stretch(label.rectTransform, 8, 4, 8, 4);
             return btn;

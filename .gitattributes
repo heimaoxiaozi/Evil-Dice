@@ -10,3 +10,5 @@
 *.wav binary
 *.mp3 binary
 *.ogg binary
+*.ogg binary
+*.obj text eol=lf
