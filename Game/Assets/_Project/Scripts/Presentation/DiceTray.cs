@@ -15,7 +15,7 @@ namespace DiceCombat
         readonly List<DieView> _temps = new List<DieView>();   // 先手骰等临时骰子
         public IReadOnlyList<DieView> Dice => _dice;
         public IReadOnlyList<DieView> Foes => _foes;
-        public const float PlayerZ = -0.95f, FoeZ = 1.55f;
+        public const float PlayerZ = -1.35f, FoeZ = 1.55f;   // 你的骰子往下移，离金线远一点
 
         public const float MidZ = 0.3f;   // 金线：上面是他的地盘，下面是你的
 
@@ -31,8 +31,9 @@ namespace DiceCombat
             Flat("MyZone", Zone(new Color(.45f, .3f, .13f)), new Vector3(0, .005f, MidZ - 5f), new Vector2(24f, 10f));
             Flat("GoldLine", Dash(), new Vector3(0, .01f, MidZ), new Vector2(24f, .09f));
             // 小字贴在金线两边的右角，不挡骰子
-            FloorText("他的地盘", new Vector3(1.45f, .02f, MidZ + .2f), new Color(1f, .45f, .35f, .32f));
-            FloorText("你的地盘", new Vector3(1.45f, .02f, MidZ - .2f), new Color(1f, .85f, .5f, .32f));
+            // 地盘名字放在各自那块的左边角落，不压金线、不挡骰子
+            FloorText("他的地盘", new Vector3(-2.35f, .02f, 2.15f), new Color(1f, .45f, .35f, .32f));
+            FloorText("你的地盘", new Vector3(-2.35f, .02f, -2.3f), new Color(1f, .85f, .5f, .32f));
 
             // 看不见的高墙 + 天花板：四面都封到 6 高，骰子再怎么弹都飞不出去
             Box("Ceiling", new Vector3(0, 6f, 0), new Vector3(halfWidth * 2 + 1.2f, 0.2f, halfDepth * 2 + 1.2f), null, false);
@@ -351,7 +352,7 @@ namespace DiceCombat
                 if (d.smashing && d.smashTarget != null)
                     Put(d, new Vector3(RowX(d.smashTarget.index, _foes.Count), 0.45f, FoeZ - 0.95f));
                 else
-                    Put(d, new Vector3(RowX(d.index, _dice.Count), 0.45f, d.blocked ? -1.6f : d.selected ? -0.2f : PlayerZ));
+                    Put(d, new Vector3(RowX(d.index, _dice.Count), 0.45f, d.blocked ? -2.0f : d.selected ? -0.75f : PlayerZ));
             }
             float t = 0;
             while (t < 1)
