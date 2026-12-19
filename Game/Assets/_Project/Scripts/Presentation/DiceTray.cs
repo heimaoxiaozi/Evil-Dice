@@ -268,8 +268,11 @@ namespace DiceCombat
                 float z = (d.isEnemy ? FoeZ : PlayerZ) + UnityEngine.Random.Range(-.25f, .25f);
                 d.ResetImpact();
                 // 起点在镜头看得到的高度，慢一点落下（约 0.8 秒）
-                d.transform.position = transform.TransformPoint(new Vector3(x, 1.8f + UnityEngine.Random.Range(0, .2f), z));
-                d.transform.rotation = UnityEngine.Random.rotationUniform;
+                // 刚体开了插值：只改 transform 会被物理盖回去（骰子留在地底下、看不见），所以连刚体的位置一起改
+                var start = transform.TransformPoint(new Vector3(x, 1.8f + UnityEngine.Random.Range(0, .2f), z));
+                var rot = UnityEngine.Random.rotationUniform;
+                d.Body.position = start; d.Body.rotation = rot;
+                d.transform.SetPositionAndRotation(start, rot);
                 // 带一点横向的力和足够的旋转，落地后一定会翻滚几圈
                 d.Body.linearVelocity = new Vector3(UnityEngine.Random.Range(-.8f, .8f), -1.5f, UnityEngine.Random.Range(-.3f, .3f));   // 比较直地落进自己那一边
                 d.Body.angularVelocity = UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(14f, 20f);
@@ -305,7 +308,8 @@ namespace DiceCombat
                 if (p.y < -0.5f || Mathf.Abs(p.x) > halfWidth || Mathf.Abs(p.z) > halfDepth)
                 {
                     d.Body.linearVelocity = Vector3.zero;
-                    d.transform.position = transform.TransformPoint(new Vector3(UnityEngine.Random.Range(-1f, 1f), 1.2f, d.isEnemy ? FoeZ : PlayerZ));
+                    var back = transform.TransformPoint(new Vector3(UnityEngine.Random.Range(-1f, 1f), 1.2f, d.isEnemy ? FoeZ : PlayerZ));
+                    d.Body.position = back; d.transform.position = back;
                     d.Body.angularVelocity = UnityEngine.Random.insideUnitSphere * 8f;
                 }
             }
@@ -317,6 +321,7 @@ namespace DiceCombat
             yield return new WaitForSeconds(0.3f);
             while (t < 4f)
             {
+                Rescue(which);   // 万一有骰子掉出场地，马上放回来，不用等
                 bool moving = false;
                 foreach (var d in which)
                     if (d.Body.linearVelocity.sqrMagnitude > 0.004f || d.Body.angularVelocity.sqrMagnitude > 0.01f) moving = true;
