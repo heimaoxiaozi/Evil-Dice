@@ -30,7 +30,7 @@ namespace DiceCombat.EditorTools
             var ghoul = Enemy("Enemy_Ghoul", e =>
             {
                 e.id = "ghoul"; e.displayName = "食尸鬼"; e.floorName = "第一层 · 墓窖"; e.maxHp = 30; e.baseArmor = 0;
-                e.trait = EnemyTrait.Gluttony; e.traitText = "暴食：每第 2、4 回合封印你一颗公骰";
+                e.trait = EnemyTrait.Gluttony; e.diceCount = 2; e.diceLook = DieLook.Rot; e.traitText = "暴食：每第 2、4 回合封印你一颗公骰";
                 e.intro = "墓窖里啃食尸骨的东西。它不懂防守，只会一直扑上来。\n特质「暴食」：每第 2、4 回合开始，会咬住你一颗公骰，那一回合不能用。";
                 e.tint = new Color(.55f, .75f, .35f);
                 e.pattern = new List<IntentDef>
@@ -44,7 +44,7 @@ namespace DiceCombat.EditorTools
             var exec = Enemy("Enemy_Executioner", e =>
             {
                 e.id = "exec"; e.displayName = "铁面刽子手"; e.floorName = "第二层 · 刑场"; e.maxHp = 44; e.baseArmor = 3;
-                e.trait = EnemyTrait.IronLaw; e.traitText = "铁律：他举盾的回合，对子不能无视护甲";
+                e.trait = EnemyTrait.IronLaw; e.diceCount = 3; e.diceLook = DieLook.Iron; e.initiativeBonus = 1; e.traitText = "铁律：他举盾的回合，对子不能无视护甲";
                 e.intro = "戴铁面的刽子手，身上常带 3 点护甲。每第四回合他会举起斧头「处刑」。\n特质「铁律」：他举盾的回合，你的对子不能无视护甲。";
                 e.tint = new Color(.7f, .3f, .3f);
                 e.pattern = new List<IntentDef>

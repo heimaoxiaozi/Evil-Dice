@@ -10,8 +10,12 @@ namespace DiceCombat
     {
         public Sfx sfx;
         public float halfWidth = 2.4f, halfDepth = 1.9f;
-        readonly List<DieView> _dice = new List<DieView>();
+        readonly List<DieView> _dice = new List<DieView>();    // 你的骰子（下排）
+        readonly List<DieView> _foes = new List<DieView>();    // 敌人的骰子（上排）
+        readonly List<DieView> _temps = new List<DieView>();   // 先手骰等临时骰子
         public IReadOnlyList<DieView> Dice => _dice;
+        public IReadOnlyList<DieView> Foes => _foes;
+        public const float PlayerZ = -0.55f, FoeZ = 1.15f;
 
         public void Build(Material floorMat, Material wallMat)
         {
@@ -38,7 +42,31 @@ namespace DiceCombat
         public void Clear()
         {
             foreach (var d in _dice) if (d) Destroy(d.gameObject);
-            _dice.Clear();
+            foreach (var d in _foes) if (d) Destroy(d.gameObject);
+            _dice.Clear(); _foes.Clear();
+            ClearTemps();
+        }
+        public void ClearTemps()
+        {
+            foreach (var d in _temps) if (d) Destroy(d.gameObject);
+            _temps.Clear();
+        }
+
+        public DieView AddFoe(DieDefinition def, Material mat)
+        {
+            var d = DieView.Create(def, false, mat, transform);
+            d.isEnemy = true; d.index = _foes.Count;
+            d.Body.isKinematic = true; d.transform.localPosition = new Vector3(0, -5, 0);
+            _foes.Add(d);
+            return d;
+        }
+        public DieView AddTemp(DieDefinition def, bool core, bool enemy, Material mat)
+        {
+            var d = DieView.Create(def, core, mat, transform);
+            d.isEnemy = enemy; d.temp = true; d.index = _temps.Count;
+            d.Body.isKinematic = true; d.transform.localPosition = new Vector3(0, -5, 0);
+            _temps.Add(d);
+            return d;
         }
 
         public DieView Add(DieDefinition def, bool core, Material mat)
@@ -55,16 +83,20 @@ namespace DiceCombat
         public IEnumerator Throw(IList<DieView> which, Action done)
         {
             sfx?.Roll();
-            int k = 0;
+            int nMine = 0, nFoe = 0;
+            foreach (var d in which) if (d.isEnemy) nFoe++; else nMine++;
+            int kMine = 0, kFoe = 0;
             foreach (var d in which)
             {
                 d.Body.isKinematic = false;
-                float x = -1.4f + 2.8f * (which.Count == 1 ? 0.5f : k / (float)(which.Count - 1));
-                d.transform.position = transform.TransformPoint(new Vector3(x, 2.4f + UnityEngine.Random.Range(0, .4f), -halfDepth + 0.6f));
+                int cnt = d.isEnemy ? nFoe : nMine, k = d.isEnemy ? kFoe++ : kMine++;
+                float x = -1.4f + 2.8f * (cnt == 1 ? 0.5f : k / (float)(cnt - 1));
+                float dir = d.isEnemy ? -1f : 1f;   // 敌人的骰子从远端往你这边掷
+                float z = d.isEnemy ? halfDepth - 0.5f : -halfDepth + 0.6f;
+                d.transform.position = transform.TransformPoint(new Vector3(x, 2.4f + UnityEngine.Random.Range(0, .4f), z));
                 d.transform.rotation = UnityEngine.Random.rotationUniform;
-                d.Body.linearVelocity = new Vector3(UnityEngine.Random.Range(-2f, 2f), -1f, UnityEngine.Random.Range(4.5f, 7f));
+                d.Body.linearVelocity = new Vector3(UnityEngine.Random.Range(-2f, 2f), -1f, dir * UnityEngine.Random.Range(d.isEnemy ? 2.5f : 4.5f, d.isEnemy ? 4f : 7f));
                 d.Body.angularVelocity = UnityEngine.Random.insideUnitSphere * 22f;
-                k++;
             }
             yield return WaitSettle(which);
             // 卡在墙边、斜立的骰子再推一下
@@ -101,30 +133,37 @@ namespace DiceCombat
             }
         }
 
-        /// 把全部骰子排成一排，保持朝上的面不变，文字转正对着镜头。
+        static float RowX(int i, int n) => (i - (n - 1) / 2f) * (n >= 4 ? 1.15f : 1.35f);
+
+        /// 把骰子排好：敌人的在上排、你的在下排（盾往后退、选中的往前、砸骰的贴到目标前面），文字转正对着镜头。
         public IEnumerator Arrange()
         {
-            int n = _dice.Count;
-            var from = new List<(Vector3, Quaternion)>();
-            var to = new List<(Vector3, Quaternion)>();
-            foreach (var d in _dice)
+            var all = new List<DieView>(); var to = new List<(Vector3, Quaternion)>(); var from = new List<(Vector3, Quaternion)>();
+            void Put(DieView d, Vector3 local)
             {
                 d.Body.isKinematic = true;
-                from.Add((d.transform.position, d.transform.rotation));
-                float spacing = n >= 4 ? 1.15f : 1.35f;
-                float x = (d.index - (n - 1) / 2f) * spacing;
-                float z = d.blocked ? -0.9f : d.selected ? 0.35f : 0f;
-                to.Add((transform.TransformPoint(new Vector3(x, 0.45f, z)), d.RotationFor(d.TopIndex())));
+                all.Add(d); from.Add((d.transform.position, d.transform.rotation));
+                to.Add((transform.TransformPoint(local), d.RotationFor(d.TopIndex())));
+            }
+            foreach (var d in _foes) Put(d, new Vector3(RowX(d.index, _foes.Count), 0.45f, FoeZ));
+            foreach (var d in _temps) Put(d, new Vector3(d.isEnemy ? 0.9f : -0.9f, 0.45f, d.isEnemy ? 0.45f : -0.25f));
+            foreach (var d in _dice)
+            {
+                if (d.smashing && d.smashTarget != null)
+                    Put(d, new Vector3(RowX(d.smashTarget.index, _foes.Count), 0.45f, FoeZ - 0.95f));
+                else
+                    Put(d, new Vector3(RowX(d.index, _dice.Count), 0.45f, d.blocked ? -1.3f : d.selected ? -0.1f : PlayerZ));
             }
             float t = 0;
             while (t < 1)
             {
                 t += Time.deltaTime / 0.3f;
                 float e = 1 - Mathf.Pow(1 - Mathf.Clamp01(t), 3);
-                for (int i = 0; i < n; i++)
+                for (int i = 0; i < all.Count; i++)
                 {
-                    _dice[i].transform.position = Vector3.Lerp(from[i].Item1, to[i].Item1, e);
-                    _dice[i].transform.rotation = Quaternion.Slerp(from[i].Item2, to[i].Item2, e);
+                    if (!all[i]) continue;
+                    all[i].transform.position = Vector3.Lerp(from[i].Item1, to[i].Item1, e);
+                    all[i].transform.rotation = Quaternion.Slerp(from[i].Item2, to[i].Item2, e);
                 }
                 yield return null;
             }
@@ -133,7 +172,7 @@ namespace DiceCombat
         /// 把骰子转到第 i 面朝上（完美格挡 +1 时用）。
         public void ShowFace(DieView d, int i) => d.transform.rotation = d.RotationFor(i);
 
-        /// 拼招时骰子往前撞一下。
+        /// 拼招时骰子往前撞一下（敌人的骰子往你这边撞）。
         public IEnumerator Punch(IEnumerable<DieView> which)
         {
             var list = new List<DieView>(which);
@@ -144,10 +183,10 @@ namespace DiceCombat
             {
                 t += Time.deltaTime / 0.25f;
                 float k = Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI);
-                for (int i = 0; i < list.Count; i++) list[i].transform.position = start[i] + new Vector3(0, 0.6f * k, 1.2f * k);
+                for (int i = 0; i < list.Count; i++) if (list[i]) list[i].transform.position = start[i] + new Vector3(0, 0.6f * k, (list[i].isEnemy ? -1.2f : 1.2f) * k);
                 yield return null;
             }
-            for (int i = 0; i < list.Count; i++) list[i].transform.position = start[i];
+            for (int i = 0; i < list.Count; i++) if (list[i]) list[i].transform.position = start[i];
         }
     }
 }

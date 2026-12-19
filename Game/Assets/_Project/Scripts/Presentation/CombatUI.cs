@@ -57,6 +57,7 @@ namespace DiceCombat
             if (UIKit.Banner != null) { intentImg.sprite = UIKit.Banner; intentImg.type = Image.Type.Sliced; intentImg.color = Color.white; }
             var intentBox = intentImg.rectTransform; UIKit.Anchor(intentBox, .06f, .115f, .94f, .265f);
             _intent = UIKit.Label("Intent", intentBox, "", 36, UIKit.Banner != null ? new Color(.36f, .07f, .05f) : new Color(1f, .62f, .52f)); UIKit.Stretch(_intent.rectTransform, 40, 0, 40, 0);
+            _intent.resizeTextForBestFit = true; _intent.resizeTextMinSize = 22; _intent.resizeTextMaxSize = 36;
             _trait = UIKit.Label("Trait", top, "", 24, new Color(.8f, .63f, .76f)); UIKit.Anchor(_trait.rectTransform, .04f, .0f, .96f, .07f);
             _next = UIKit.Label("Next", top, "", 24, Muted); UIKit.Anchor(_next.rectTransform, .04f, .06f, .96f, .12f);
 

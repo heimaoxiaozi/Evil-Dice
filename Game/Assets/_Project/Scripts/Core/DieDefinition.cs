@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace DiceCombat
 {
-    public enum DieLook { Core, Wood, Bone, Blood }
+    public enum DieLook { Core, Wood, Bone, Blood, Rot, Iron }   // Rot 腐骨骰（食尸鬼）、Iron 铁骰（刽子手）
 
     /// 一颗骰子的定义（六个面 + 外观）。在 Project 里右键 Create → DiceCombat → Die 可以新增。
     [CreateAssetMenu(menuName = "DiceCombat/Die", fileName = "Die_")]

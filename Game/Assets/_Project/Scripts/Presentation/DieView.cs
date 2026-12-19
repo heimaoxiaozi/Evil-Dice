@@ -33,7 +33,10 @@ namespace DiceCombat
         Renderer _rend;
         MaterialPropertyBlock _mpb;
         Color _baseColor;
-        public bool selected, blocked, sealedDie, dimmed;
+        public bool selected, blocked, sealedDie, dimmed, smashing;
+        public bool isEnemy;          // 敌人的骰子（从骰盘远端掷进来，排在上排）
+        public bool temp;             // 先手骰之类，用完就收走
+        public DieView smashTarget;   // 这颗拿去砸哪颗敌人骰子
 
         public static DieView Create(DieDefinition def, bool core, Material mat, Transform parent)
         {
@@ -136,6 +139,7 @@ namespace DiceCombat
             }
             var c = _baseColor;
             if (sealedDie) c = Color.Lerp(c, Color.black, 0.75f);
+            else if (smashing) c = Color.Lerp(c, new Color(0.95f, 0.35f, 0.15f), 0.6f);
             else if (blocked) c = Color.Lerp(c, new Color(0.35f, 0.5f, 0.85f), 0.55f);
             else if (selected) c = Color.Lerp(c, new Color(1f, 0.45f, 0.2f), 0.45f);
             else if (dimmed) c = Color.Lerp(c, Color.black, 0.45f);
@@ -155,6 +159,8 @@ namespace DiceCombat
                 DieLook.Wood => new Color(0.86f, 0.76f, 0.56f),    // 黑木骰：旧羊皮色字
                 DieLook.Blood => new Color(0.95f, 0.82f, 0.55f),   // 血骰：淡金字
                 DieLook.Bone => new Color(0.22f, 0.15f, 0.1f),     // 骨骰：深褐墨字
+                DieLook.Rot => new Color(0.78f, 0.84f, 0.55f),     // 腐骨骰：病绿字
+                DieLook.Iron => new Color(0.95f, 0.55f, 0.25f),    // 铁骰：炭火橙字
                 _ => new Color(0.1f, 0.07f, 0.05f),                // 本命骰：羊皮底、墨字
             };
         }

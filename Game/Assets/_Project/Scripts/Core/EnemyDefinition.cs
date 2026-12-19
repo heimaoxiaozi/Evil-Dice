@@ -21,7 +21,8 @@ namespace DiceCombat
         public bool fixedValue;   // 不做 ±1 浮动（例如处刑）
     }
 
-    /// 敌人定义。意图按顺序循环，数值每次 ±1 浮动。
+    /// 敌人定义。敌人每回合自己掷骰，掷出的牌型决定招式（规则在 EnemyDice.cs）。
+    /// pattern 是旧版的固定意图表，只在敌人没有骰子时使用。
     [CreateAssetMenu(menuName = "DiceCombat/Enemy", fileName = "Enemy_")]
     public class EnemyDefinition : ScriptableObject
     {
@@ -36,5 +37,10 @@ namespace DiceCombat
         public Sprite portrait;           // 立绘（AI 出图后拖进来）；空着就显示占位剪影
         public Color tint = new Color(0.6f, 0.4f, 0.6f);
         public List<IntentDef> pattern = new List<IntentDef>();
+
+        [Header("敌人的骰子")]
+        [Tooltip("每回合掷几颗；0 = 用默认（食尸鬼 2、刽子手 3）")] public int diceCount;
+        public DieLook diceLook = DieLook.Rot;
+        [Tooltip("先手骰加成（刽子手 +1）")] public int initiativeBonus;
     }
 }
