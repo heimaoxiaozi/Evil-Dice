@@ -9,13 +9,13 @@ namespace DiceCombat
     public class DiceTray : MonoBehaviour
     {
         public Sfx sfx;
-        public float halfWidth = 2.4f, halfDepth = 1.9f;
+        public float halfWidth = 2.6f, halfDepth = 2.2f;
         readonly List<DieView> _dice = new List<DieView>();    // 你的骰子（下排）
         readonly List<DieView> _foes = new List<DieView>();    // 敌人的骰子（上排）
         readonly List<DieView> _temps = new List<DieView>();   // 先手骰等临时骰子
         public IReadOnlyList<DieView> Dice => _dice;
         public IReadOnlyList<DieView> Foes => _foes;
-        public const float PlayerZ = -0.55f, FoeZ = 1.15f;
+        public const float PlayerZ = -0.75f, FoeZ = 1.35f;
 
         public void Build(Material floorMat, Material wallMat)
         {
@@ -25,8 +25,12 @@ namespace DiceCombat
             Box("WallR", new Vector3(halfWidth + 0.15f, h / 2, 0), new Vector3(0.3f, h, halfDepth * 2 + 0.6f), wallMat, true);
             Box("WallF", new Vector3(0, h / 2, halfDepth + 0.15f), new Vector3(halfWidth * 2 + 0.6f, h, 0.3f), wallMat, true);
             Box("WallB", new Vector3(0, h / 2, -halfDepth - 0.15f), new Vector3(halfWidth * 2 + 0.6f, 0.35f, 0.3f), wallMat, true);  // 靠镜头的墙做矮，避免挡住骰子
-            Box("Ceiling", new Vector3(0, 6f, 0), new Vector3(halfWidth * 2, 0.2f, halfDepth * 2), null, false);                 // 看不见的天花板，防止骰子飞出去
-            Box("Glass", new Vector3(0, 3f, -halfDepth - 0.15f), new Vector3(halfWidth * 2 + 0.6f, 6f, 0.3f), null, false);
+            // 看不见的高墙 + 天花板：四面都封到 6 高，骰子再怎么弹都飞不出去
+            Box("Ceiling", new Vector3(0, 6f, 0), new Vector3(halfWidth * 2 + 1.2f, 0.2f, halfDepth * 2 + 1.2f), null, false);
+            Box("GlassB", new Vector3(0, 3f, -halfDepth - 0.15f), new Vector3(halfWidth * 2 + 0.6f, 6f, 0.3f), null, false);
+            Box("GlassF", new Vector3(0, 3f, halfDepth + 0.15f), new Vector3(halfWidth * 2 + 0.6f, 6f, 0.3f), null, false);
+            Box("GlassL", new Vector3(-halfWidth - 0.15f, 3f, 0), new Vector3(0.3f, 6f, halfDepth * 2 + 0.6f), null, false);
+            Box("GlassR", new Vector3(halfWidth + 0.15f, 3f, 0), new Vector3(0.3f, 6f, halfDepth * 2 + 0.6f), null, false);
         }
 
         void Box(string n, Vector3 pos, Vector3 size, Material m, bool visible)
@@ -50,6 +54,8 @@ namespace DiceCombat
         {
             foreach (var d in _temps) if (d) Destroy(d.gameObject);
             _temps.Clear();
+            foreach (var g in _tempLabels) if (g) Destroy(g);
+            _tempLabels.Clear();
         }
 
         public DieView AddFoe(DieDefinition def, Material mat)
@@ -95,10 +101,11 @@ namespace DiceCombat
                 float z = d.isEnemy ? halfDepth - 0.5f : -halfDepth + 0.6f;
                 d.transform.position = transform.TransformPoint(new Vector3(x, 2.4f + UnityEngine.Random.Range(0, .4f), z));
                 d.transform.rotation = UnityEngine.Random.rotationUniform;
-                d.Body.linearVelocity = new Vector3(UnityEngine.Random.Range(-2f, 2f), -1f, dir * UnityEngine.Random.Range(d.isEnemy ? 2.5f : 4.5f, d.isEnemy ? 4f : 7f));
-                d.Body.angularVelocity = UnityEngine.Random.insideUnitSphere * 22f;
+                d.Body.linearVelocity = new Vector3(UnityEngine.Random.Range(-1.2f, 1.2f), -1f, dir * UnityEngine.Random.Range(2.5f, 4f));
+                d.Body.angularVelocity = UnityEngine.Random.insideUnitSphere * 18f;
             }
             yield return WaitSettle(which);
+            Rescue(which);
             // 卡在墙边、斜立的骰子再推一下
             for (int tries = 0; tries < 3; tries++)
             {
@@ -115,6 +122,22 @@ namespace DiceCombat
             sfx?.Land();
             yield return Arrange();
             done?.Invoke();
+        }
+
+        /// 万一有骰子跑出盘子（掉下去或卡在墙外），放回盘子中间再落一次。
+        void Rescue(IList<DieView> which)
+        {
+            foreach (var d in which)
+            {
+                if (!d) continue;
+                var p = transform.InverseTransformPoint(d.transform.position);
+                if (p.y < -0.5f || Mathf.Abs(p.x) > halfWidth || Mathf.Abs(p.z) > halfDepth)
+                {
+                    d.Body.linearVelocity = Vector3.zero;
+                    d.transform.position = transform.TransformPoint(new Vector3(UnityEngine.Random.Range(-1f, 1f), 1.2f, d.isEnemy ? FoeZ : PlayerZ));
+                    d.Body.angularVelocity = UnityEngine.Random.insideUnitSphere * 8f;
+                }
+            }
         }
 
         IEnumerator WaitSettle(IList<DieView> which)
@@ -146,13 +169,13 @@ namespace DiceCombat
                 to.Add((transform.TransformPoint(local), d.RotationFor(d.TopIndex())));
             }
             foreach (var d in _foes) Put(d, new Vector3(RowX(d.index, _foes.Count), 0.45f, FoeZ));
-            foreach (var d in _temps) Put(d, new Vector3(d.isEnemy ? 0.9f : -0.9f, 0.45f, d.isEnemy ? 0.45f : -0.25f));
+            foreach (var d in _temps) Put(d, new Vector3(d.isEnemy ? 1.1f : -1.1f, 0.45f, 0.1f));
             foreach (var d in _dice)
             {
                 if (d.smashing && d.smashTarget != null)
                     Put(d, new Vector3(RowX(d.smashTarget.index, _foes.Count), 0.45f, FoeZ - 0.95f));
                 else
-                    Put(d, new Vector3(RowX(d.index, _dice.Count), 0.45f, d.blocked ? -1.3f : d.selected ? -0.1f : PlayerZ));
+                    Put(d, new Vector3(RowX(d.index, _dice.Count), 0.45f, d.blocked ? -1.6f : d.selected ? -0.2f : PlayerZ));
             }
             float t = 0;
             while (t < 1)
@@ -166,6 +189,30 @@ namespace DiceCombat
                     all[i].transform.rotation = Quaternion.Slerp(from[i].Item2, to[i].Item2, e);
                 }
                 yield return null;
+            }
+            PlaceTempLabels();
+        }
+
+        // —— 先手骰头上的名牌（「你」「他」）——
+        readonly List<GameObject> _tempLabels = new List<GameObject>();
+        void PlaceTempLabels()
+        {
+            foreach (var g in _tempLabels) if (g) Destroy(g);
+            _tempLabels.Clear();
+            foreach (var d in _temps)
+            {
+                if (!d) continue;
+                var go = new GameObject("TempLabel");
+                go.transform.SetParent(transform, false);
+                go.transform.position = d.transform.position + new Vector3(0, 0.95f, 0.35f);
+                go.transform.rotation = Quaternion.Euler(60f, 0, 0);   // 面向镜头
+                var tm = go.AddComponent<TextMesh>();
+                tm.font = UIKit.Font; tm.fontSize = 120; tm.characterSize = 0.06f;
+                tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center;
+                tm.text = d.isEnemy ? "他" : "你";
+                tm.color = d.isEnemy ? new Color(1f, .42f, .32f) : new Color(1f, .86f, .5f);
+                go.GetComponent<MeshRenderer>().sharedMaterial = DieView.LabelMaterial();
+                _tempLabels.Add(go);
             }
         }
 

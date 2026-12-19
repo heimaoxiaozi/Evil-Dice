@@ -43,6 +43,9 @@ namespace DiceCombat
                 // 3D 骰盘只画在屏幕中间那一段，上下留给 UI
                 cam.rect = new Rect(0, CombatUI.BottomFrac, 1, 1 - CombatUI.TopFrac - CombatUI.BottomFrac);
                 cam.backgroundColor = new Color(.07f, .05f, .035f);
+                // 镜头拉近，让骰盘填满中间那一段（盘子 5.2×4.4，从 60° 往下看）
+                cam.fieldOfView = 40f;
+                cam.transform.SetPositionAndRotation(new Vector3(0, 6.0f, -3.35f), Quaternion.Euler(60f, 0, 0));
                 var pr = cam.GetComponent<PhysicsRaycaster>();
                 if (pr == null) pr = cam.gameObject.AddComponent<PhysicsRaycaster>();
                 pr.eventMask = ~(1 << 2); // 不打到 Ignore Raycast 层（骰盘、天花板、玻璃）

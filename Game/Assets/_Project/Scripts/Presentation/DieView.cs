@@ -21,6 +21,7 @@ namespace DiceCombat
         /// 骰面文字材质（DiceCombat/DiceText，由 CombatBootstrap 指定）。字体贴图在运行时补上。
         public static Material TextMaterial;
         static bool _hooked;
+        public static Material LabelMaterial() => TextMat();
         static Material TextMat()
         {
             if (TextMaterial == null) return UIKit.Font.material;
