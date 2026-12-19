@@ -1,0 +1,197 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace DiceCombat
+{
+    /// 竖屏 UI（参考分辨率 1080×1920）。上方：敌人；中间：3D 骰盘（镜头画面）；下方：你和按钮。
+    public class CombatUI : MonoBehaviour
+    {
+        public const float TopFrac = 0.30f, BottomFrac = 0.30f;   // 上下面板占屏幕的比例，中间留给 3D 骰盘
+
+        static readonly Color Bg = new Color(0.04f, 0.035f, 0.05f, 1f);
+        static readonly Color Btn = new Color(0.12f, 0.1f, 0.14f);
+        static readonly Color Blood = new Color(0.62f, 0.2f, 0.17f);
+        static readonly Color Gold = new Color(0.84f, 0.65f, 0.29f);
+        static readonly Color Txt = new Color(0.92f, 0.89f, 0.84f);
+        static readonly Color Muted = new Color(0.6f, 0.56f, 0.52f);
+
+        public RectTransform root;
+        Text _eName, _eFloor, _eHp, _eArmor, _intent, _trait, _next, _pHp, _hint, _preview, _log, _core;
+        Image _eBar, _pBar, _portrait, _flash;
+        Text _portraitHolder;
+        RectTransform _buttons, _modal, _modalBody, _floatLayer;
+        readonly List<Button> _btnPool = new List<Button>();
+        public Action onRules;
+
+        public void Build()
+        {
+            UIKit.EnsureEventSystem();
+            var canvas = gameObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 10;
+            var sc = gameObject.AddComponent<CanvasScaler>();
+            sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            sc.referenceResolution = new Vector2(1080, 1920);
+            sc.matchWidthOrHeight = 0.5f;
+            gameObject.AddComponent<GraphicRaycaster>();
+            root = UIKit.Rect("Root", transform); UIKit.Stretch(root);
+
+            // —— 上：敌人 ——
+            var top = UIKit.Panel("Top", root, Bg, false).rectTransform; UIKit.Anchor(top, 0, 1 - TopFrac, 1, 1);
+            _eName = UIKit.Label("Name", top, "", 46, Txt, TextAnchor.UpperLeft); UIKit.Anchor(_eName.rectTransform, .04f, .82f, .6f, .97f);
+            _eFloor = UIKit.Label("Floor", top, "", 28, Muted, TextAnchor.UpperRight); UIKit.Anchor(_eFloor.rectTransform, .5f, .84f, .96f, .96f);
+            _eBar = Bar(top, .04f, .76f, .78f, .8f, new Color(.75f, .27f, .23f));
+            _eHp = UIKit.Label("Hp", top, "", 28, Txt, TextAnchor.MiddleRight); UIKit.Anchor(_eHp.rectTransform, .78f, .73f, .96f, .83f);
+            _eArmor = UIKit.Label("Armor", top, "", 28, new Color(.6f, .72f, .9f), TextAnchor.MiddleLeft); UIKit.Anchor(_eArmor.rectTransform, .04f, .66f, .4f, .74f);
+            _portrait = UIKit.Panel("Portrait", top, new Color(.18f, .12f, .2f, 1f)); UIKit.Anchor(_portrait.rectTransform, .3f, .28f, .7f, .74f);
+            _portrait.preserveAspect = true;
+            _portraitHolder = UIKit.Label("Holder", _portrait.transform, "", 30, Muted); UIKit.Stretch(_portraitHolder.rectTransform);
+            var intentBox = UIKit.Panel("IntentBox", top, new Color(0, 0, 0, .75f)).rectTransform; UIKit.Anchor(intentBox, .08f, .12f, .92f, .26f);
+            _intent = UIKit.Label("Intent", intentBox, "", 36, new Color(1f, .62f, .52f)); UIKit.Stretch(_intent.rectTransform, 10, 0, 10, 0);
+            _trait = UIKit.Label("Trait", top, "", 24, new Color(.8f, .63f, .76f)); UIKit.Anchor(_trait.rectTransform, .04f, .0f, .96f, .07f);
+            _next = UIKit.Label("Next", top, "", 24, Muted); UIKit.Anchor(_next.rectTransform, .04f, .06f, .96f, .12f);
+
+            // —— 下：你 ——
+            var bot = UIKit.Panel("Bottom", root, Bg, false).rectTransform; UIKit.Anchor(bot, 0, 0, 1, BottomFrac);
+            _preview = UIKit.Label("Preview", bot, "", 34, Gold); UIKit.Anchor(_preview.rectTransform, .03f, .86f, .97f, .99f);
+            var you = UIKit.Label("You", bot, "<b>你</b>", 36, Txt, TextAnchor.MiddleLeft); UIKit.Anchor(you.rectTransform, .04f, .77f, .12f, .86f);
+            _pBar = Bar(bot, .13f, .8f, .78f, .83f, new Color(.43f, .68f, .48f));
+            _pHp = UIKit.Label("PHp", bot, "", 28, Txt, TextAnchor.MiddleRight); UIKit.Anchor(_pHp.rectTransform, .78f, .77f, .96f, .86f);
+            _hint = UIKit.Label("Hint", bot, "", 27, Muted, TextAnchor.UpperLeft); UIKit.Anchor(_hint.rectTransform, .04f, .5f, .96f, .76f);
+            _buttons = UIKit.Rect("Buttons", bot); UIKit.Anchor(_buttons, .03f, .18f, .97f, .48f);
+            var hl = _buttons.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 16; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
+            _core = UIKit.Label("Core", bot, "", 26, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(_core.rectTransform, .04f, .03f, .78f, .15f);
+            var rules = UIKit.MakeButton("Rules", bot, "规则", null, Btn, Gold, () => onRules?.Invoke()); UIKit.Anchor((RectTransform)rules.transform, .8f, .03f, .97f, .15f);
+            rules.GetComponentInChildren<Text>().fontSize = 30;
+
+            // —— 中：战斗记录（浮在骰盘上方）——
+            _log = UIKit.Label("Log", root, "", 28, Txt, TextAnchor.UpperCenter);
+            UIKit.Anchor(_log.rectTransform, .04f, BottomFrac + .01f, .96f, BottomFrac + .12f);
+            _log.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
+
+            _floatLayer = UIKit.Rect("Floats", root); UIKit.Stretch(_floatLayer);
+            _flash = UIKit.Panel("Flash", root, new Color(1, 1, 1, 0), false); UIKit.Stretch(_flash.rectTransform);
+
+            // —— 弹窗 ——
+            var dim = UIKit.Panel("Modal", root, new Color(0, 0, 0, .85f), false); UIKit.Stretch(dim.rectTransform); dim.raycastTarget = true;
+            _modal = dim.rectTransform;
+            var card = UIKit.Panel("Card", _modal, new Color(.08f, .07f, .1f)).rectTransform; UIKit.Anchor(card, .05f, .12f, .95f, .88f);
+            var scroll = card.gameObject.AddComponent<ScrollRect>(); scroll.horizontal = false;
+            var vp = UIKit.Rect("Viewport", card); UIKit.Stretch(vp, 30, 30, 30, 30); vp.gameObject.AddComponent<RectMask2D>();
+            _modalBody = UIKit.Rect("Body", vp);
+            _modalBody.anchorMin = new Vector2(0, 1); _modalBody.anchorMax = new Vector2(1, 1); _modalBody.pivot = new Vector2(.5f, 1);
+            var vl = _modalBody.gameObject.AddComponent<VerticalLayoutGroup>(); vl.spacing = 18; vl.childControlHeight = true; vl.childControlWidth = true; vl.childForceExpandHeight = false;
+            _modalBody.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            scroll.viewport = vp; scroll.content = _modalBody;
+            _modal.gameObject.SetActive(false);
+        }
+
+        Image Bar(RectTransform parent, float x0, float y0, float x1, float y1, Color c)
+        {
+            var bg = UIKit.Panel("BarBg", parent, new Color(.17f, .14f, .19f)); UIKit.Anchor(bg.rectTransform, x0, y0, x1, y1);
+            var fill = UIKit.Panel("Fill", bg.transform, c); UIKit.Stretch(fill.rectTransform);
+            fill.type = Image.Type.Filled; fill.sprite = null; fill.fillMethod = Image.FillMethod.Horizontal;
+            return fill;
+        }
+
+        // —— 更新 ——
+        public void SetEnemy(EnemyDefinition e, int hp, int armor)
+        {
+            _eName.text = $"<b>{e.displayName}</b>"; _eFloor.text = e.floorName;
+            _eBar.fillAmount = Mathf.Clamp01(hp / (float)e.maxHp); _eHp.text = $"{Mathf.Max(0, hp)}/{e.maxHp}";
+            _eArmor.text = armor > 0 ? $"护甲 {armor}" : "";
+            _trait.text = e.traitText;
+            if (e.portrait) { _portrait.sprite = e.portrait; _portrait.type = Image.Type.Simple; _portrait.color = Color.white; _portraitHolder.text = ""; }
+            else { _portrait.color = new Color(e.tint.r * .35f, e.tint.g * .35f, e.tint.b * .35f, 1); _portraitHolder.text = $"<b>{e.displayName}</b>\n<size=22>（立绘位置）</size>"; }
+        }
+        public void SetPlayer(int hp, int max) { _pBar.fillAmount = Mathf.Clamp01(hp / (float)max); _pHp.text = $"{Mathf.Max(0, hp)}/{max}"; }
+        public void SetIntent(string s) => _intent.text = s;
+        public void SetNext(string s) => _next.text = s;
+        public void SetHint(string s) => _hint.text = s;
+        public void SetPreview(string s) => _preview.text = s;
+        public void SetLog(string s) => _log.text = s;
+        public void SetCore(string s) => _core.text = s;
+
+        public void SetButtons(params (string text, string sub, bool primary, Action act)[] btns)
+        {
+            foreach (var b in _btnPool) Destroy(b.gameObject);
+            _btnPool.Clear();
+            foreach (var b in btns)
+                _btnPool.Add(UIKit.MakeButton("Btn", _buttons, b.text, b.sub, b.primary ? Blood : Btn, Txt, b.act));
+        }
+
+        // —— 弹窗 ——
+        public void Modal(string title, string body, params (string text, string sub, Action act)[] choices)
+        {
+            foreach (Transform c in _modalBody) Destroy(c.gameObject);
+            AddModalText($"<b>{title}</b>", 44, Txt);
+            if (!string.IsNullOrEmpty(body)) AddModalText(body, 30, Muted);
+            foreach (var c in choices)
+            {
+                var b = UIKit.MakeButton("Choice", _modalBody, c.text, c.sub, Btn, Txt, c.act);
+                b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
+                var le = b.gameObject.AddComponent<LayoutElement>(); le.minHeight = string.IsNullOrEmpty(c.sub) ? 110 : 150;
+            }
+            _modal.gameObject.SetActive(true);
+        }
+        public void AddModalText(string s, int size, Color c)
+        {
+            var t = UIKit.Label("T", _modalBody, s, size, c, TextAnchor.UpperLeft);
+            t.gameObject.AddComponent<LayoutElement>();
+        }
+        /// 一排可点的格子（刻面时选要换掉的格子）。
+        public void AddModalSlots(IList<string> labels, Action<int> onPick)
+        {
+            var row = UIKit.Rect("Slots", _modalBody);
+            var g = row.gameObject.AddComponent<GridLayoutGroup>(); g.cellSize = new Vector2(120, 120); g.spacing = new Vector2(14, 14);
+            row.gameObject.AddComponent<LayoutElement>().minHeight = 140 * Mathf.CeilToInt(labels.Count / 6f);
+            for (int i = 0; i < labels.Count; i++)
+            {
+                int k = i;
+                var b = UIKit.MakeButton("Slot", row, labels[i], null, new Color(.2f, .17f, .22f), Gold, () => onPick(k));
+                b.GetComponentInChildren<Text>().fontSize = 48;
+            }
+        }
+        public void CloseModal() => _modal.gameObject.SetActive(false);
+        public bool ModalOpen => _modal.gameObject.activeSelf;
+
+        // —— 打击感 ——
+        public void Float(string text, Color c, float y01, int size = 64)
+        {
+            var t = UIKit.Label("Float", _floatLayer, $"<b>{text}</b>", size, c);
+            t.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
+            UIKit.Anchor(t.rectTransform, .2f, y01 - .04f, .8f, y01 + .04f);
+            StartCoroutine(FloatAnim(t));
+        }
+        IEnumerator FloatAnim(Text t)
+        {
+            float a = 0; var rt = t.rectTransform; var p0 = rt.anchoredPosition;
+            while (a < 1) { a += Time.deltaTime / 0.9f; rt.anchoredPosition = p0 + new Vector2(0, 120 * a); rt.localScale = Vector3.one * (a < .2f ? Mathf.Lerp(.6f, 1.2f, a / .2f) : 1f); var c = t.color; c.a = 1 - Mathf.Clamp01((a - .5f) * 2); t.color = c; yield return null; }
+            Destroy(t.gameObject);
+        }
+        public void Shake(float strength) => StartCoroutine(ShakeAnim(strength));
+        IEnumerator ShakeAnim(float s)
+        {
+            float t = 0;
+            while (t < .35f) { t += Time.deltaTime; root.anchoredPosition = UnityEngine.Random.insideUnitCircle * s * (1 - t / .35f); yield return null; }
+            root.anchoredPosition = Vector2.zero;
+        }
+        public void Flash(Color c) => StartCoroutine(FlashAnim(c));
+        IEnumerator FlashAnim(Color c)
+        {
+            float t = 0;
+            while (t < .3f) { t += Time.deltaTime; c.a = .45f * (1 - t / .3f); _flash.color = c; yield return null; }
+            _flash.color = new Color(1, 1, 1, 0);
+        }
+        public void HitPortrait() => StartCoroutine(PortraitHit());
+        IEnumerator PortraitHit()
+        {
+            var rt = _portrait.rectTransform; var c0 = _portrait.color; float t = 0;
+            while (t < .3f) { t += Time.deltaTime; rt.anchoredPosition = new Vector2(Mathf.Sin(t * 80) * 18 * (1 - t / .3f), 0); _portrait.color = Color.Lerp(Color.white, c0, t / .3f); yield return null; }
+            rt.anchoredPosition = Vector2.zero; _portrait.color = c0;
+        }
+    }
+}

@@ -1,0 +1,126 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace DiceCombat
+{
+    /// 一场战斗的数值状态与结算（不碰画面，方便以后测试和调数值）。
+    public class CombatModel
+    {
+        public int hp, maxHp;
+        public EnemyDefinition enemy;
+        public int enemyHp, enemyArmor, turn;
+        public bool enemyStunned, stunNext, extraNextTurn, perfectNext, seeNext;
+        readonly Dictionary<int, IntentDef> _rolled = new Dictionary<int, IntentDef>();
+
+        public CombatModel(int hp, int maxHp, EnemyDefinition e)
+        {
+            this.hp = hp; this.maxHp = maxHp; enemy = e;
+            enemyHp = e.maxHp; enemyArmor = e.baseArmor;
+        }
+
+        /// 第 t 回合（从 0 起）的意图；攻击数值 ±1 浮动，一回合内固定。
+        public IntentDef Intent(int t)
+        {
+            if (_rolled.TryGetValue(t, out var it)) return it;
+            var b = enemy.pattern[t % enemy.pattern.Count];
+            it = new IntentDef { name = b.name, kind = b.kind, rank = b.rank, damage = b.damage, hits = Mathf.Max(1, b.hits), armor = b.armor, heal = b.heal, fixedValue = b.fixedValue };
+            if (it.kind == IntentKind.Attack && !it.fixedValue) it.damage = Mathf.Max(1, it.damage + Random.Range(-1, 2));
+            _rolled[t] = it;
+            return it;
+        }
+        public IntentDef Current => Intent(turn - 1);
+
+        public static string IntentText(IntentDef it)
+        {
+            if (it.kind == IntentKind.Attack) return $"{it.name} {it.damage}{(it.hits > 1 ? " ×" + it.hits : "")}  [{Move.RankName[it.rank]}级]";
+            if (it.kind == IntentKind.Defend) return $"{it.name}（护甲 +{it.armor}）";
+            return $"{it.name}（护甲 +{it.armor}，回血 {it.heal}）";
+        }
+
+        public int TotalIncoming(IntentDef it) => it.kind == IntentKind.Attack ? it.damage * Mathf.Max(1, it.hits) : 0;
+
+        public class Result
+        {
+            public List<string> lines = new List<string>();
+            public int dealt, taken, blocked, selfDamage;
+            public bool clash, clashWon, perfect, bigHit;
+        }
+
+        /// 结算一回合。faces：本回合所有骰子的面；block：拿去格挡的索引；sealed：被封印的索引。
+        public Result Resolve(IReadOnlyList<Face> faces, ICollection<int> block, ICollection<int> sealedIdx)
+        {
+            var r = new Result();
+            var it = Current;
+            var atk = Enumerable.Range(0, faces.Count).Where(i => !block.Contains(i) && !sealedIdx.Contains(i));
+            var mv = MoveEval.Best(faces, atk);
+            int blk = block.Sum(i => faces[i].IsNumber ? faces[i].value : faces[i].kind == FaceKind.Wild ? 6 : 0);
+            bool thorn = block.Any(i => faces[i].kind == FaceKind.Thorn);
+            bool enemyAttacks = it.kind == IntentKind.Attack && !enemyStunned;
+
+            var myHits = mv == null ? new List<int>() : (mv.hits != null ? mv.hits.ToList() : new List<int> { mv.damage });
+            var enemyHits = enemyAttacks ? Enumerable.Repeat(it.damage, Mathf.Max(1, it.hits)).ToList() : new List<int>();
+
+            // 铁律：铁面刽子手举盾的回合，盾先生效，对子不能无视护甲
+            bool ironLaw = enemy.trait == EnemyTrait.IronLaw && it.kind == IntentKind.Defend && !enemyStunned;
+            if (ironLaw) enemyArmor += it.armor;
+
+            if (mv != null && mv.counter)
+            {
+                myHits.Clear();
+                if (enemyAttacks) { enemyHits.Clear(); enemyHp -= 10; r.dealt += 10; r.lines.Add("<b>蛇眼</b>：挡下他的攻击，反弹 <b>10</b>"); }
+                else { enemyHp -= 3; r.dealt += 3; r.lines.Add("<b>蛇眼</b>：他没出手，只打出 3"); }
+            }
+            else if (enemyAttacks && mv != null && block.Count == 0)
+            {
+                r.clash = true;
+                int ePow = it.rank * 100 + it.damage * Mathf.Max(1, it.hits);
+                if (mv.unbreakable || mv.Power > ePow) { r.clashWon = true; enemyHits.Clear(); r.lines.Add($"<b>拼招赢了！</b>你的{mv.name}打断了他的{it.name}"); }
+                else if (mv.Power < ePow) { myHits.Clear(); r.lines.Add($"<b>拼招输了</b>，你的{mv.name}被{it.name}打断"); }
+                else r.lines.Add("拼招平手，两边都打中");
+            }
+
+            if (myHits.Count > 0)
+            {
+                int dealt = 0;
+                foreach (var h in myHits)
+                {
+                    int d = h;
+                    if (!mv.pierce || ironLaw) { int ab = Mathf.Min(enemyArmor, d); enemyArmor -= ab; d -= ab; }
+                    enemyHp -= d; dealt += d;
+                }
+                r.dealt += dealt;
+                r.bigHit = dealt >= 15;
+                r.lines.Insert(0, $"你的 <b>{mv.name}</b>（{mv.RankLabel}）造成 <b>{dealt}</b> 伤害" + (mv.pierce && !ironLaw ? "（无视护甲）" : "") + (mv.pierce && ironLaw ? "（<b>铁律</b>：不能无视护甲）" : ""));
+                if (mv.stun && enemyHp > 0) { stunNext = true; r.lines.Add("他被打倒在地，下一回合不能行动"); }
+                if (mv.extraNext) { extraNextTurn = true; r.lines.Add("<b>起手式</b>：下一回合多掷一颗"); }
+            }
+
+            if (faces.Count(f => f.kind == FaceKind.Skull) >= 2)
+            {
+                hp -= 6; enemyHp -= 12; r.selfDamage += 6; r.dealt += 12;
+                r.lines.Add("<b>献祭</b>：两颗骷髅！你付出 6 血，他受到 <b>12</b> 真实伤害");
+            }
+
+            if (enemyStunned) { r.lines.Add($"{enemy.displayName}还倒在地上"); enemyStunned = false; }
+            else if (it.kind == IntentKind.Attack)
+            {
+                if (enemyHits.Count > 0)
+                {
+                    int b = blk, taken = 0;
+                    foreach (var h in enemyHits) { int ab = Mathf.Min(b, h); b -= ab; taken += h - ab; }
+                    r.blocked = Mathf.Min(blk, enemyHits.Sum());
+                    hp -= taken; r.taken = taken;
+                    r.lines.Add($"{enemy.displayName}的{it.name}" + (r.blocked > 0 ? $"被挡掉 {r.blocked}，" : "") + $"你受到 <b>{taken}</b> 伤害");
+                    if (thorn && blk > 0) { enemyHp -= 3; r.lines.Add("荆棘反伤 3"); }
+                    if (blk > 0 && blk == enemyHits.Sum()) { perfectNext = true; r.perfect = true; r.lines.Add("<b>完美格挡！</b>下回合本命骰 +1"); }
+                }
+            }
+            else if (it.kind == IntentKind.Defend) { if (!ironLaw) enemyArmor += it.armor; r.lines.Add($"{enemy.displayName}{it.name}，护甲 +{it.armor}"); }
+            else { enemyArmor += it.armor; enemyHp = Mathf.Min(enemy.maxHp, enemyHp + it.heal); r.lines.Add($"{enemy.displayName}{it.name}：护甲 +{it.armor}，回血 {it.heal}"); }
+
+            if (stunNext) { enemyStunned = true; stunNext = false; }
+            return r;
+        }
+    }
+}

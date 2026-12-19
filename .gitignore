@@ -1,0 +1,26 @@
+# Unity
+Game/[Ll]ibrary/
+Game/[Tt]emp/
+Game/[Oo]bj/
+Game/[Bb]uild/
+Game/[Bb]uilds/
+Game/[Ll]ogs/
+Game/[Uu]ser[Ss]ettings/
+Game/[Mm]emoryCaptures/
+Game/*.csproj
+Game/*.sln
+Game/*.slnx
+Game/*.user
+Game/*.pidb
+Game/*.booproj
+Game/*.apk
+Game/*.aab
+Game/*.unitypackage
+Game/.vs/
+Game/.idea/
+Game/.gradle/
+
+# 本地用
+_to_delete/
+.DS_Store
+Thumbs.db

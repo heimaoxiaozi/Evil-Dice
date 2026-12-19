@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>第七层 · 原型</title>
+<style>
+  :root{
+    --bg:#0b0a08; --panel:#15120f; --line:#2c2620; --text:#e9e1d3; --muted:#9a8f80;
+    --blood:#a8352c; --gold:#d6a74a; --soul:#c9b98f; --felt:#2a1e15; --felt2:#160f0a;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#050406;color:var(--text);
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
+  .serif{font-family:"Songti SC","Noto Serif SC","SimSun",serif}
+  #app{max-width:460px;min-height:100%;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);position:relative;overflow-x:hidden}
+  #overlay{position:fixed !important}
+  button{font-family:inherit}
+
+  /* —— 顶部：恶魔 —— */
+  #demonZone{position:relative;flex:0 0 auto;padding:12px 14px 8px;background:radial-gradient(ellipse at 38% 0%,#5a4630 0%,#1d1610 38%,var(--bg) 75%)}
+  #bulb{position:absolute;left:38%;top:0;width:2px;height:22px;background:#333}
+  #bulb::after{content:"";position:absolute;left:-7px;top:20px;width:16px;height:16px;border-radius:50%;background:#ffe2a0;box-shadow:0 0 30px 12px #ffcf7055;animation:flicker 6s infinite}
+  @keyframes flicker{0%,93%,100%{opacity:1}94%{opacity:.4}96%{opacity:1}97%{opacity:.6}}
+  .row{display:flex;align-items:center;gap:8px}
+  .name{font-weight:700;font-size:17px}
+  .sub{font-size:12px;color:var(--muted)}
+  .soulbar{flex:1;height:10px;border-radius:5px;background:#2a231b;overflow:hidden}
+  .soulbar>i{display:block;height:100%;background:var(--blood);transition:width .4s}
+  .soulnum{font-size:13px;min-width:44px;text-align:right}
+  #portrait{position:relative;height:clamp(120px,22vh,190px);display:flex;align-items:center;justify-content:center}
+  #portrait svg,#portrait img{height:95%;width:auto;max-width:100%;object-fit:contain}
+  #tell{position:absolute;right:10px;top:72px;max-width:150px;padding:6px 10px;border-radius:10px;background:#000c;border:1px solid var(--line);font-size:13px;opacity:0;transition:opacity .25s}
+  #tell.show{opacity:1}
+  #fog{position:absolute;left:50%;right:0;top:0;bottom:0;background:linear-gradient(90deg,#050406cc,#050406 30%);display:none;align-items:center;justify-content:center;flex-direction:column;gap:6px;transition:opacity .3s}
+  #fog.on{display:flex}
+  #fog.clear{opacity:0;pointer-events:none}
+  #fog span{font-size:12px;color:var(--muted)}
+
+  /* —— 中间：赌桌 —— */
+  #table{flex:1 0 auto;margin:0 10px;border-radius:10px;background:repeating-linear-gradient(92deg,#00000018 0 2px,transparent 2px 9px),radial-gradient(ellipse at 40% 20%,#4a3524 0%,var(--felt) 45%,var(--felt2) 100%);border:3px solid #120c08;box-shadow:inset 0 0 40px #000a;display:flex;flex-direction:column;justify-content:space-between;padding:12px 10px;min-height:220px;position:relative}
+  .diceRow{display:flex;justify-content:center;gap:12px;min-height:64px;align-items:center}
+  .tag{text-align:center;font-size:12px;color:#c9b99a99;letter-spacing:1px}
+  #pot{text-align:center}
+  #pot b{font-size:22px;color:var(--gold)}
+  #result{text-align:center;font-size:15px;min-height:22px;font-weight:700}
+  .combo{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:var(--gold);color:#241a08;font-size:12px}
+
+  .die{width:60px;height:60px;border-radius:9px;background:linear-gradient(145deg,#e9dcc0,#b9a684);color:#1a1410;position:relative;
+       box-shadow:0 4px 0 #8d8272,0 6px 10px #0008;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;transition:transform .15s}
+  .die.small{width:48px;height:48px}
+  .die.sel{outline:3px solid var(--gold);transform:translateY(-4px)}
+  .die.cup{background:linear-gradient(145deg,#3a2a1e,#1b120c);box-shadow:0 4px 0 #0a0604,0 6px 10px #0008;color:#8a7458}
+  .die.rolling{animation:roll .5s ease-out}
+  @keyframes roll{0%{transform:rotate(-200deg) scale(.6)}70%{transform:rotate(15deg) scale(1.08)}100%{transform:rotate(0) scale(1)}}
+  .die .num{font-size:28px;font-weight:800}
+  .die .sp{font-size:24px;font-weight:800}
+  .die .sides{position:absolute;right:4px;bottom:2px;font-size:9px;color:#6d6457}
+  .die.skull{background:linear-gradient(145deg,#3b1515,#1d0a0a);color:#ff6b5e;box-shadow:0 4px 0 #0e0404,0 6px 10px #0008;animation:shake .4s 2}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+  .die.special{color:#6b2a1e}
+
+  /* —— 底部：玩家 —— */
+  #playerZone{flex:0 0 auto;padding:10px 14px 14px}
+  #hint{min-height:38px;font-size:13px;color:var(--muted);line-height:1.45;margin:6px 0 8px}
+  #hint b{color:var(--text)}
+  .btns{display:flex;gap:8px}
+  .btn{flex:1;min-height:52px;border-radius:14px;border:1px solid var(--line);background:#1f1a15;color:var(--text);font-size:16px;font-weight:700}
+  .btn.primary{background:var(--blood);border-color:var(--blood)}
+  .btn.gold{background:var(--gold);border-color:var(--gold);color:#241a08}
+  .btn:disabled{opacity:.35}
+  .btn small{display:block;font-size:11px;font-weight:400;opacity:.8}
+  #myDie{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+  .face{min-width:26px;height:26px;border-radius:6px;background:#2a231b;font-size:12px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+  .face.sp{background:#3a2a1c;color:#e3c48c}
+  .face.sk{background:#4a1616;color:#ff8a80}
+
+  /* —— 覆盖层 —— */
+  #toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);max-width:340px;width:calc(100% - 40px);background:#000e;border:1px solid var(--gold);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.5;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s}
+  #toast.on{opacity:1}
+  .face{cursor:pointer}
+  .helpBtn{border:1px solid var(--line);background:#1f1a15;color:var(--gold);border-radius:10px;padding:4px 10px;font-size:12px;margin-left:auto}
+  .legend{width:100%;border-collapse:collapse;font-size:13px;margin:0 0 14px}
+  .legend td{border-top:1px solid var(--line);padding:7px 4px;vertical-align:top;color:var(--muted)}
+  .legend td:first-child{white-space:nowrap;color:var(--text)}
+  #overlay{position:absolute;inset:0;background:#000d;display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
+  #overlay.on{display:flex}
+  .card{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px}
+  .card h2{margin:0 0 6px;font-size:20px}
+  .card p{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.55}
+  .choice{display:block;width:100%;text-align:left;margin:0 0 10px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#1f1a15;color:var(--text);font-size:15px}
+  .choice b{display:block;margin-bottom:3px}
+  .choice span{font-size:12.5px;color:var(--muted)}
+  .rules{font-size:13px;color:var(--muted);line-height:1.6;margin:0 0 14px;padding-left:18px}
+  .flash{animation:flash .5s}
+  @keyframes flash{0%{background:#6b1b16}100%{background:var(--bg)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="demonZone"><div id="bulb"></div>
+    <div class="row"><span class="name serif" id="dName">老鼠</span><span class="sub" id="dFloor">第 1 层甲板</span></div>
+    <div class="row" style="margin-top:6px"><div class="soulbar"><i id="dBar"></i></div><span class="soulnum" id="dSoul">8</span></div>
+    <div id="portrait"></div>
+    <div id="tell"></div>
+    <div id="fog"><button class="btn" id="rubBtn" style="flex:0;min-height:44px;padding:0 16px">眯眼细看</button><span id="rubLeft">本轮还能揉 1 次</span></div>
+  </div>
+
+  <div id="table">
+    <div>
+      <div class="tag">对手的骰盅</div>
+      <div class="diceRow" id="dDice"></div>
+    </div>
+    <div id="pot">赌注 <b id="potNum">0</b><div id="result"></div></div>
+    <div>
+      <div class="diceRow" id="pDice"></div>
+      <div class="tag">你的骰子（点一颗再按"献祭重掷"）</div>
+    </div>
+  </div>
+
+  <div id="playerZone">
+    <div class="row"><span class="name serif">你</span><div class="soulbar"><i id="pBar" style="background:var(--soul)"></i></div><span class="soulnum" id="pSoul">10</span></div>
+    <div id="hint"></div>
+    <div class="btns" id="actions"></div>
+    <div id="myDie"></div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="overlay"><div class="card" id="card"></div></div>
+</div>
+
+<script>
+// ======================================================================
+// 第七层 · 网页原型（规则与设计文档一致，数值为试玩用）
+// ======================================================================
+const SP = {
+  skull:{ch:'骷', name:'骷髅', desc:'0 点。多颗里有骷髅：总点数减半；全是骷髅：本轮直接输'},
+  eye:  {ch:'窥', name:'偷看', desc:'开盅前偷看对手一颗骰子'},
+  snake:{ch:'倍', name:'翻倍', desc:'本轮输赢翻倍（赢的多拿，输的多赔）'},
+  twin: {ch:'加', name:'加骰', desc:'再多掷一颗（最多 3 颗）'},
+  split:{ch:'碎', name:'碎骰', desc:'这颗碎成 2 颗 d4，上限低但更容易凑对子'},
+  lock: {ch:'封', name:'封口', desc:'本轮对手不能加注'},
+};
+const N = v => ({t:'n', v});
+const S = k => ({t:k});
+const MAX_DICE = 3;
+
+const DEMONS = [
+  { id:'rat', name:'老鼠', floor:'第 1 层甲板', soul:8,
+    die:{sides:6, faces:[S('skull'),N(2),N(3),N(4),N(5),N(6)]},
+    tie:'push', intro:'瘦小的中年赌鬼，脖子上挂着一条廉价金链，在这条船上欠了十年的债。他最爱加注。<br><b>听说：</b>他的骰子有一面刻着骷髅。掷到它的时候，他会舔嘴唇，眼神往下飘。' },
+  { id:'maiden', name:'铁面', floor:'第 2 层甲板', soul:12,
+    die:{sides:6, faces:[N(1),N(2),N(3),N(4),N(5),N(6)]},
+    tie:'burn', intro:'戴铆钉铁面具的前拳手，没人见过他的脸。<br><b>规矩：</b>这张桌不准平局，平局两人都要挨电，各扣 2 个筹码。<br><b>听说：</b>他点数是双数时，会用指节敲一下桌子。但他知道有人在看。' },
+];
+
+const G = {
+  pSoul:10, pMax:10, dSoul:0, dMax:0, demonIdx:0,
+  myDie:{sides:6, faces:[N(1),N(2),N(3),N(4),N(5),N(6)]},
+  body:{eye:false, finger:false},
+  pDice:[], dDice:[], pot:0, pIn:0, dIn:0,
+  state:'intro', sel:-1, rerolled:false, peek:-1, rubs:0, round:0, raised:false,
+};
+
+// —— 工具 ——
+const $ = id => document.getElementById(id);
+const rnd = n => Math.floor(Math.random()*n);
+const isNum = f => f.t==='n';
+const faceVal = f => isNum(f) ? f.v : 0;
+
+// —— 音效（WebAudio，第一次点击后才会响）——
+let AC=null;
+function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } return AC; }
+function beep(freq, dur, type='sine', vol=.15){
+  const a=audio(); if(!a) return;
+  const o=a.createOscillator(), g=a.createGain();
+  o.type=type; o.frequency.value=freq; g.gain.value=vol;
+  g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime+dur);
+  o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+dur);
+}
+const sfx = {
+  roll(){ for(let i=0;i<5;i++) setTimeout(()=>beep(180+rnd(120),.05,'square',.05), i*60); },
+  clang(){ beep(880,.6,'triangle',.18); beep(1320,.4,'sine',.08); },
+  knock(){ beep(70,.25,'sine',.5); beep(140,.08,'square',.06); },
+  win(){ beep(523,.15); setTimeout(()=>beep(784,.25),130); },
+  lose(){ beep(196,.35,'sawtooth',.08); },
+};
+function vibrate(ms){ if(navigator.vibrate) navigator.vibrate(ms); }
+
+// —— 掷骰与展开（爆骰 / 双生 / 裂）——
+function rollFace(die){ return die.faces[rnd(die.faces.length)]; }
+function rollSet(dieDef){
+  const out = [];
+  const queue = [dieDef];
+  while(queue.length && out.length < MAX_DICE){
+    const def = queue.shift();
+    const f = rollFace(def);
+    out.push({sides:def.sides, face:f, def});
+    if(out.length >= MAX_DICE) break;
+    if(isNum(f) && f.v === def.sides){ queue.push(def); }          // 爆骰
+    else if(f.t==='twin'){ queue.push(def); }                        // 双生
+    else if(f.t==='split'){                                          // 裂
+      out.pop();
+      const d4={sides:4, faces:[N(1),N(2),N(3),N(4)]};
+      queue.unshift(d4, d4);
+    }
+  }
+  return out;
+}
+
+// —— 计分 ——
+function evaluate(dice, oppStraight){
+  const nums = dice.filter(d=>isNum(d.face)).map(d=>d.face.v);
+  const skulls = dice.filter(d=>d.face.t==='skull').length;
+  const has = k => dice.some(d=>d.face.t===k) && !oppStraight;
+  let res = {score:0, combo:'', leopard:false, straight:false, allSkull:false, snake:has('snake'), lock:has('lock'), eye:has('eye')};
+  if(dice.length && skulls===dice.length){ res.allSkull=true; res.combo='全骷髅'; return res; }
+  let base = nums.reduce((a,b)=>a+b,0);
+  const cnt = {}; nums.forEach(v=>cnt[v]=(cnt[v]||0)+1);
+  const maxSame = Math.max(0, ...Object.values(cnt));
+  if(dice.length===3 && nums.length===3 && maxSame===3){ res.leopard=true; res.combo='豹子'; base*=3; }
+  else if(maxSame>=2){ res.combo='对子 ×2'; base*=2; }
+  else if(nums.length===3){
+    const s=[...nums].sort((a,b)=>a-b);
+    if(s[1]===s[0]+1 && s[2]===s[1]+1){ res.straight=true; res.combo='顺子 ×2'; base*=2; }
+  }
+  if(skulls>0){ base=Math.floor(base/2); res.combo += (res.combo?' · ':'')+'骷髅减半'; }
+  res.score = base;
+  return res;
+}
+
+// —— 恶魔 AI（规则式 + 少量随机）——
+function demonScore(){ return evaluate(G.dDice,false); }
+function demonWantsRaise(){
+  const d=DEMONS[G.demonIdx], e=demonScore();
+  if(e.allSkull) return Math.random()<.15;            // 偶尔虚张声势
+  if(d.id==='rat') return e.score>=5 || Math.random()<.1;
+  return e.score>=6 || (e.score>=4 && Math.random()<.35);
+}
+function demonCallsRaise(){
+  const d=DEMONS[G.demonIdx], e=demonScore();
+  const skull = G.dDice.some(x=>x.face.t==='skull');
+  if(d.id==='rat'){
+    if(skull) return Math.random()<.2;                  // 捂眼时多半会弃
+    if(e.score>=3) return true;
+    return Math.random()<.3;
+  }
+  if(e.leopard || e.score>=4) return true;
+  if(e.score>=2) return Math.random()<.55;
+  return Math.random()<.15;
+}
+
+// —— 破绽 ——
+function showTell(){
+  const d=DEMONS[G.demonIdx];
+  const tell=$('tell'); tell.classList.remove('show'); tell.textContent='';
+  if(d.id==='rat'){
+    const skull=G.dDice.some(x=>x.face.t==='skull');
+    drawPortrait(skull?'tell':'idle');
+    if(skull){ tell.textContent='（他舔了舔嘴唇，眼神往桌面飘了一下）'; tell.classList.add('show'); }
+    else if(Math.random()<.5){ tell.textContent=['"来啊，跟不跟？"','"今晚运气在我这边。"','（他拨弄着金链）'][rnd(3)]; tell.classList.add('show'); }
+  } else {
+    drawPortrait('idle');
+    const sum=G.dDice.reduce((a,x)=>a+faceVal(x.face),0);
+    let ding = sum%2===0;
+    if(Math.random()<.1) ding=!ding;                     // 10% 骗人
+    if(ding){ drawPortrait('tell'); tell.textContent='咚。（他的指节敲了一下桌面）'; tell.classList.add('show'); sfx.knock(); vibrate(40); }
+    else { tell.textContent='（他一动不动）'; tell.classList.add('show'); }
+  }
+}
+
+// —— 立绘（简单 SVG，正式版换 AI 立绘）——
+// —— 立绘：优先读真实图片 img/<对手>_<idle|tell|lose>.jpg，没有就画剪影 ——
+function drawPortrait(mood){
+  const d=DEMONS[G.demonIdx], p=$('portrait');
+  const m = mood==='tell' ? 'tell' : mood==='lose' ? 'lose' : 'idle';
+  const img=new Image();
+  img.alt=d.name;
+  img.onload=()=>{ p.innerHTML=''; p.appendChild(img); };
+  img.onerror=()=>{ p.innerHTML=''; p.appendChild(silhouette(d.id,m)); };
+  p.innerHTML=''; p.appendChild(silhouette(d.id,m));
+  img.src=`img/${d.id}_${m}.jpg`;
+}
+function silhouette(id, m){
+  const t=document.createElement('template');
+  const tilt = m==='tell' ? (id==='rat'?'rotate(-6 110 120) translate(0 6)':'translate(0 8)') : m==='lose' ? 'translate(0 22) rotate(4 110 120)' : '';
+  const rim='#c49a5c';
+  let face, hands='';
+  if(id==='rat'){
+    face=`<path d="M70 70 Q110 40 150 70 Q158 110 140 138 Q110 158 80 138 Q62 110 70 70Z" fill="#0d0b09" stroke="${rim}" stroke-width="1.5" stroke-opacity=".6"/>
+      <path d="M78 66 Q110 46 142 66" stroke="#2a2018" stroke-width="6" fill="none"/>
+      ${m==='tell'
+        ? '<path d="M92 106 h12 M118 106 h12" stroke="#6b5a44" stroke-width="3"/><path d="M100 128 Q110 135 120 128" stroke="#8a3a2e" stroke-width="3" fill="none"/>'
+        : '<path d="M92 100 h12 M118 100 h12" stroke="#6b5a44" stroke-width="3"/><path d="M100 128 h20" stroke="#3a2e22" stroke-width="2"/>'}
+      <path d="M78 172 Q110 192 142 172" stroke="#d6a74a" stroke-width="2.5" fill="none" stroke-dasharray="3 3"/>`;
+  } else {
+    face=`<path d="M66 60 Q110 30 154 60 L160 130 Q110 168 60 130Z" fill="#1a1714" stroke="${rim}" stroke-width="1.5" stroke-opacity=".7"/>
+      ${[...Array(6)].map((_,i)=>`<circle cx="${72+i*15.2}" cy="62" r="2" fill="#6b5a44"/>`).join('')}
+      <path d="M84 92 L104 98 L84 102Z M136 92 L116 98 L136 102Z" fill="#000"/>
+      <circle cx="94" cy="97" r="1.6" fill="#d6a74a" opacity="${m==='lose'?.2:.9}"/><circle cx="126" cy="97" r="1.6" fill="#d6a74a" opacity="${m==='lose'?.2:.9}"/>
+      <path d="M96 126 h28" stroke="#000" stroke-width="3"/>`;
+    hands = m==='tell'
+      ? `<rect x="128" y="180" width="34" height="18" rx="6" fill="#0d0b09" stroke="${rim}" stroke-opacity=".6"/>`
+      : `<rect x="76" y="186" width="68" height="14" rx="6" fill="#0d0b09" stroke="${rim}" stroke-opacity=".4"/>`;
+  }
+  t.innerHTML=`<svg viewBox="0 0 220 210" role="img" aria-label="对手剪影">
+    <defs><radialGradient id="pg${id}" cx="35%" cy="0%" r="90%"><stop offset="0" stop-color="#3a2c1e"/><stop offset="1" stop-color="#0b0a08" stop-opacity="0"/></radialGradient></defs>
+    <rect width="220" height="210" fill="url(#pg${id})"/>
+    <g transform="${tilt}"><path d="M30 210 Q40 150 110 146 Q180 150 190 210Z" fill="#0d0b09" stroke="${rim}" stroke-width="1.5" stroke-opacity=".5"/>${face}</g>${hands}</svg>`;
+  return t.content.firstElementChild;
+}
+
+// —— 画面 ——
+function dieHTML(x, idx, hidden, mine){
+  if(hidden) return `<div class="die cup"><span class="sp">?</span></div>`;
+  const f=x.face, small = x.sides===4 ? ' small' : '';
+  let cls='die'+small, inner;
+  if(isNum(f)) inner=`<span class="num">${f.v}</span>`;
+  else { inner=`<span class="sp">${SP[f.t].ch}</span>`; cls += f.t==='skull'?' skull':' special'; }
+  if(mine && idx===G.sel) cls+=' sel';
+  return `<div class="${cls}" data-i="${idx}" title="${isNum(f)?f.v:SP[f.t].name}">${inner}<span class="sides">d${x.sides}</span></div>`;
+}
+
+function render(){
+  const d=DEMONS[G.demonIdx];
+  G.pMax=Math.max(G.pMax,G.pSoul);
+  $('dName').textContent=d.name; $('dFloor').textContent=d.floor;
+  $('dSoul').textContent=Math.max(0,G.dSoul); $('dBar').style.width=Math.max(0,G.dSoul/G.dMax*100)+'%';
+  $('pSoul').textContent=Math.max(0,G.pSoul); $('pBar').style.width=Math.max(0,G.pSoul/G.pMax*100)+'%';
+  $('potNum').textContent=G.pot;
+
+  const reveal = G.state==='result';
+  $('dDice').innerHTML = G.dDice.map((x,i)=>dieHTML(x,i,!(reveal||i===G.peek),false)).join('') || '<div class="die cup"><span class="sp">?</span></div>';
+  $('pDice').innerHTML = G.pDice.map((x,i)=>dieHTML(x,i,false,true)).join('');
+  [...$('dDice').querySelectorAll('.die:not(.cup)')].forEach(el=>{ const f=G.dDice[+el.dataset.i]?.face; if(f && !isNum(f)) el.onclick=()=>toast(f.t); });
+  [...$('pDice').querySelectorAll('.die')].forEach(el=>el.onclick=()=>{
+    const f=G.pDice[+el.dataset.i]?.face; if(f && !isNum(f)) toast(f.t);
+    if(G.state!=='decide' || G.rerolled) return;
+    G.sel = (+el.dataset.i===G.sel) ? -1 : +el.dataset.i; render();
+  });
+
+  $('myDie').innerHTML = '<div class="row" style="width:100%"><span class="sub">你的骰子 d'+G.myDie.sides+'，共 '+G.myDie.faces.length+' 面（点特殊面看效果）</span><button class="helpBtn" id="helpBtn">特殊面说明</button></div>' + G.myDie.faces.map(f=>{
+    if(isNum(f)) return `<span class="face">${f.v}</span>`;
+    return `<span class="face ${f.t==='skull'?'sk':'sp'}" data-sp="${f.t}">${SP[f.t].ch}</span>`;
+  }).join('');
+  $('helpBtn').onclick=showLegend;
+  [...$('myDie').querySelectorAll('[data-sp]')].forEach(el=>el.onclick=()=>toast(el.dataset.sp));
+
+  // 右眼代价：恶魔右半边黑雾
+  const fog=$('fog'); fog.classList.toggle('on', G.body.eye);
+  $('rubLeft').textContent = G.rubs>0 ? `本轮还能细看 ${G.rubs} 次` : '本轮看不清了';
+  $('rubBtn').disabled = G.rubs<=0 || !(G.state==='decide'||G.state==='facing');
+
+  renderActions();
+}
+
+function setHint(html){ $('hint').innerHTML=html; }
+let toastTimer;
+function toast(k){
+  const t=$('toast'); t.innerHTML=`<b style="color:var(--gold)">「${SP[k].ch}」${SP[k].name}</b>：${SP[k].desc}`;
+  t.classList.add('on'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('on'),2600);
+}
+function showLegend(){
+  const rows=Object.keys(SP).map(k=>`<tr><td><b>「${SP[k].ch}」${SP[k].name}</b></td><td>${SP[k].desc}</td></tr>`).join('');
+  overlay(`<h2>特殊面</h2><p>骰子上不是数字的面。开局骰子只有 1～6；打赢老鼠可以挑一个嵌进骰子，在船医那里也换得到。</p>
+    <table class="legend">${rows}</table>
+    <h2 style="font-size:16px">组合</h2>
+    <table class="legend">
+      <tr><td><b>爆骰</b></td><td>掷出最大点，再补掷一颗（最多 3 颗）</td></tr>
+      <tr><td><b>对子</b></td><td>两颗同点，总点数 ×2</td></tr>
+      <tr><td><b>顺子</b></td><td>三颗连号，总点数 ×2，对手本轮特殊面失效</td></tr>
+      <tr><td><b>豹子</b></td><td>三颗同点，直接赢</td></tr>
+    </table>
+    <button class="btn gold" style="width:100%" id="closeLegend">知道了</button>`);
+  $('closeLegend').onclick=closeOverlay;
+}
+
+function renderActions(){
+  const a=$('actions'); let html='';
+  const oldRow=$('rerollRow'); if(oldRow) oldRow.remove();
+  const st=G.state;
+  if(st==='ready') html=`<button class="btn primary" id="bRoll">摇盅<small>双方各押 1 个筹码</small></button>`;
+  else if(st==='decide'){
+    html=`<button class="btn" id="bFold">弃<small>输掉已押的</small></button>
+          <button class="btn" id="bCall">跟<small>不加注</small></button>
+          <button class="btn primary" id="bRaise">加注<small>再押 2 点</small></button>`;
+  } else if(st==='facing'){
+    html=`<button class="btn" id="bFold">弃</button><button class="btn primary" id="bCall2">跟<small>补 2 点</small></button>`;
+  } else if(st==='result') html=`<button class="btn gold" id="bNext">下一轮</button>`;
+  a.innerHTML=html;
+  if(st==='decide'){
+    const r=document.createElement('div'); r.className='btns'; r.style.marginTop='8px';
+    r.innerHTML=`<button class="btn" id="bReroll" ${G.rerolled||G.sel<0?'disabled':''}>献祭重掷<small>${G.rerolled?'本轮已用':'付 1 个筹码，重掷选中的骰子'}</small></button>`;
+    a.after(r); r.id='rerollRow';
+  }
+  const on=(id,fn)=>{ const b=$(id); if(b) b.onclick=fn; };
+  on('bRoll', doRoll); on('bFold', ()=>settle('pfold')); on('bCall', doCall); on('bRaise', doRaise);
+  on('bCall2', ()=>{ pay('p',2); settle('show'); }); on('bNext', nextRound); on('bReroll', doReroll);
+}
+
+// —— 回合流程 ——
+function pay(who, n){
+  if(who==='p'){ const v=Math.min(n,G.pSoul); G.pSoul-=v; G.pIn+=v; G.pot+=v; }
+  else { const v=Math.min(n,G.dSoul); G.dSoul-=v; G.dIn+=v; G.pot+=v; }
+}
+
+function doRoll(){
+  audio(); sfx.roll(); vibrate(30);
+  G.round++; G.pot=0; G.pIn=0; G.dIn=0; G.sel=-1; G.rerolled=false; G.peek=-1; G.raised=false;
+  G.rubs = G.body.eye ? 1 : 0;
+  pay('p',1); pay('d',1);
+  G.pDice = rollSet(G.myDie);
+  G.dDice = rollSet(DEMONS[G.demonIdx].die);
+  let msg='';
+  // 指骨代价：20% 手抖，随机一颗重滚（可能变好也可能变坏）
+  if(G.body.finger && Math.random()<.2){
+    const i=rnd(G.pDice.length); G.pDice[i]={...G.pDice[i], face:rollFace(G.pDice[i].def)};
+    msg+='少了一根手指，骰子从你手里滑出去，多滚了一面。<br>';
+  }
+  const e=evaluate(G.pDice,false);
+  if(e.eye && G.dDice.length){ G.peek=rnd(G.dDice.length); msg+='<b>偷看</b>：你瞄到了对手的一颗骰子。<br>'; }
+  if(G.pDice.length>1) msg+=`你掷出了 ${G.pDice.length} 颗！`;
+  $('result').innerHTML='';
+  G.state='decide';
+  render();
+  [...$('pDice').querySelectorAll('.die')].forEach(el=>{el.classList.add('rolling');});
+  showTell();
+  setHint(msg + (G.round===1 && G.demonIdx===0 ? '先看你的点数，再看对手的反应。觉得赢定了就<b>加注</b>，没把握就<b>跟</b>或<b>弃</b>。' : `你现在是 <b>${e.score} 点</b>${e.combo?'（'+e.combo+'）':''}。`));
+}
+
+function doReroll(){
+  if(G.sel<0 || G.rerolled || G.pSoul<=1) return;
+  G.rerolled=true; G.pSoul-=1;
+  const keep=G.pDice.filter((_,i)=>i!==G.sel);
+  const def=G.pDice[G.sel].def;
+  // 重掷选中的那颗，结果仍可能爆骰
+  const fresh=rollSet(def);
+  G.pDice = keep.concat(fresh).slice(0,MAX_DICE);
+  G.sel=-1; sfx.roll();
+  const e=evaluate(G.pDice,false);
+  render();
+  setHint(`重掷完成：你现在是 <b>${e.score} 点</b>${e.combo?'（'+e.combo+'）':''}。`);
+}
+
+function doCall(){
+  // 你不加注 → 恶魔可能加注（若你有"锁"则不能）
+  const lock = evaluate(G.pDice,false).lock;
+  if(!lock && G.dSoul>=2 && demonWantsRaise()){
+    pay('d',2); G.raised=true; G.state='facing';
+    render(); setHint(`${DEMONS[G.demonIdx].name}<b>加注了 2 个筹码</b>。你要跟，还是弃？`);
+    return;
+  }
+  if(lock) setHint('<b>封口</b>：对手这一轮不能加注。');
+  settle('show');
+}
+
+function doRaise(){
+  if(G.pSoul<2){ setHint('筹码不够加注了。'); return; }
+  pay('p',2);
+  if(demonCallsRaise()){ pay('d',2); settle('show'); }
+  else settle('dfold');
+}
+
+function settle(mode){
+  const d=DEMONS[G.demonIdx];
+  const pe0=evaluate(G.pDice,false), de0=evaluate(G.dDice,false);
+  const pe=evaluate(G.pDice,de0.straight), de=evaluate(G.dDice,pe0.straight);
+  let winner, text;
+  if(mode==='pfold'){ winner='d'; text='你弃了。'; }
+  else if(mode==='dfold'){ winner='p'; text=d.name+'弃了！'; }
+  else {
+    if(pe.allSkull && de.allSkull) winner='tie';
+    else if(pe.allSkull) winner='d';
+    else if(de.allSkull) winner='p';
+    else if(pe.leopard && !de.leopard) winner='p';
+    else if(de.leopard && !pe.leopard) winner='d';
+    else winner = pe.score>de.score ? 'p' : pe.score<de.score ? 'd' : 'tie';
+    text=`你 ${pe.score}${pe.combo?'<span class="combo">'+pe.combo+'</span>':''}　vs　${de.score}${de.combo?'<span class="combo">'+de.combo+'</span>':''}`;
+  }
+  const snake = mode==='show' && (pe.snake || de.snake);
+  if(winner==='p'){
+    G.pSoul += G.pot;
+    if(snake){ const extra=Math.min(G.dIn,G.dSoul); G.dSoul-=extra; G.pSoul+=extra; text+='<br><b>翻倍</b>：对手多赔了 '+extra+' 点'; }
+    sfx.win(); vibrate([20,40,20]);
+  } else if(winner==='d'){
+    G.dSoul += G.pot;
+    if(snake){ const extra=Math.min(G.pIn,G.pSoul); G.pSoul-=extra; G.dSoul+=extra; text+='<br><b>翻倍</b>：你多赔了 '+extra+' 点'; }
+    sfx.lose(); vibrate(120); $('app').classList.remove('flash'); void $('app').offsetWidth; $('app').classList.add('flash');
+    // 全骷髅输掉：在你的骰子上永久烙一个骷髅面
+    if(mode==='show' && evaluate(G.pDice,false).allSkull) brandSkull();
+  } else {
+    if(d.tie==='burn'){ G.pSoul -= 2; G.dSoul -= 2; text+='<br>平局！电流穿过桌面：双方各扣 2 个筹码'; }
+    else { G.pSoul += G.pIn; G.dSoul += G.dIn; text+='<br>平局，各自拿回赌注'; }
+  }
+  G.pot=0;
+  const head = winner==='p' ? '<span style="color:#8fe08f">你赢了这一轮</span>' : winner==='d' ? '<span style="color:#ff7a70">你输了这一轮</span>' : '平局';
+  $('result').innerHTML = head;
+  G.state='result';
+  render();
+  setHint(text);
+  $('result').innerHTML = head;
+  if(G.dSoul<=0 && G.pSoul>0) drawPortrait('lose');
+  if(G.pSoul<=0 || G.dSoul<=0) setTimeout(endFight, 900);
+}
+
+function brandSkull(){
+  const idx = G.myDie.faces.map((f,i)=>isNum(f)&&f.v!==G.myDie.sides?i:-1).filter(i=>i>=0);
+  if(!idx.length) return;
+  const i = idx[rnd(idx.length)];
+  const old = G.myDie.faces[i].v;
+  G.myDie.faces[i]=S('skull');
+  setTimeout(()=>setHint($('hint').innerHTML+'<br><b style="color:#ff7a70">全骷髅输掉：你骰子上的「'+old+'」被烙成了骷髅。</b>'),50);
+}
+
+function nextRound(){
+  G.pDice=[]; G.dDice=[]; G.state='ready'; G.peek=-1;
+  $('result').innerHTML=''; $('tell').classList.remove('show');
+  drawPortrait('idle');
+  render();
+  setHint('按<b>摇盅</b>开始下一轮。');
+}
+
+// —— 一场结束 / 奖励 / 祭坛 ——
+function overlay(html){ $('card').innerHTML=html; $('overlay').classList.add('on'); }
+function closeOverlay(){ $('overlay').classList.remove('on'); }
+
+function endFight(){
+  if(G.pSoul<=0){
+    overlay(`<h2>你的筹码输光了</h2><p>两个船员把你架起来，拖往船医的房间。<br>（原型：输一场就结束）</p><button class="btn primary" style="width:100%" onclick="location.reload()">重新开始</button>`);
+    return;
+  }
+  if(G.demonIdx===DEMONS.length-1){
+    overlay(`<h2>你爬上了第 3 层甲板</h2><p>原型到这里结束。<br>正式版会有 7 层甲板、7 个对手，最上层是庄家。<br><br>请告诉 Claude：哪个瞬间最紧张？哪里无聊？破绽好不好读？</p><button class="btn gold" style="width:100%" onclick="location.reload()">再玩一次</button>`);
+    return;
+  }
+  showReward();
+}
+
+function showReward(){
+  const pool=['eye','snake','twin','split','lock'];
+  const picks=[]; while(picks.length<3){ const k=pool[rnd(pool.length)]; if(!picks.includes(k)) picks.push(k); }
+  overlay(`<h2>你赢下了他的骰子</h2><p>从他的骰子上撬下一面，嵌进你的骰子（替换掉最小的数字面）。</p>`+
+    picks.map(k=>`<button class="choice" data-k="${k}"><b>「${SP[k].ch}」${SP[k].name}</b><span>${SP[k].desc}</span></button>`).join(''));
+  [...$('card').querySelectorAll('.choice')].forEach(b=>b.onclick=()=>{ engrave(b.dataset.k); showAltar(); });
+}
+
+function engrave(k){
+  let best=-1, bv=99;
+  G.myDie.faces.forEach((f,i)=>{ if(isNum(f) && f.v<bv){ bv=f.v; best=i; } });
+  if(best>=0) G.myDie.faces[best]=S(k);
+}
+
+function showAltar(){
+  overlay(`<h2>船医的房间</h2><p>船医擦着手术刀：「想要更好的骰子？拿你身上的东西来换。」</p>
+    <button class="choice" data-c="eye"><b>交出右眼 → 骰子升级成 d8</b><span>多出 7、8 两面（8 会爆骰）。但从此你看不清对手的右半边，每轮只能眯眼细看一次。</span></button>
+    <button class="choice" data-c="finger"><b>交出一根手指 → 嵌上「碎骰」</b><span>替换一个数字面。但从此你掷骰会手抖，每轮 20% 有一颗多滚一面（可能变好也可能变坏）。</span></button>
+    <button class="choice" data-c="none"><b>什么都不交</b><span>保持完整的自己。</span></button>`);
+  [...$('card').querySelectorAll('.choice')].forEach(b=>b.onclick=()=>{
+    const c=b.dataset.c;
+    if(c==='eye'){ G.body.eye=true; G.myDie={sides:8, faces:G.myDie.faces.concat([N(7),N(8)])}; }
+    if(c==='finger'){ G.body.finger=true; engrave('split'); }
+    startFight(G.demonIdx+1);
+  });
+}
+
+function startFight(i){
+  G.demonIdx=i; const d=DEMONS[i];
+  G.dSoul=d.soul; G.dMax=d.soul; G.pMax=Math.max(G.pMax,G.pSoul); G.pDice=[]; G.dDice=[]; G.state='ready'; G.round=0;
+  drawPortrait('idle');
+  overlay(`<h2>${d.floor}：${d.name}</h2><p>${d.intro}</p><button class="btn primary" style="width:100%" id="go">入座</button>`);
+  $('go').onclick=()=>{ closeOverlay(); render(); setHint('按<b>摇盅</b>开始。'); };
+}
+
+// —— 揉眼（右眼代价）——
+$('rubBtn').onclick=()=>{
+  if(G.rubs<=0) return;
+  G.rubs--; const fog=$('fog'); fog.classList.add('clear');
+  setTimeout(()=>fog.classList.remove('clear'),1200);
+  render();
+};
+
+// —— 开场 ——
+function intro(){
+  overlay(`<h2 class="serif">第七层</h2>
+    <p>你欠下还不起的债，醒来时已在一艘停在公海的旧货轮底舱。<br>七层甲板，七个对手。爬上去，债就一笔勾销。<br>你手里只有一颗六面骰。</p>
+    <ul class="rules">
+      <li>双方各掷骰，你只看得到自己的。点数大的赢走赌注，把对手的筹码赢光就能上一层。</li>
+      <li>掷出最大点会<b>爆骰</b>再补一颗（最多 3 颗）。两颗同点 = <b>对子 ×2</b>，三颗连号 = <b>顺子 ×2</b>，三颗同点 = <b>豹子</b>直接赢。</li>
+      <li>掷到<b>骷髅</b>：总点数减半；全是骷髅就直接输。</li>
+      <li>每个对手都有<b>破绽</b>。看着他，别只看骰子。</li>
+      <li>骰子上不是数字的面叫<b>特殊面</b>，点一下就会显示效果；也可以随时按「特殊面说明」。</li>
+    </ul>
+    <button class="btn primary" style="width:100%" id="start">开始</button>`);
+  $('start').onclick=()=>{ audio(); startFight(0); };
+}
+G.dSoul=DEMONS[0].soul; G.dMax=DEMONS[0].soul;
+drawPortrait('idle'); render(); intro();
+</script>
+</body>
+</html>

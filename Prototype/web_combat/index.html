@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>骰子战斗 · 原型</title>
+<style>
+  :root{--bg:#0a090c;--panel:#141118;--line:#2b2530;--text:#ebe3d6;--muted:#9a8f86;--blood:#b23a30;--gold:#d6a74a;--hp:#c0453a;--php:#6fae7a;--arm:#8aa6c8;--felt:#1c1820;--felt2:#0e0c11}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;background:#050406;color:var(--text);font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
+  .serif{font-family:"Songti SC","Noto Serif SC","SimSun",serif}
+  #app{max-width:460px;min-height:100vh;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);position:relative;overflow-x:hidden}
+  button{font-family:inherit}
+  #top{position:relative;padding:10px 14px 4px;background:radial-gradient(ellipse at 50% 10%,#3a2238 0%,#16111a 45%,var(--bg) 80%)}
+  .row{display:flex;align-items:center;gap:8px}
+  .name{font-weight:700;font-size:17px}.sub{font-size:12px;color:var(--muted)}
+  .bar{flex:1;height:10px;border-radius:5px;background:#2a2430;overflow:hidden;position:relative}
+  .bar>i{display:block;height:100%;transition:width .35s}
+  .num{font-size:13px;min-width:56px;text-align:right}
+  .arm{font-size:12px;color:var(--arm);min-width:44px}
+  #portrait{position:relative;height:clamp(120px,22vh,190px);display:flex;align-items:center;justify-content:center}
+  #portrait svg,#portrait img{height:96%;width:auto;max-width:100%}
+  #portrait.hit{animation:hit .35s}
+  @keyframes hit{0%,100%{transform:translateX(0);filter:none}25%{transform:translateX(-8px);filter:brightness(2) saturate(0)}60%{transform:translateX(6px)}}
+  #intent{margin:2px auto 0;width:fit-content;max-width:92%;padding:6px 12px;border-radius:12px;background:#000c;border:1px solid #6b2a2a;font-size:14px;text-align:center}
+  #intent b{color:#ff8a70}
+  #intent .rk{display:inline-block;margin-left:6px;padding:0 7px;border-radius:8px;background:#5a1d1d;font-size:11px}
+  #next{font-size:11px;color:var(--muted);text-align:center;min-height:15px;margin-top:3px}
+  .float{position:absolute;left:50%;top:40%;transform:translateX(-50%);font-size:30px;font-weight:900;color:#ffdf8a;text-shadow:0 2px 8px #000;pointer-events:none;animation:up .9s forwards;z-index:5}
+  .float.red{color:#ff6a5a}
+  .float.blue{color:#9cc4ff;font-size:24px}
+  .float.big{font-size:46px;color:#ffb347}
+  #clashFx{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.6);font-size:34px;font-weight:900;color:#fff;text-shadow:0 0 18px #ff8a3c,0 0 40px #ff3c1e;opacity:0;pointer-events:none;z-index:6}
+  #clashFx.on{animation:clash .7s}
+  @keyframes clash{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+  #app.bigshake{animation:bigshake .45s}
+  @keyframes bigshake{0%,100%{transform:translate(0,0)}20%{transform:translate(-9px,4px)}40%{transform:translate(8px,-5px)}60%{transform:translate(-6px,3px)}80%{transform:translate(4px,-2px)}}
+  .die.sealed{filter:grayscale(1) brightness(.45);cursor:not-allowed}
+  .die.sealed>*{opacity:0}
+  .die.sealed::before{content:"封";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;color:#b23a30;text-shadow:0 0 6px #000}
+  #trait{font-size:11.5px;color:#c9a0c0;text-align:center;margin-top:3px;min-height:14px}
+  @keyframes up{0%{opacity:0;transform:translate(-50%,10px) scale(.7)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-40px)}}
+
+  #table{flex:1 0 auto;margin:6px 10px 0;border-radius:14px;background:radial-gradient(ellipse at 50% 30%,#2a2230 0%,var(--felt) 50%,var(--felt2) 100%);border:2px solid #000;box-shadow:inset 0 0 40px #000c;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:12px 10px;min-height:200px;position:relative}
+  .diceRow{display:flex;justify-content:center;gap:12px;min-height:70px;align-items:center;flex-wrap:wrap}
+  #preview{text-align:center;font-size:14px;min-height:42px;line-height:1.5}
+  #preview .mv{display:inline-block;padding:2px 10px;border-radius:10px;background:var(--gold);color:#1c1408;font-weight:800}
+  #preview .bk{display:inline-block;padding:2px 10px;border-radius:10px;background:#2c3a4e;color:#cfe0f5;font-weight:700;margin-left:6px}
+  #log{text-align:center;font-size:13px;color:#d9cfc0;min-height:20px}
+
+  .die{width:62px;height:62px;border-radius:11px;background:linear-gradient(145deg,#ece3d2,#b7aa94);color:#18120e;position:relative;box-shadow:0 4px 0 #6a5f50,0 8px 14px #000a;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;transition:transform .15s}
+  .die.core{background:linear-gradient(145deg,#f1d79c,#b78a3e);box-shadow:0 4px 0 #6b4c1d,0 8px 14px #000a}
+  .die .v{font-size:28px;font-weight:800}.die .s{font-size:22px;font-weight:800;color:#6b1f1a}
+  .die .k{position:absolute;left:5px;top:2px;font-size:9px;color:#5f5547}
+  .die.sel{outline:3px solid #ff8a5c;transform:translateY(-6px)}
+  .die.block{outline:3px solid var(--arm);transform:translateY(6px);filter:saturate(.3) brightness(.8)}
+  .die.block::after{content:"盾";position:absolute;right:-6px;bottom:-8px;width:22px;height:22px;border-radius:50%;background:#2c3a4e;color:#cfe0f5;font-size:12px;display:flex;align-items:center;justify-content:center;font-weight:800}
+  .die.used{opacity:.4}
+  .die.skull{background:linear-gradient(145deg,#3b1515,#1d0a0a)}.die.skull .s{color:#ff6b5e}
+  .die.rolling{animation:roll .5s ease-out}
+  @keyframes roll{0%{transform:rotate(-220deg) scale(.5)}70%{transform:rotate(12deg) scale(1.08)}100%{transform:rotate(0) scale(1)}}
+
+  #bottom{padding:8px 14px 14px}
+  #hint{min-height:36px;font-size:13px;color:var(--muted);line-height:1.45;margin:6px 0 8px}#hint b{color:var(--text)}
+  .btns{display:flex;gap:8px}
+  .btn{flex:1;min-height:50px;border-radius:14px;border:1px solid var(--line);background:#1c1820;color:var(--text);font-size:16px;font-weight:700}
+  .btn.primary{background:var(--blood);border-color:var(--blood)}.btn.gold{background:var(--gold);border-color:var(--gold);color:#1c1408}
+  .btn:disabled{opacity:.35}.btn small{display:block;font-size:11px;font-weight:400;opacity:.8}
+  #myCore{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px;align-items:center}
+  .face{min-width:26px;height:26px;border-radius:6px;background:#2a2430;font-size:12px;display:flex;align-items:center;justify-content:center;padding:0 4px;cursor:pointer}
+  .face.sp{background:#3a2a1c;color:#e3c48c}.face.sk{background:#4a1616;color:#ff8a80}
+  .helpBtn{border:1px solid var(--line);background:#1c1820;color:var(--gold);border-radius:10px;padding:4px 10px;font-size:12px;margin-left:auto}
+  #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);width:calc(100% - 40px);max-width:360px;background:#000e;border:1px solid var(--gold);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.5;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
+  #overlay{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;padding:18px;z-index:40}#overlay.on{display:flex}
+  .card{width:100%;max-width:400px;max-height:92vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+  .card h2{margin:0 0 6px;font-size:20px}.card p{margin:0 0 12px;color:var(--muted);font-size:14px;line-height:1.55}
+  .choice{display:block;width:100%;text-align:left;margin:0 0 9px;padding:11px 13px;border-radius:14px;border:1px solid var(--line);background:#1c1820;color:var(--text);font-size:15px}
+  .choice b{display:block;margin-bottom:3px}.choice span{font-size:12.5px;color:var(--muted)}
+  .legend{width:100%;border-collapse:collapse;font-size:13px;margin:0 0 12px}
+  .legend td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top;color:var(--muted)}.legend td:first-child{white-space:nowrap;color:var(--text)}
+  .slots{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+  .slot{width:44px;height:44px;border-radius:8px;background:#2a2430;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;cursor:pointer}
+  .slot.sp{color:#e3c48c}.slot.sk{color:#ff8a80}
+  .shake{animation:shake .35s}@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <div class="row"><span class="name serif" id="eName"></span><span class="sub" id="eFloor"></span></div>
+    <div class="row" style="margin-top:5px"><div class="bar"><i id="eBar" style="background:var(--hp)"></i></div><span class="num" id="eHp"></span><span class="arm" id="eArm"></span></div>
+    <div id="portrait"></div>
+    <div id="intent"></div>
+    <div id="next"></div>
+    <div id="trait"></div>
+  </div>
+  <div id="table">
+    <div class="diceRow" id="dice"></div>
+    <div id="preview"></div>
+    <div id="log"></div>
+    <div id="clashFx">拼招！</div>
+  </div>
+  <div id="bottom">
+    <div class="row"><span class="name serif">你</span><div class="bar"><i id="pBar" style="background:var(--php)"></i></div><span class="num" id="pHp"></span></div>
+    <div id="hint"></div>
+    <div class="btns" id="actions"></div>
+    <div id="myCore"></div>
+  </div>
+  <div id="toast"></div>
+  <div id="overlay"><div class="card" id="card"></div></div>
+</div>
+<script>
+// ======================================================================
+// 骰子战斗原型：牌型 = 招式、格挡取舍、拼招（数值为试玩用）
+// ======================================================================
+const SP={
+  skull:{ch:'骷',name:'骷髅',desc:'0 点，不能组招式；掷到时你自伤 2。同时掷出两颗骷髅会触发「献祭」'},
+  boom:{ch:'爆',name:'爆',desc:'多掷一颗骰子（最多 4 颗）'},
+  eye:{ch:'窥',name:'窥视',desc:'看到敌人再下一回合的意图'},
+  wild:{ch:'癞',name:'癞子',desc:'当成 1～6 任何数字，自动算最好的招式'},
+  thorn:{ch:'棘',name:'荆棘',desc:'这颗拿去格挡时，敌人打你会被反伤 3'},
+};
+const N=v=>({t:'n',v}),S=k=>({t:k}),isNum=f=>f.t==='n';
+const d6=()=>({name:'公骰',faces:[1,2,3,4,5,6].map(N)});
+const SPECIAL_DICE={
+  bone:{name:'骨骰',faces:[1,1,3,3,5,5].map(N),desc:'只有 1、3、5，很容易凑对子'},
+  blood:{name:'血骰',faces:[N(2),N(4),N(6),N(6),N(6),S('skull')],desc:'点数大（三面是 6），但有一面骷髅会伤到自己'},
+};
+const RANK=['散点','对子','顺子','豹子'], MOVE=['普通攻击','重击','连击','处决'];
+
+// —— 敌人：意图按顺序循环（像《杀戮尖塔》），攻击带"招式等级"用来拼招 ——
+const ENEMIES=[
+  {id:'ghoul',name:'食尸鬼',floor:'第一层 · 墓窖',hp:30,armor:0,
+   intro:'墓窖里啃食尸骨的东西。它不懂防守，只会一直扑上来。<br><b>特质「暴食」</b>：每第 2、4 回合开始，会咬住你一颗公骰，那一回合不能用。',
+   trait:'暴食：每第 2、4 回合封印你一颗公骰',
+   pattern:[{t:'atk',rank:0,dmg:6,name:'抓挠'},{t:'atk',rank:0,dmg:7,name:'抓挠'},{t:'atk',rank:1,dmg:11,name:'撕咬'},{t:'buff',armor:5,heal:4,name:'啃食尸骨'}]},
+  {id:'exec',name:'铁面刽子手',floor:'第二层 · 刑场',hp:44,armor:3,
+   intro:'戴铁面的刽子手，身上常带 3 点护甲。每第四回合他会举起斧头"处刑"。<br><b>特质「铁律」</b>：他举盾的回合，你的对子不能无视护甲。',
+   trait:'铁律：他举盾的回合，对子不能无视护甲',
+   pattern:[{t:'atk',rank:1,dmg:12,name:'重劈'},{t:'def',armor:8,name:'举盾'},{t:'atk',rank:2,dmg:4,hits:3,name:'横扫'},{t:'atk',rank:3,dmg:20,name:'处刑'}]},
+];
+
+const G={ei:0,hp:30,maxHp:30,core:{name:'本命骰',faces:[1,2,3,4,5,6].map(N)},pub:[d6(),d6()],
+  body:{eye:false,finger:false},dice:[],block:new Set(),sel:new Set(),rerolls:0,state:'intro',
+  e:null,ehp:0,earm:0,turn:0,stun:false,seeNext:false};
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+
+// —— 声音 ——
+let AC=null;function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}return AC}
+function beep(f,d,t='sine',v=.15){const a=audio();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.type=t;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+d)}
+const sfx={roll(){for(let i=0;i<5;i++)setTimeout(()=>beep(180+rnd(120),.05,'square',.05),i*60)},hit(){beep(90,.2,'sawtooth',.2);beep(60,.3,'sine',.3)},block(){beep(500,.08,'square',.08);beep(300,.12,'triangle',.1)},
+  hurt(){beep(140,.3,'sawtooth',.12)},clash(){beep(1400,.06,'square',.08);setTimeout(()=>beep(900,.1,'square',.08),60)},win(){beep(523,.15);setTimeout(()=>beep(784,.3),130)}};
+const vib=ms=>{if(navigator.vibrate)navigator.vibrate(ms)};
+
+// —— 掷骰 ——
+function roll(def,core){return {def,core,face:def.faces[rnd(def.faces.length)]};}
+function boomCheck(){ if(G.dice.length<4 && G.dice.some(x=>x.face.t==='boom')) G.dice.push(roll(d6(),false)); }
+
+// —— 招式判定：从"没拿去格挡"的骰子里挑最好的 3 颗 ——
+function cart(n){let o=[[]];for(let i=0;i<n;i++){const x=[];o.forEach(a=>{for(let v=1;v<=6;v++)x.push(a.concat(v))});o=x}return o}
+function evalMove(idxs){
+  idxs=idxs.filter(i=>{const f=G.dice[i].face; return isNum(f)||f.t==='wild';}); // 骷髅等特殊面不参与组招式
+  const ds=idxs.map(i=>G.dice[i]);
+  if(!ds.length) return null;
+  let best=null;
+  const combos=[];
+  const k=Math.min(3,ds.length);
+  const pick=(start,cur)=>{ if(cur.length===k){combos.push(cur.slice());return} for(let i=start;i<ds.length;i++){cur.push(i);pick(i+1,cur);cur.pop()} };
+  pick(0,[]);
+  for(const c of combos){
+    const fs=c.map(i=>ds[i].face);
+    const wi=fs.map((f,i)=>f.t==='wild'?i:-1).filter(i=>i>=0);
+    const base=fs.map(f=>isNum(f)?f.v:0);
+    const dead=fs.some(f=>!isNum(f)&&f.t!=='wild');
+    for(const t of (wi.length?cart(wi.length):[[]])){
+      const v=base.slice(); wi.forEach((w,j)=>v[w]=t[j]);
+      const r=moveOf(v,dead); r.pick=c.map(i=>idxs[i]);
+      if(!best||r.rank>best.rank||(r.rank===best.rank&&r.power>best.power)) best=r;
+    }
+  }
+  return best;
+}
+function moveOf(v,dead){
+  const s=[...v].sort((a,b)=>a-b), sum=v.reduce((a,b)=>a+b,0);
+  const mk=(rank,dmg,extra={})=>({rank,name:MOVE[rank],label:RANK[rank],dmg,power:rank*100+(extra.hits?extra.hits.reduce((a,b)=>a+b,0):dmg)+(extra.counter?50:0),...extra});
+  if(!dead && v.length===3){
+    if(s[0]===s[2]){
+      if(s[0]===1) return mk(3,10,{name:'蛇眼',counter:true,special:true});
+      if(s[0]===6) return mk(3,Math.round(sum*1.5*2),{name:'魔王',stun:true,unbreak:true,special:true});
+      return mk(3,Math.round(sum*1.5),{stun:true});
+    }
+    if(s[1]===s[0]+1&&s[2]===s[1]+1){
+      if(s[0]===1) return mk(2,1,{name:'起手式',hits:[1,2,3],extraNext:true,special:true});
+      if(s[0]===4) return mk(2,4,{name:'天顺',hits:[4,5,12],special:true});
+      return mk(2,s[0],{hits:s.slice()});
+    }
+  }
+  if(!dead && v.length>=2){
+    for(let i=0;i<s.length-1;i++) if(s[i]===s[i+1]&&s[i]>0){ const pv=Math.max(...s.filter((x,j)=>s.indexOf(x)!==j||s.lastIndexOf(x)!==j)); return mk(1,pv*2,{pierce:true}); }
+  }
+  return mk(0,Math.max(0,...v));
+}
+function blockValue(){ let b=0; G.block.forEach(i=>{const f=G.dice[i].face; b+=isNum(f)?f.v:(f.t==='wild'?6:0);}); return b; }
+function thornBlock(){ return [...G.block].some(i=>G.dice[i].face.t==='thorn'); }
+function attackIdx(){ return G.dice.map((_,i)=>i).filter(i=>!G.block.has(i) && !G.dice[i].sealed); }
+
+// —— 回合 ——
+function intentOf(t){
+  G.rolledIntents=G.rolledIntents||{};
+  if(!G.rolledIntents[t]){
+    const b=G.e.pattern[t%G.e.pattern.length]; const it={...b};
+    if(it.t==='atk' && it.rank<3) it.dmg=Math.max(1,it.dmg+rnd(3)-1);
+    G.rolledIntents[t]=it;
+  }
+  return G.rolledIntents[t];
+}
+function startTurn(){
+  G.turn++; G.dice=[]; G.block=new Set(); G.sel=new Set(); G.rerolls=0; G.state='intent';
+  if(G.e.id==='exec') G.earm=Math.max(G.earm,0);
+  render(); setHint(G.turn===1&&G.ei===0?'上面是敌人这回合要做的事。按<b>掷骰</b>。':'看清他的意图，再掷骰。');
+}
+function doRoll(){
+  audio(); sfx.roll(); vib(25);
+  G.dice=[roll(G.core,true),...G.pub.map(d=>roll(d,false))];
+  let pre='';
+  if(G.perfectNext){ const c=G.dice[0]; if(isNum(c.face)) c.face=N(Math.min(6,c.face.v+1)); G.perfectNext=false; pre+='<b>完美格挡</b>：本命骰 +1。'; }
+  if(G.e.id==='ghoul' && (G.turn===2||G.turn===4) && !G.stun){ const pubIdx=[1,2].filter(i=>G.dice[i]); const si=pubIdx[rnd(pubIdx.length)]; G.dice[si].sealed=true; pre+=`<b>暴食</b>：食尸鬼咬住了你一颗${G.dice[si].def.name}，这回合不能用。`; }
+  if(G.extraNext){ G.dice.push(roll(d6(),false)); G.extraNext=false; }
+  boomCheck();
+  let msg='';
+  const sk=G.dice.filter(x=>x.face.t==='skull').length; if(sk){ hurtPlayer(2*sk,true); msg+=`掷到骷髅，你自伤 ${2*sk}。`; }
+  if(G.dice.some(x=>x.face.t==='eye')){ G.seeNext=true; msg+='<b>窥视</b>：你看到了他下一回合要做什么。'; }
+  G.state='keep'; render(true);
+  setHint(pre+msg+(G.ei===0&&G.turn===1?'<br>点选不满意的骰子，按<b>重掷所选</b>（最多 2 次），去凑对子、顺子、豹子。':' 选要重掷的骰子，或按<b>就这样</b>。'));
+}
+function doReroll(){
+  if(!G.sel.size){setHint('先点选要重掷的骰子。');return}
+  if(G.rerolls===1){ hurtPlayer(2,true); }
+  sfx.roll(); G.sel.forEach(i=>{ if(!G.dice[i].sealed) G.dice[i]=roll(G.dice[i].def,G.dice[i].core)});
+  boomCheck();
+  const sk=[...G.sel].filter(i=>G.dice[i]&&G.dice[i].face.t==='skull').length; if(sk) hurtPlayer(2*sk,true);
+  G.sel=new Set(); G.rerolls++;
+  const maxR=G.body.finger?1:2;
+  if(G.rerolls>=maxR) return toAssign();
+  render(true); setHint('还能再重掷一次（会掉 2 点血），或<b>就这样</b>。');
+}
+function toAssign(){
+  G.state='assign'; G.sel=new Set(); render();
+  setHint(G.ei===0&&G.turn<=2?'现在点骰子把它变成<b>盾</b>（点数 = 格挡）。剩下的骰子组成招式。<br>有拿盾就不拼招：两边都打中，他的伤害扣掉格挡。<b>一颗盾都不拿</b>就会和他<b>拼招</b>：招式等级高的赢，输的被打断。':'点骰子切换成<b>盾</b>，再按<b>出招</b>。');
+}
+function resolve(){
+  const intent=intentOf(G.turn-1); const atk=attackIdx(); const mv=evalMove(atk); const blk=blockValue(); const thorn=thornBlock();
+  const lines=[];
+  const enemyAttacks = intent.t==='atk' && !G.stun;
+  let myHits = mv ? (mv.hits? mv.hits : [mv.dmg]) : [];
+  let enemyHits = enemyAttacks ? Array(intent.hits||1).fill(intent.dmg) : [];
+  // 蛇眼：挡下他这回合的攻击，并反弹 10（他没攻击就只打 3）
+  if(mv && mv.counter){
+    myHits=[];
+    if(enemyAttacks){ enemyHits=[]; G.ehp-=10; lines.push('<b>蛇眼</b>：你挡下了他的攻击，反弹 <b>10</b> 伤害'); }
+    else { G.ehp-=3; lines.push('<b>蛇眼</b>：他没有出手，你只打出 3 伤害'); }
+    floatAt('portrait','-'+(enemyAttacks?10:3)); sfx.clash();
+  }
+  // 拼招：没有拿盾 + 双方都攻击
+  else if(enemyAttacks && mv && G.block.size===0 && mv.unbreak){ lines.push('<b>魔王</b>不可被打断，他的攻击被压了回去'); enemyHits=[]; sfx.clash(); }
+  else if(enemyAttacks && mv && G.block.size===0){
+    const ePow=intent.rank*100+intent.dmg*(intent.hits||1), pPow=mv.rank*100+myHits.reduce((a,b)=>a+b,0);
+    clashFx();
+    if(pPow>ePow){ lines.push(`<b>拼招赢了！</b>你的${mv.name}打断了他的${intent.name}`); enemyHits=[]; }
+    else if(pPow<ePow){ lines.push(`<b>拼招输了</b>，你的${mv.name}被他的${intent.name}打断`); myHits=[]; }
+    else lines.push('拼招平手，两边都打中');
+  }
+  if(intent.t==='def' && G.e.id==='exec' && !G.stun){ G.earm+=intent.armor; G.preArmored=true; }
+  // 你的攻击
+  let dealt=0;
+  if(myHits.length){
+    for(const h of myHits){
+      let d=h;
+      const ironLaw = G.e.id==='exec' && intent.t==='def';
+      if(!mv.pierce || ironLaw){ const ab=Math.min(G.earm,d); G.earm-=ab; d-=ab; }
+      G.ehp-=d; dealt+=d;
+    }
+    const il = G.e.id==='exec' && intent.t==='def' && mv.pierce;
+    lines.unshift(`你的 <b>${mv.name}</b>（${mv.label}）造成 <b>${dealt}</b> 伤害${mv.pierce&&!il?'（无视护甲）':''}${il?'（<b>铁律</b>：这回合不能无视护甲）':''}`);
+    floatAt('portrait',`-${dealt}`, dealt>=15?'big':'');
+    if(dealt>=15){ bigShake(); vib([40,30,60]); } $('portrait').classList.remove('hit'); void $('portrait').offsetWidth; $('portrait').classList.add('hit'); sfx.hit(); vib(30);
+    if(mv.stun && G.ehp>0){ G.stunNext=true; lines.push('他被打倒在地，下一回合不能行动'); }
+    if(mv.extraNext){ G.extraNext=true; lines.push('<b>起手式</b>：下一回合多掷一颗骰子'); }
+  }
+  // 献祭：同时掷出两颗骷髅
+  if(G.dice.filter(x=>x.face.t==='skull').length>=2){ hurtPlayer(6,true); G.ehp-=12; lines.push('<b>献祭</b>：两颗骷髅！你付出 6 点血，他受到 <b>12</b> 点真实伤害'); floatAt('portrait','-12'); }
+  // 敌人的行动
+  if(G.stun){ lines.push(`${G.e.name}还倒在地上`); G.stun=false; }
+  else if(intent.t==='atk'){
+    if(enemyHits.length){
+      let taken=0, b=blk;
+      for(const h of enemyHits){ const ab=Math.min(b,h); b-=ab; taken+=h-ab; }
+      const blocked=Math.min(blk,enemyHits.reduce((a,c)=>a+c,0)); if(blocked>0) setTimeout(()=>floatAt('table',`格挡 ${blocked}`,'blue'),180);
+      if(taken>0) hurtPlayer(taken); else sfx.block();
+      if(blk>0 && blk===enemyHits.reduce((a,c)=>a+c,0)){ G.perfectNext=true; lines.push('<b>完美格挡！</b>盾刚好等于他的伤害：下回合本命骰 +1'); sfx.win(); }
+      lines.push(`${G.e.name}的${intent.name}${blk?`被你挡掉 ${Math.min(blk,enemyHits.reduce((a,c)=>a+c,0))}，`:''}你受到 <b>${taken}</b> 伤害`);
+      if(thorn && blk){ G.ehp-=3; lines.push('荆棘反伤 3'); }
+    }
+  } else if(intent.t==='def'){ if(!G.preArmored) G.earm+=intent.armor; G.preArmored=false; lines.push(`${G.e.name}${intent.name}，护甲 +${intent.armor}`); }
+  else if(intent.t==='buff'){ G.earm+=intent.armor; G.ehp=Math.min(G.e.hp,G.ehp+intent.heal); lines.push(`${G.e.name}${intent.name}：护甲 +${intent.armor}，回血 ${intent.heal}`); }
+  if(G.stunNext){ G.stun=true; G.stunNext=false; }
+  G.state='result'; render(); $('log').innerHTML=lines.join('<br>'); setHint('');
+  if(G.hp<=0) return setTimeout(lose,700);
+  if(G.ehp<=0) return setTimeout(win,700);
+}
+function hurtPlayer(n,self){ G.hp-=n; floatAt('table',`-${n}`,true); if(!self && n>=10) bigShake(); if(!self){sfx.hurt(); vib(120);} $('table').classList.remove('shake'); void $('table').offsetWidth; $('table').classList.add('shake'); if(G.hp<=0&&self) render(); }
+function bigShake(){ $('app').classList.remove('bigshake'); void $('app').offsetWidth; $('app').classList.add('bigshake'); }
+function clashFx(){ sfx.clash(); const f=$('clashFx'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); vib(50); }
+function floatAt(id,txt,red){ const el=document.createElement('div'); el.className='float'+(red===true?' red':red?' '+red:''); el.textContent=txt; $(id).appendChild(el); setTimeout(()=>el.remove(),950); }
+
+// —— 画面 ——
+function render(anim){
+  const e=G.e; if(!e) return;
+  $('eName').textContent=e.name; $('eFloor').textContent=e.floor;
+  $('eBar').style.width=Math.max(0,G.ehp/e.hp*100)+'%'; $('eHp').textContent=`${Math.max(0,G.ehp)}/${e.hp}`; $('eArm').textContent=G.earm?`护甲 ${G.earm}`:'';
+  $('pBar').style.width=Math.max(0,G.hp/G.maxHp*100)+'%'; $('pHp').textContent=`${Math.max(0,G.hp)}/${G.maxHp}`;
+  // 意图
+  const it=intentOf(G.turn-1);
+  const hide = G.body.eye && G.turn%2===0;
+  if(G.stun) $('intent').innerHTML='他倒在地上，这回合不能行动';
+  else if(hide) $('intent').innerHTML='意图：<b>？？？</b>（你的右眼看不清）';
+  else $('intent').innerHTML=intentText(it);
+  $('trait').textContent = G.e.trait||'';
+  $('next').innerHTML = G.seeNext ? '下回合：'+intentText(intentOf(G.turn)) : '';
+  // 骰子
+  const atk=attackIdx(); const mv=G.state==='assign'||G.state==='keep'?evalMove(atk):null;
+  $('dice').innerHTML=G.dice.map((x,i)=>{
+    let c='die'+(x.core?' core':'')+(x.face.t==='skull'?' skull':'');
+    if(G.state==='keep'&&G.sel.has(i)) c+=' sel';
+    if(G.block.has(i)) c+=' block';
+    if(x.sealed) c+=' sealed';
+    if(mv && G.state==='assign' && !G.block.has(i) && !mv.pick.includes(i)) c+=' used';
+    return `<div class="${c}" data-i="${i}">${isNum(x.face)?`<span class="v">${x.face.v}</span>`:`<span class="s">${SP[x.face.t].ch}</span>`}<span class="k">${x.core?'本命':(x.def.name!=='公骰'?x.def.name:'')}</span></div>`;
+  }).join('');
+  if(anim) [...$('dice').children].forEach(el=>el.classList.add('rolling'));
+  [...$('dice').children].forEach(el=>el.onclick=()=>{
+    const i=+el.dataset.i, f=G.dice[i].face;
+    if(!isNum(f)) toast(f.t);
+    if(G.dice[i].sealed){ setHint('这颗被封印了，这回合不能用。'); return; }
+    if(G.state==='keep'){ G.sel.has(i)?G.sel.delete(i):G.sel.add(i); render(); }
+    else if(G.state==='assign'){ G.block.has(i)?G.block.delete(i):G.block.add(i); render(); }
+  });
+  // 预览
+  if(G.state==='keep'||G.state==='assign'){
+    const b=blockValue();
+    $('preview').innerHTML = (mv?`<span class="mv">${mv.special?'★ ':''}${mv.name} ${mv.counter?'反弹 10':mv.hits?mv.hits.join('+'):mv.dmg}</span> <span class="sub">${mv.label}${mv.pierce?'·无视护甲':''}${mv.stun?'·击倒':''}</span>`:'<span class="sub">没有出招</span>') + (b?`<span class="bk">盾 ${b}${it.t==='atk'&&!G.stun&&b===(it.dmg*(it.hits||1))?' ★完美':''}</span>`:'') +
+      (G.state==='assign' && it.t==='atk' && !G.stun ? `<br><span class="sub">${G.block.size?'有拿盾：不拼招，两边都打中':'没拿盾：会和他拼招'}</span>`:'');
+  } else if(G.state!=='result') $('preview').innerHTML='';
+  if(G.state!=='result') $('log').innerHTML='';
+  // 按钮
+  const a=$('actions'); let h='';
+  if(G.state==='intent') h=`<button class="btn primary" id="bRoll">掷骰</button>`;
+  else if(G.state==='keep') h=`<button class="btn" id="bDone">就这样</button><button class="btn primary" id="bRe">重掷所选<small>${G.rerolls===0?'免费':'掉 2 点血'}</small></button>`;
+  else if(G.state==='assign') h=`<button class="btn primary" id="bGo">出招</button>`;
+  else if(G.state==='result') h=`<button class="btn gold" id="bNext">下一回合</button>`;
+  a.innerHTML=h;
+  const on=(id,fn)=>{const x=$(id);if(x)x.onclick=fn};
+  on('bRoll',doRoll); on('bDone',toAssign); on('bRe',doReroll); on('bGo',resolve); on('bNext',startTurn);
+  // 本命骰
+  $('myCore').innerHTML=`<div class="row" style="width:100%"><span class="sub">本命骰 d${G.core.faces.length}</span><button class="helpBtn" id="help">规则</button></div>`+
+    G.core.faces.map(f=>isNum(f)?`<span class="face">${f.v}</span>`:`<span class="face ${f.t==='skull'?'sk':'sp'}" data-sp="${f.t}">${SP[f.t].ch}</span>`).join('');
+  $('help').onclick=legend;
+  [...$('myCore').querySelectorAll('[data-sp]')].forEach(el=>el.onclick=()=>toast(el.dataset.sp));
+}
+function intentText(it){
+  if(it.t==='atk') return `意图：<b>${it.name} ${it.dmg}${it.hits?' ×'+it.hits:''}</b><span class="rk">${RANK[it.rank]}级</span>`;
+  if(it.t==='def') return `意图：<b>${it.name}</b>（护甲 +${it.armor}）`;
+  return `意图：<b>${it.name}</b>（护甲 +${it.armor}，回血 ${it.heal}）`;
+}
+function setHint(h){$('hint').innerHTML=h}
+let tt;function toast(k){const t=$('toast');t.innerHTML=`<b style="color:var(--gold)">「${SP[k].ch}」${SP[k].name}</b>：${SP[k].desc}`;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+function overlay(h){$('card').innerHTML=h;$('overlay').classList.add('on')}
+function closeOverlay(){$('overlay').classList.remove('on')}
+function legend(){
+  overlay(`<h2>规则</h2><table class="legend">
+   <tr><td><b>一回合</b></td><td>看敌人意图 → 掷 3 颗（金色本命骰 + 2 颗公骰）→ 选骰重掷（最多 2 次，第 2 次掉 2 血）→ 点骰子分成"盾"和"招式" → 出招</td></tr>
+   <tr><td><b>散点</b></td><td>普通攻击：伤害 = 最大一颗</td></tr>
+   <tr><td><b>对子</b></td><td>重击：伤害 = 对子点数 ×2，无视护甲</td></tr>
+   <tr><td><b>顺子</b></td><td>连击：打 3 下，每下 = 各颗点数</td></tr>
+   <tr><td><b>豹子</b></td><td>处决：伤害 = 总点数 ×1.5，打倒他一回合</td></tr>
+   <tr><td><b>盾</b></td><td>拿去格挡的骰子，点数 = 挡掉的伤害，但不能组招式</td></tr>
+   <tr><td><b>完美格挡</b></td><td>盾的点数刚好等于他的伤害：下回合本命骰 +1</td></tr>
+   <tr><td><b>拼招</b></td><td>不拿盾时，你和他的攻击对撞：等级高（豹子&gt;顺子&gt;对子&gt;散点）的赢，同级比伤害，输的被打断</td></tr></table>
+   <h2 style="font-size:16px">特殊招式</h2><table class="legend">
+   <tr><td><b>1-2-3 起手式</b></td><td>伤害小，但下一回合多掷一颗骰子</td></tr>
+   <tr><td><b>4-5-6 天顺</b></td><td>连击 4、5，最后一下 12</td></tr>
+   <tr><td><b>1-1-1 蛇眼</b></td><td>挡下他这回合的攻击并反弹 10（他没攻击就打 3）</td></tr>
+   <tr><td><b>6-6-6 魔王</b></td><td>处决伤害翻倍（54），不会被拼招打断</td></tr>
+   <tr><td><b>两颗骷髅 献祭</b></td><td>你自伤 6，他受 12 点真实伤害</td></tr></table>
+   <h2 style="font-size:16px">特殊骰子</h2><table class="legend">${Object.values(SPECIAL_DICE).map(d=>`<tr><td><b>${d.name}</b></td><td>${d.faces.map(f=>isNum(f)?f.v:SP[f.t].ch).join(' ')}：${d.desc}</td></tr>`).join('')}</table>
+   <h2 style="font-size:16px">特殊面</h2><table class="legend">${Object.keys(SP).map(k=>`<tr><td><b>「${SP[k].ch}」${SP[k].name}</b></td><td>${SP[k].desc}</td></tr>`).join('')}</table>
+   <button class="btn gold" style="width:100%" id="cl">知道了</button>`); $('cl').onclick=closeOverlay;
+}
+
+// —— 一场结束 ——
+function lose(){ overlay(`<h2>你倒下了</h2><p>${G.e.name}拖着你的身体走进黑暗。<br>（原型：输一场就结束）</p><button class="btn primary" style="width:100%" onclick="location.reload()">重新开始</button>`); }
+function win(){
+  sfx.win(); drawPortrait('dead');
+  if(G.ei===ENEMIES.length-1){ overlay(`<h2>刑场安静了</h2><p>原型到这里结束。<br><br>请告诉 Claude：哪一回合最爽？格挡和拼招的取舍有没有意思？哪里拖、哪里看不懂？</p><button class="btn gold" style="width:100%" onclick="location.reload()">再玩一次</button>`); return; }
+  G.hp=Math.min(G.maxHp,G.hp+8);
+  pickDie(engrave,'战利品：一颗骰子','从它的巢穴里找到的。可以换掉一颗公骰。');
+}
+function engrave(){
+  const pool=['boom','eye','wild','thorn','skull']; const picks=[]; while(picks.length<3){const k=pool[rnd(pool.length)]; if(!picks.includes(k)) picks.push(k)}
+  G.nf=null;
+  overlay(`<h2>战利品：一块骨片</h2><p>你回了 8 点血。从${G.e.name}身上撬下的骨片，可以刻成本命骰的一个特殊面。先选面，再点要换掉的格子。</p>
+    ${picks.map(k=>`<button class="choice" data-k="${k}"><b>「${SP[k].ch}」${SP[k].name}</b><span>${SP[k].desc}</span></button>`).join('')}
+    <div class="slots" id="slots"></div><button class="btn" style="width:100%" id="skip">不刻了</button>`);
+  [...$('card').querySelectorAll('.choice')].forEach(b=>b.onclick=()=>{G.nf=b.dataset.k;[...$('card').querySelectorAll('.choice')].forEach(x=>x.style.borderColor=x===b?'var(--gold)':'');});
+  $('slots').innerHTML=G.core.faces.map((f,i)=>`<div class="slot ${isNum(f)?'':'sp'}" data-i="${i}">${isNum(f)?f.v:SP[f.t].ch}</div>`).join('');
+  [...$('slots').children].forEach(el=>el.onclick=()=>{ if(!G.nf){ $('toast').innerHTML='先在上面选一个面。'; $('toast').classList.add('on'); setTimeout(()=>$('toast').classList.remove('on'),1500); return;} G.core.faces[+el.dataset.i]=S(G.nf); altar(); });
+  $('skip').onclick=altar;
+}
+function altar(){
+  overlay(`<h2>血肉祭坛</h2><p>祭坛上的声音：「想要更大的骰子？用你自己来换。」</p>
+   <button class="choice" data-c="eye"><b>交出右眼 → 本命骰变成 d8</b><span>多两格数字由你决定（例如两个 5，更容易凑对子）。但从此每隔一回合看不清敌人的意图。</span></button>
+   <button class="choice" data-c="finger"><b>交出一根手指 → 刻上「癞子」</b><span>癞子可以当任何数字。但从此每回合只能重掷 1 次。</span></button>
+   <button class="choice" data-c="no"><b>什么都不交</b><span>保持完整的自己。</span></button>`);
+  [...$('card').querySelectorAll('.choice')].forEach(b=>b.onclick=()=>{
+    const c=b.dataset.c;
+    if(c==='eye'){ G.body.eye=true; addSlots(); return; }
+    if(c==='finger'){ G.body.finger=true; const i=G.core.faces.findIndex(isNum); G.core.faces[i]=S('wild'); }
+    startFight(G.ei+1);
+  });
+}
+function addSlots(){
+  const add=[];
+  const draw=()=>{ overlay(`<h2>本命骰 d8：新增 ${2-add.length} 格</h2><p>同一个数字堆越多，越容易凑对子和豹子；数字分散，比较容易凑顺子。</p>
+    <div class="slots">${[1,2,3,4,5,6].map(v=>`<div class="slot" data-v="${v}">${v}</div>`).join('')}</div><p>目前：${G.core.faces.concat(add).map(f=>isNum(f)?f.v:SP[f.t].ch).join(' ')}</p>`);
+    [...$('card').querySelectorAll('[data-v]')].forEach(el=>el.onclick=()=>{ add.push(N(+el.dataset.v)); if(add.length>=2){ G.core.faces=G.core.faces.concat(add); startFight(G.ei+1);} else draw(); }); };
+  draw();
+}
+function pickDie(next,title,sub){
+  const owned=G.pub.map(d=>d.name);
+  const opts=Object.entries(SPECIAL_DICE).filter(([k,d])=>!owned.includes(d.name));
+  if(!opts.length){ next(); return; }
+  overlay(`<h2>${title}</h2><p>${sub}</p>`+opts.map(([k,d])=>`<button class="choice" data-k="${k}"><b>${d.name}　${d.faces.map(f=>isNum(f)?f.v:SP[f.t].ch).join(' ')}</b><span>${d.desc}</span></button>`).join('')+`<button class="choice" data-k="none"><b>不换</b><span>保留普通公骰</span></button>`);
+  [...$('card').querySelectorAll('.choice')].forEach(b=>b.onclick=()=>{
+    const k=b.dataset.k; if(k!=='none'){ const i=G.pub.findIndex(d=>d.name==='公骰'); if(i>=0) G.pub[i]={...SPECIAL_DICE[k]}; }
+    next();
+  });
+}
+function startFight(i){
+  G.ei=i; G.e=ENEMIES[i]; G.rolledIntents={}; G.ehp=G.e.hp; G.earm=G.e.armor; G.turn=0; G.stun=false; G.stunNext=false; G.seeNext=false;
+  drawPortrait('idle');
+  overlay(`<h2>${G.e.floor}：${G.e.name}</h2><p>${G.e.intro}</p><button class="btn primary" style="width:100%" id="go">战斗</button>`);
+  $('go').onclick=()=>{ closeOverlay(); startTurn(); };
+}
+
+// —— 立绘：先读 img/<id>.jpg，没有就画剪影 ——
+function drawPortrait(m){
+  const p=$('portrait'), id=G.e.id; p.innerHTML=''; p.appendChild(sil(id,m));
+  const img=new Image(); img.onload=()=>{p.innerHTML='';p.appendChild(img)}; img.src=`img/${id}${m==='dead'?'_dead':''}.jpg`;
+}
+function sil(id,m){
+  const t=document.createElement('template'); const rim='#a06a8a'; const dead=m==='dead';
+  let body;
+  if(id==='ghoul'){
+    body=`<g transform="${dead?'translate(0 40) rotate(12 110 150)':''}">
+      <path d="M40 200 Q50 120 100 100 Q150 92 175 130 Q190 160 180 200Z" fill="#0d0a10" stroke="${rim}" stroke-opacity=".6"/>
+      <path d="M95 105 Q90 60 115 52 Q145 50 148 82 Q150 108 128 118 Q108 122 95 105Z" fill="#0d0a10" stroke="${rim}" stroke-opacity=".7"/>
+      <circle cx="113" cy="80" r="4" fill="${dead?'#333':'#c8ff6a'}"/><circle cx="133" cy="80" r="4" fill="${dead?'#333':'#c8ff6a'}"/>
+      <path d="M112 100 l4 8 l4 -8 l4 8 l4 -8" stroke="#e8dcc0" stroke-width="2" fill="none"/>
+      <path d="M60 150 Q40 175 30 200 M170 150 Q195 170 205 195" stroke="${rim}" stroke-opacity=".5" stroke-width="3" fill="none"/></g>`;
+  } else {
+    body=`<g transform="${dead?'translate(0 40) rotate(-10 110 150)':''}">
+      <path d="M45 205 Q55 120 110 110 Q165 120 175 205Z" fill="#0f0d12" stroke="${rim}" stroke-opacity=".6"/>
+      <path d="M78 40 Q110 18 142 40 L146 110 Q110 132 74 110Z" fill="#26222a" stroke="${rim}" stroke-opacity=".8"/>
+      ${[...Array(5)].map((_,i)=>`<circle cx="${86+i*12}" cy="44" r="2" fill="#6b5a6a"/>`).join('')}
+      <path d="M90 72 L106 78 L90 82Z M130 72 L114 78 L130 82Z" fill="#000"/>
+      <circle cx="98" cy="77" r="1.8" fill="${dead?'#333':'#ff6a4a'}"/><circle cx="122" cy="77" r="1.8" fill="${dead?'#333':'#ff6a4a'}"/>
+      <path d="M180 40 L186 190" stroke="#4a4048" stroke-width="5"/><path d="M168 40 Q200 30 205 60 Q190 75 172 70Z" fill="#3a343c" stroke="${rim}" stroke-opacity=".6"/></g>`;
+  }
+  t.innerHTML=`<svg viewBox="0 0 220 210" role="img" aria-label="敌人剪影">${body}</svg>`;
+  return t.content.firstElementChild;
+}
+
+function intro(){
+  overlay(`<h2 class="serif">骰子战斗 · 原型</h2><p>你只有一颗金色的本命骰，和两颗普通的骰子。在黑暗的地底，用它们活下去。</p>
+   <table class="legend">
+    <tr><td><b>看意图</b></td><td>敌人会先告诉你他要做什么</td></tr>
+    <tr><td><b>掷骰</b></td><td>3 颗，可以选骰重掷 2 次</td></tr>
+    <tr><td><b>牌型 = 招式</b></td><td>散点 普通攻击 · 对子 重击 · 顺子 连击 · 豹子 处决</td></tr>
+    <tr><td><b>盾</b></td><td>任何骰子都能拿去格挡，但就不能组招式</td></tr>
+    <tr><td><b>拼招</b></td><td>不拿盾就和他对撞，招式强的打断弱的</td></tr></table>
+   <button class="btn primary" style="width:100%" id="st">开始</button>`);
+  $('st').onclick=()=>{ audio(); pickDie(()=>startFight(0), '带一颗特殊骰进墓窖', '换掉你的一颗公骰。'); };
+}
+G.e=ENEMIES[0]; G.ehp=G.e.hp; drawPortrait('idle'); intro();
+</script>
+</body>
+</html>
