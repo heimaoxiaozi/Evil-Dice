@@ -80,7 +80,7 @@ namespace DiceCombat
             _preview = UIKit.Label("Preview", bot, "", L2, Parch); UIKit.Anchor(_preview.rectTransform, .03f, .87f, .97f, .99f);
             (_pBar, _pHp) = ThickBar(bot, .04f, .76f, .96f, .85f, Green);
             _hint = UIKit.Label("Hint", bot, "", L3, Muted, TextAnchor.UpperLeft); UIKit.Anchor(_hint.rectTransform, .04f, .5f, .96f, .74f);
-            _buttons = UIKit.Rect("Buttons", bot); UIKit.Anchor(_buttons, .04f, .23f, .96f, .46f);
+            _buttons = UIKit.Rect("Buttons", bot); UIKit.Anchor(_buttons, .04f, .25f, .96f, .46f);
             var hl = _buttons.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 24; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
             _core = UIKit.Label("Core", bot, "", L3, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(_core.rectTransform, .04f, .03f, .96f, .17f);
 
@@ -330,15 +330,15 @@ namespace DiceCombat
             _core.text = "";
             if (_coreRow != null) Destroy(_coreRow.gameObject);
             _coreRow = UIKit.Rect("CoreFaces", _core.transform.parent);
-            UIKit.Anchor(_coreRow, .04f, .02f, .80f, .16f);
-            float s1 = core.Count > 8 ? 22f : 26f;
-            var l1 = UIKit.Label("L", _coreRow, "你的骰", 28, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(l1.rectTransform, 0, .5f, .2f, 1);
-            DiceFaceUI.Strip(_coreRow, core, DieLook.Core, s1, new Vector2(.2f, .5f), new Vector2(1, 1), TextAnchor.MiddleLeft);
-            var l2 = UIKit.Label("L", _coreRow, "普通骰", 28, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(l2.rectTransform, 0, 0, .2f, .5f);
+            UIKit.Anchor(_coreRow, .04f, .01f, .96f, .21f);   // 底部这一块放大：字和小骰面都大一点
+            float s1 = core.Count > 8 ? 34f : 40f;
+            var l1 = UIKit.Label("L", _coreRow, "你的骰", 34, Txt, TextAnchor.MiddleLeft); UIKit.Anchor(l1.rectTransform, 0, .5f, .22f, 1);
+            DiceFaceUI.Strip(_coreRow, core, DieLook.Core, s1, new Vector2(.22f, .5f), new Vector2(1, 1), TextAnchor.MiddleLeft);
+            var l2 = UIKit.Label("L", _coreRow, "普通骰", 34, Txt, TextAnchor.MiddleLeft); UIKit.Anchor(l2.rectTransform, 0, 0, .22f, .5f);
             for (int i = 0; i < pubs.Count; i++)
             {
-                float x0 = .2f + i * .4f;
-                DiceFaceUI.Strip(_coreRow, pubs[i].faces, pubs[i].look, 20f, new Vector2(x0, 0), new Vector2(x0 + .38f, .5f), TextAnchor.MiddleLeft);
+                float x0 = .22f + i * .39f;
+                DiceFaceUI.Strip(_coreRow, pubs[i].faces, pubs[i].look, 34f, new Vector2(x0, 0), new Vector2(x0 + .38f, .5f), TextAnchor.MiddleLeft);
             }
         }
         RectTransform _coreRow;
