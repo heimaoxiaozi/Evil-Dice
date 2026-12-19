@@ -251,7 +251,7 @@ namespace DiceCombat
         // —— 弹窗 ——
         public void Modal(string title, string body, params (string text, string sub, Action act)[] choices)
         {
-            foreach (Transform c in _modalBody) Destroy(c.gameObject);
+            for (int i = _modalBody.childCount - 1; i >= 0; i--) { var c = _modalBody.GetChild(i); c.SetParent(null, false); Destroy(c.gameObject); }   // 先拿出来再删，不然旧内容会影响这一页的排版
             LastChoices.Clear();
             AddModalText($"<b>{title}</b>", 52, Txt);
             if (!string.IsNullOrEmpty(body)) AddModalText(body, 40, new Color(.82f, .75f, .62f));   // 说明框字放大，框那么大不要字那么小
