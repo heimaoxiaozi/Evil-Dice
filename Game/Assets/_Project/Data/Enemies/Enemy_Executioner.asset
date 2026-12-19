@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f35353c3fd7a5494e9245a2d2d51303e, type: 3}
+  m_Name: Enemy_Executioner
+  m_EditorClassIdentifier: Assembly-CSharp::DiceCombat.EnemyDefinition
+  id: exec
+  displayName: "\u94C1\u9762\u523D\u5B50\u624B"
+  floorName: "\u7B2C\u4E8C\u5C42 \xB7 \u5211\u573A"
+  maxHp: 44
+  baseArmor: 3
+  trait: 2
+  traitText: "\u94C1\u5F8B\uFF1A\u4ED6\u4E3E\u76FE\u7684\u56DE\u5408\uFF0C\u5BF9\u5B50\u4E0D\u80FD\u65E0\u89C6\u62A4\u7532"
+  intro: "\u6234\u94C1\u9762\u7684\u523D\u5B50\u624B\uFF0C\u8EAB\u4E0A\u5E38\u5E26 3 \u70B9\u62A4\u7532\u3002\u6BCF\u7B2C\u56DB\u56DE\u5408\u4ED6\u4F1A\u4E3E\u8D77\u65A7\u5934\u300C\u5904\u5211\u300D\u3002\n\u7279\u8D28\u300C\u94C1\u5F8B\u300D\uFF1A\u4ED6\u4E3E\u76FE\u7684\u56DE\u5408\uFF0C\u4F60\u7684\u5BF9\u5B50\u4E0D\u80FD\u65E0\u89C6\u62A4\u7532\u3002"
+  portrait: {fileID: 0}
+  tint: {r: 0.7, g: 0.3, b: 0.3, a: 1}
+  pattern:
+  - name: "\u91CD\u5288"
+    kind: 0
+    rank: 1
+    damage: 12
+    hits: 1
+    armor: 0
+    heal: 0
+    fixedValue: 0
+  - name: "\u4E3E\u76FE"
+    kind: 1
+    rank: 0
+    damage: 6
+    hits: 1
+    armor: 8
+    heal: 0
+    fixedValue: 0
+  - name: "\u6A2A\u626B"
+    kind: 0
+    rank: 2
+    damage: 4
+    hits: 3
+    armor: 0
+    heal: 0
+    fixedValue: 0
+  - name: "\u5904\u5211"
+    kind: 0
+    rank: 3
+    damage: 20
+    hits: 1
+    armor: 0
+    heal: 0
+    fixedValue: 1

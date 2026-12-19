@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f35353c3fd7a5494e9245a2d2d51303e, type: 3}
+  m_Name: Enemy_Ghoul
+  m_EditorClassIdentifier: Assembly-CSharp::DiceCombat.EnemyDefinition
+  id: ghoul
+  displayName: "\u98DF\u5C38\u9B3C"
+  floorName: "\u7B2C\u4E00\u5C42 \xB7 \u5893\u7A96"
+  maxHp: 30
+  baseArmor: 0
+  trait: 1
+  traitText: "\u66B4\u98DF\uFF1A\u6BCF\u7B2C 2\u30014 \u56DE\u5408\u5C01\u5370\u4F60\u4E00\u9897\u516C\u9AB0"
+  intro: "\u5893\u7A96\u91CC\u5543\u98DF\u5C38\u9AA8\u7684\u4E1C\u897F\u3002\u5B83\u4E0D\u61C2\u9632\u5B88\uFF0C\u53EA\u4F1A\u4E00\u76F4\u6251\u4E0A\u6765\u3002\n\u7279\u8D28\u300C\u66B4\u98DF\u300D\uFF1A\u6BCF\u7B2C 2\u30014 \u56DE\u5408\u5F00\u59CB\uFF0C\u4F1A\u54AC\u4F4F\u4F60\u4E00\u9897\u516C\u9AB0\uFF0C\u90A3\u4E00\u56DE\u5408\u4E0D\u80FD\u7528\u3002"
+  portrait: {fileID: 0}
+  tint: {r: 0.55, g: 0.75, b: 0.35, a: 1}
+  pattern:
+  - name: "\u6293\u6320"
+    kind: 0
+    rank: 0
+    damage: 6
+    hits: 1
+    armor: 0
+    heal: 0
+    fixedValue: 0
+  - name: "\u6293\u6320"
+    kind: 0
+    rank: 0
+    damage: 7
+    hits: 1
+    armor: 0
+    heal: 0
+    fixedValue: 0
+  - name: "\u6495\u54AC"
+    kind: 0
+    rank: 1
+    damage: 11
+    hits: 1
+    armor: 0
+    heal: 0
+    fixedValue: 0
+  - name: "\u5543\u98DF\u5C38\u9AA8"
+    kind: 2
+    rank: 0
+    damage: 6
+    hits: 1
+    armor: 5
+    heal: 4
+    fixedValue: 0

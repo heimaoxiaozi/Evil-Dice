@@ -29,6 +29,7 @@ namespace DiceCombat
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = n; go.transform.SetParent(transform, false);
+            go.layer = 2; // Ignore Raycast：骰盘和看不见的天花板/玻璃不能挡住点骰子
             go.transform.localPosition = pos; go.transform.localScale = size;
             var r = go.GetComponent<Renderer>();
             if (!visible) r.enabled = false; else if (m) r.sharedMaterial = m;

@@ -38,7 +38,9 @@ namespace DiceCombat
             {
                 // 3D 骰盘只画在屏幕中间那一段，上下留给 UI
                 cam.rect = new Rect(0, CombatUI.BottomFrac, 1, 1 - CombatUI.TopFrac - CombatUI.BottomFrac);
-                if (cam.GetComponent<PhysicsRaycaster>() == null) cam.gameObject.AddComponent<PhysicsRaycaster>();
+                var pr = cam.GetComponent<PhysicsRaycaster>();
+                if (pr == null) pr = cam.gameObject.AddComponent<PhysicsRaycaster>();
+                pr.eventMask = ~(1 << 2); // 不打到 Ignore Raycast 层（骰盘、天花板、玻璃）
             }
 
             var ui = new GameObject("UI").AddComponent<CombatUI>();
