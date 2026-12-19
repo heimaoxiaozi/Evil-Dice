@@ -1,5 +1,6 @@
 # Evil Dice 网页版：推上 main 后自动用 Unity 打包 WebGL，再推到 web 分支（public/ + wrangler.jsonc），
 # Cloudflare 的 evil-dice 从 web 分支发布。需要仓库密钥 UNITY_LICENSE / UNITY_EMAIL / UNITY_PASSWORD。
+# （密钥设定好之后重新触发一次）
 name: 打包网页版并发布
 
 on:
