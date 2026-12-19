@@ -161,7 +161,7 @@ namespace DiceCombat
             var cb = btn.colors; cb.pressedColor = new Color(.75f, .75f, .75f); cb.disabledColor = new Color(1, 1, 1, .35f); btn.colors = cb;
             btn.onClick.AddListener(() => onClick?.Invoke());
             var label = Label("Text", img.transform, string.IsNullOrEmpty(sub) ? $"<b>{text}</b>" : $"<b>{text}</b>\n<size=26>{sub}</size>", 40, fg);
-            Stretch(label.rectTransform, 8, 4, 8, 4);
+            Stretch(label.rectTransform, 30, 8, 30, 8);   // 留出木牌墨线边的位置
             return btn;
         }
 
