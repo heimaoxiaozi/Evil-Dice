@@ -22,7 +22,7 @@ namespace DiceCombat
         static readonly Color Gold = Parch;
         static readonly Color Ink = new Color(0.07f, 0.05f, 0.03f);
         // 字号 3 级
-        const int L1 = 46, L2 = 32, L3 = 26;
+        const int L1 = 52, L2 = 38, L3 = 32;   // 放大一级（手机上看得清楚）
 
         public RectTransform root;
         Text _eName, _eFloor, _eHp, _eArmor, _intent, _trait, _next, _pHp, _hint, _preview, _log, _core;
@@ -65,7 +65,7 @@ namespace DiceCombat
             _portraitBg.raycastTarget = true;   // 点立绘 → 看招式表
             var pbtn = _portraitBg.gameObject.AddComponent<Button>(); pbtn.transition = Selectable.Transition.None;
             pbtn.onClick.AddListener(() => onPortrait?.Invoke());
-            _trait = UIKit.Label("Trait", top, "", 22, Muted); UIKit.Anchor(_trait.rectTransform, .02f, .0f, .38f, .09f);
+            _trait = UIKit.Label("Trait", top, "", 26, Muted); UIKit.Anchor(_trait.rectTransform, .02f, .0f, .38f, .09f);
 
             var intentCard = UIKit.Panel("IntentCard", top, Parch, false);
             var cardRt = intentCard.rectTransform; UIKit.Anchor(cardRt, .39f, .1f, .96f, .63f);
@@ -73,7 +73,7 @@ namespace DiceCombat
             _intentHead = UIKit.Label("IntentHead", cardRt, "", L1, new Color(.48f, .1f, .08f), TextAnchor.MiddleLeft); UIKit.Anchor(_intentHead.rectTransform, .06f, .48f, .96f, .92f);
             _intent = UIKit.Label("Intent", cardRt, "", L3, new Color(.3f, .22f, .14f), TextAnchor.UpperLeft); UIKit.Anchor(_intent.rectTransform, .06f, .05f, .96f, .48f);
             _intent.verticalOverflow = VerticalWrapMode.Overflow;   // 不用 Best Fit：中文字体 + Best Fit 会让字体贴图无限重建（网页版爆栈）
-            _next = UIKit.Label("Next", top, "", 22, Muted); UIKit.Anchor(_next.rectTransform, .39f, .0f, .96f, .09f);
+            _next = UIKit.Label("Next", top, "", 26, Muted); UIKit.Anchor(_next.rectTransform, .39f, .0f, .96f, .09f);
 
             // —— 下：你 ——
             var bot = UIKit.Panel("Bottom", root, Bg, false).rectTransform; UIKit.Anchor(bot, 0, 0, 1, BottomFrac);
@@ -253,13 +253,13 @@ namespace DiceCombat
         {
             foreach (Transform c in _modalBody) Destroy(c.gameObject);
             LastChoices.Clear();
-            AddModalText($"<b>{title}</b>", L2 + 6, Txt);
-            if (!string.IsNullOrEmpty(body)) AddModalText(body, L3 + 2, new Color(.78f, .71f, .58f));
+            AddModalText($"<b>{title}</b>", 52, Txt);
+            if (!string.IsNullOrEmpty(body)) AddModalText(body, 40, new Color(.82f, .75f, .62f));   // 说明框字放大，框那么大不要字那么小
             foreach (var c in choices)
             {
                 var b = UIKit.MakeButton("Choice", _modalBody, c.text, c.sub, Btn, Txt, c.act);
                 b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
-                var le = b.gameObject.AddComponent<LayoutElement>(); le.minHeight = string.IsNullOrEmpty(c.sub) ? 110 : 150;
+                var le = b.gameObject.AddComponent<LayoutElement>(); le.minHeight = string.IsNullOrEmpty(c.sub) ? 120 : 170;
                 LastChoices.Add(b);
             }
             if (!_modal.gameObject.activeSelf) Sfx.Instance?.Page();
@@ -296,19 +296,19 @@ namespace DiceCombat
             }
         }
         /// 在说明框里加一行：左边一排小骰面，右边一段说明。
-        public void AddModalFaceRow(IList<Face> faces, DieLook look, string text, float size = 44f, int copies = 1)
+        public void AddModalFaceRow(IList<Face> faces, DieLook look, string text, float size = 58f, int copies = 1)
         {
             var row = UIKit.Rect("FaceRow", _modalBody);
             float w = faces.Count * size * 1.18f + 10;
-            int lines = Mathf.Max(1, Mathf.CeilToInt(text.Length / 22f));
-            row.gameObject.AddComponent<LayoutElement>().minHeight = Mathf.Max(size + 16, 36 * lines + 10) * copies;
+            int lines = Mathf.Max(1, Mathf.CeilToInt(text.Length / 15f));
+            row.gameObject.AddComponent<LayoutElement>().minHeight = Mathf.Max(size + 16, 52 * lines + 10) * copies;
             for (int c = 0; c < copies; c++)
             {
                 float y0 = 1f - (c + 1f) / copies, y1 = 1f - (float)c / copies;
                 var strip = DiceFaceUI.Strip(row, faces, look, size, new Vector2(0, y0), new Vector2(0, y1), TextAnchor.MiddleLeft);
                 strip.sizeDelta = new Vector2(w, 0); strip.pivot = new Vector2(0, .5f); strip.anchoredPosition = Vector2.zero;
             }
-            var t = UIKit.Label("T", row, text, 28, Txt, TextAnchor.MiddleLeft);
+            var t = UIKit.Label("T", row, text, 40, Txt, TextAnchor.MiddleLeft);
             t.rectTransform.anchorMin = Vector2.zero; t.rectTransform.anchorMax = Vector2.one;
             t.rectTransform.offsetMin = new Vector2(w + 18, 0); t.rectTransform.offsetMax = Vector2.zero;
         }
@@ -318,7 +318,7 @@ namespace DiceCombat
         {
             var b = UIKit.MakeButton("Choice", _modalBody, text, sub, Btn, Txt, act);
             b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
-            b.gameObject.AddComponent<LayoutElement>().minHeight = string.IsNullOrEmpty(sub) ? 110 : 150;
+            b.gameObject.AddComponent<LayoutElement>().minHeight = string.IsNullOrEmpty(sub) ? 120 : 170;
             LastChoices.Add(b);
             LayoutRebuilder.ForceRebuildLayoutImmediate(_modalBody);   // 一页建完重新排版（不然说明文字有时只排半宽）
             return b;
@@ -332,9 +332,9 @@ namespace DiceCombat
             _coreRow = UIKit.Rect("CoreFaces", _core.transform.parent);
             UIKit.Anchor(_coreRow, .04f, .02f, .80f, .16f);
             float s1 = core.Count > 8 ? 22f : 26f;
-            var l1 = UIKit.Label("L", _coreRow, "你的骰", 24, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(l1.rectTransform, 0, .5f, .2f, 1);
+            var l1 = UIKit.Label("L", _coreRow, "你的骰", 28, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(l1.rectTransform, 0, .5f, .2f, 1);
             DiceFaceUI.Strip(_coreRow, core, DieLook.Core, s1, new Vector2(.2f, .5f), new Vector2(1, 1), TextAnchor.MiddleLeft);
-            var l2 = UIKit.Label("L", _coreRow, "普通骰", 24, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(l2.rectTransform, 0, 0, .2f, .5f);
+            var l2 = UIKit.Label("L", _coreRow, "普通骰", 28, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(l2.rectTransform, 0, 0, .2f, .5f);
             for (int i = 0; i < pubs.Count; i++)
             {
                 float x0 = .2f + i * .4f;

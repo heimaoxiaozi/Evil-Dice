@@ -1,8 +1,8 @@
 # Pixabay 音效清单：授权不允许把原始文件放进公开仓库，所以只记下载网址。
 # GitHub 自动打包时会照这张表下载、转成 ogg、放进 Resources/Sfx（打进游戏里使用是授权允许的）。
 # 栏位（Tab 分隔）：项目文件名	下载网址	最长秒数（0=不截）	响度（LUFS）
-ghoul_roar_2	https://cdn.pixabay.com/download/audio/2022/03/26/audio_eb2a68a9ff.mp3	3	-14
-ghoul_roar_3	https://cdn.pixabay.com/download/audio/2021/08/09/audio_49b2c3949f.mp3	3	-14
+ghoul_roar_2	https://cdn.pixabay.com/download/audio/2025/07/27/audio_6fed20cb22.mp3	1.4	-16
+ghoul_roar_3	https://cdn.pixabay.com/download/audio/2025/07/27/audio_e94c407a5c.mp3	1.4	-16
 ghoul_attack_3	https://cdn.pixabay.com/download/audio/2023/06/25/audio_34073cb7d0.mp3	2	-14
 ghoul_eat_3	https://cdn.pixabay.com/download/audio/2025/01/15/audio_49cf1903fd.mp3	2.5	-14
 smash_4	https://cdn.pixabay.com/download/audio/2025/05/31/audio_0d3fcdc6a1.mp3	2	-14

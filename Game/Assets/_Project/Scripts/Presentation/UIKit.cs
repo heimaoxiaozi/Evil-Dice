@@ -164,14 +164,14 @@ namespace DiceCombat
             var cb = btn.colors; cb.pressedColor = new Color(.75f, .75f, .75f); cb.disabledColor = new Color(1, 1, 1, .35f); btn.colors = cb;
             btn.onClick.AddListener(() => { Sfx.Instance?.Click(); onClick?.Invoke(); });
             img.gameObject.AddComponent<ButtonPress>();   // 按下去凹一点、溅纸屑
-            var label = Label("Text", img.transform, string.IsNullOrEmpty(sub) ? $"<b>{text}</b>" : $"<b>{text}</b>\n<size=26>{sub}</size>", 40, fg);
+            var label = Label("Text", img.transform, string.IsNullOrEmpty(sub) ? $"<b>{text}</b>" : $"<b>{text}</b>\n<size=32>{sub}</size>", 44, fg);
             Stretch(label.rectTransform, 30, 8, 30, 8);   // 留出木牌墨线边的位置
             return btn;
         }
 
         public static void SetButtonText(Button b, string text, string sub)
         {
-            b.GetComponentInChildren<Text>().text = string.IsNullOrEmpty(sub) ? $"<b>{text}</b>" : $"<b>{text}</b>\n<size=26>{sub}</size>";
+            b.GetComponentInChildren<Text>().text = string.IsNullOrEmpty(sub) ? $"<b>{text}</b>" : $"<b>{text}</b>\n<size=32>{sub}</size>";
         }
 
         public static void EnsureEventSystem()

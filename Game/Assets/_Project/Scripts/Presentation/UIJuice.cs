@@ -16,15 +16,15 @@ namespace DiceCombat
             transform.localScale = _base;
             var parent = transform.parent; if (parent == null) return;
             var rt = (RectTransform)transform;
-            for (int i = 0; i < 6; i++) StartCoroutine(Flake(rt));
+            for (int i = 0; i < 4; i++) StartCoroutine(Flake(rt));
         }
         IEnumerator Flake(RectTransform btn)
         {
             var canvas = btn.GetComponentInParent<Canvas>(); if (canvas == null) yield break;
             var img = new GameObject("Flake", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             img.transform.SetParent(canvas.transform, false); img.raycastTarget = false;
-            img.color = new Color(.86f, .8f, .67f, .9f);
-            var r = img.rectTransform; r.sizeDelta = new Vector2(Random.Range(6f, 12f), Random.Range(4f, 9f));
+            img.sprite = UIKit.Circle; img.color = new Color(.45f, .34f, .22f, .8f);   // 木屑色、圆形，不像坏掉的像素
+            var r = img.rectTransform; float sz = Random.Range(5f, 9f); r.sizeDelta = new Vector2(sz, sz);
             r.position = btn.position + (Vector3)(Random.insideUnitCircle * 40f);
             var v = new Vector2(Random.Range(-260f, 260f), Random.Range(120f, 360f)); float spin = Random.Range(-400f, 400f);
             float t = 0;
@@ -32,7 +32,7 @@ namespace DiceCombat
             {
                 t += Time.deltaTime; v.y -= 1100f * Time.deltaTime;
                 r.anchoredPosition += v * Time.deltaTime; r.Rotate(0, 0, spin * Time.deltaTime);
-                img.color = new Color(.86f, .8f, .67f, .9f * (1 - t / .5f));
+                img.color = new Color(.45f, .34f, .22f, .8f * (1 - t / .5f));
                 yield return null;
             }
             Destroy(img.gameObject);

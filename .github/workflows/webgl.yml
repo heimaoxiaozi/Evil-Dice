@@ -63,7 +63,7 @@ jobs:
             [ -z "$name" ] && continue
             if curl -sfL -o /tmp/px.mp3 "$url"; then
               t=""; [ "$secs" != "0" ] && t="-t $secs"
-              ffmpeg -v error -y -i /tmp/px.mp3 $t -af "silenceremove=start_periods=1:start_threshold=-50dB,loudnorm=I=${lufs}:TP=-1" -ac 1 -ar 44100 -c:a libvorbis -q:a 5 "$out/$name.ogg" < /dev/null \
+              ffmpeg -v error -y -i /tmp/px.mp3 $t -af "silenceremove=start_periods=1:start_threshold=-50dB,lowpass=f=6000,afade=t=out:st=$(awk "BEGIN{print ($secs>0.4?$secs-0.3:0)}"):d=0.3,loudnorm=I=${lufs}:TP=-1" -ac 1 -ar 44100 -c:a libvorbis -q:a 5 "$out/$name.ogg" < /dev/null \
                 && echo "✓ $name" || echo "::warning::$name 转档失败"
             else
               echo "::warning::$name 下载失败，游戏会改用 Kenney 的声音"
