@@ -24,6 +24,7 @@ namespace DiceCombat.EditorTools
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = true;
             PlayerSettings.WebGL.nameFilesAsHashes = false;
+            PlayerSettings.WebGL.debugSymbolMode = WebGLDebugSymbolMode.Embedded;   // 出错时错误讯息显示函数名，方便找问题
             PlayerSettings.defaultWebScreenWidth = 540;
             PlayerSettings.defaultWebScreenHeight = 960;
             PlayerSettings.productName = "Evil Dice";

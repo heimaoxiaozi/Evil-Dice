@@ -80,7 +80,7 @@ namespace DiceCombat
         {
             var go = new GameObject("FloorText"); go.transform.SetParent(transform, false);
             go.transform.localPosition = pos; go.transform.localRotation = Quaternion.Euler(90, 0, 0);
-            var tm = go.AddComponent<TextMesh>(); tm.font = UIKit.Font; tm.fontSize = 100; tm.characterSize = .026f;
+            var tm = go.AddComponent<TextMesh>(); tm.font = UIKit.Font; tm.fontSize = 64; tm.characterSize = .041f;
             tm.anchor = TextAnchor.MiddleCenter; tm.text = s; tm.color = c;
             go.GetComponent<MeshRenderer>().sharedMaterial = DieView.LabelMaterial();
         }
@@ -382,7 +382,7 @@ namespace DiceCombat
                 go.transform.position = d.transform.position + new Vector3(0, 0.95f, 0.35f);
                 go.transform.rotation = Quaternion.Euler(60f, 0, 0);   // 面向镜头
                 var tm = go.AddComponent<TextMesh>();
-                tm.font = UIKit.Font; tm.fontSize = 120; tm.characterSize = 0.06f;
+                tm.font = UIKit.Font; tm.fontSize = 64; tm.characterSize = 0.1125f;
                 tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center;
                 tm.text = d.isEnemy ? "他" : "你";
                 tm.color = d.isEnemy ? new Color(1f, .42f, .32f) : new Color(1f, .86f, .5f);

@@ -60,7 +60,7 @@ namespace DiceCombat
             if (UIKit.Banner != null) { intentImg.sprite = UIKit.Banner; intentImg.type = Image.Type.Sliced; intentImg.color = Color.white; }
             var intentBox = intentImg.rectTransform; UIKit.Anchor(intentBox, .06f, .115f, .94f, .265f);
             _intent = UIKit.Label("Intent", intentBox, "", 36, UIKit.Banner != null ? new Color(.36f, .07f, .05f) : new Color(1f, .62f, .52f)); UIKit.Stretch(_intent.rectTransform, 40, 0, 40, 0);
-            _intent.resizeTextForBestFit = true; _intent.resizeTextMinSize = 20; _intent.resizeTextMaxSize = 36;
+            _intent.fontSize = 28; _intent.verticalOverflow = VerticalWrapMode.Overflow;   // 不用 Best Fit：中文字体 + Best Fit 会让字体贴图无限重建（网页版爆栈）
             _trait = UIKit.Label("Trait", top, "", 24, new Color(.8f, .63f, .76f)); UIKit.Anchor(_trait.rectTransform, .04f, .0f, .96f, .07f);
             _next = UIKit.Label("Next", top, "", 24, Muted); UIKit.Anchor(_next.rectTransform, .04f, .06f, .96f, .12f);
 
@@ -79,9 +79,9 @@ namespace DiceCombat
 
             // —— 中：战斗记录（浮在骰盘上方）——
             // 战斗记录放在下面板（跟提示同一格），不再压在骰子上
-            _log = UIKit.Label("Log", bot, "", 26, Txt, TextAnchor.UpperLeft);
+            _log = UIKit.Label("Log", bot, "", 24, Txt, TextAnchor.UpperLeft);
             UIKit.Anchor(_log.rectTransform, .04f, .5f, .96f, .76f);
-            _log.resizeTextForBestFit = true; _log.resizeTextMinSize = 18; _log.resizeTextMaxSize = 26;
+            _log.fontSize = 24;
             _log.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
 
             // 旁白（骰盘上方，斜体，过一会淡掉）

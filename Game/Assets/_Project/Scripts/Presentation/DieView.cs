@@ -126,8 +126,8 @@ namespace DiceCombat
             go.transform.localRotation = Quaternion.LookRotation(-n, up);
             var tm = go.AddComponent<TextMesh>();
             tm.font = UIKit.Font;
-            tm.fontSize = 120;
-            tm.characterSize = 0.045f;
+            tm.fontSize = 64;
+            tm.characterSize = 0.084f;   // 字号降到 64（省字体贴图），characterSize 放大保持一样大
             tm.anchor = TextAnchor.MiddleCenter;
             tm.alignment = TextAlignment.Center;
             go.GetComponent<MeshRenderer>().sharedMaterial = TextMat();
