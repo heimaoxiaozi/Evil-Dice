@@ -195,5 +195,18 @@ namespace DiceCombat
         }
 
         public void OnPointerClick(PointerEventData e) => onClick?.Invoke(this);
+
+        // —— 落地：第一次重重砸到地上时通知骰盘（扬尘、冲击波、震镜头）——
+        public Action<DieView, Vector3, float> onImpact;
+        bool _impacted;
+        public void ResetImpact() => _impacted = false;
+        void OnCollisionEnter(Collision c)
+        {
+            if (_impacted || Body == null || Body.isKinematic) return;
+            float v = c.relativeVelocity.magnitude;
+            if (v < 2.5f) return;
+            _impacted = true;
+            onImpact?.Invoke(this, c.contactCount > 0 ? c.GetContact(0).point : transform.position, v);
+        }
     }
 }

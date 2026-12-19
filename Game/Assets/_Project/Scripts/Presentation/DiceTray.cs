@@ -17,20 +17,153 @@ namespace DiceCombat
         public IReadOnlyList<DieView> Foes => _foes;
         public const float PlayerZ = -0.75f, FoeZ = 1.35f;
 
+        public const float MidZ = 0.3f;   // 金线：上面是他的地盘，下面是你的
+
+        /// 场地：没有盘子。一大片暗色地面，金线分成上下两边（他：红光，你：暖光），四面是看不见的墙。
         public void Build(Material floorMat, Material wallMat)
         {
-            Box("Floor", new Vector3(0, -0.1f, 0), new Vector3(halfWidth * 2 + 0.4f, 0.2f, halfDepth * 2 + 0.4f), floorMat, true);
-            float h = 1.6f;
-            Box("WallL", new Vector3(-halfWidth - 0.15f, h / 2, 0), new Vector3(0.3f, h, halfDepth * 2 + 0.6f), wallMat, true);
-            Box("WallR", new Vector3(halfWidth + 0.15f, h / 2, 0), new Vector3(0.3f, h, halfDepth * 2 + 0.6f), wallMat, true);
-            Box("WallF", new Vector3(0, h / 2, halfDepth + 0.15f), new Vector3(halfWidth * 2 + 0.6f, h, 0.3f), wallMat, true);
-            Box("WallB", new Vector3(0, h / 2, -halfDepth - 0.15f), new Vector3(halfWidth * 2 + 0.6f, 0.35f, 0.3f), wallMat, true);  // 靠镜头的墙做矮，避免挡住骰子
+            Box("Floor", new Vector3(0, -0.1f, 0), new Vector3(halfWidth * 2 + 0.4f, 0.2f, halfDepth * 2 + 0.4f), null, false);
+            Box("Ground", new Vector3(0, -0.16f, 0.6f), new Vector3(18f, 0.1f, 16f), floorMat, true);   // 看得到的地面，铺满整个画面
+
+            float w = halfWidth * 2, foeD = halfDepth - MidZ, myD = halfDepth + MidZ;
+            Flat("FoeZone", Zone(new Color(.75f, .12f, .08f)), new Vector3(0, .005f, MidZ + foeD / 2), new Vector2(w + 1.2f, foeD + .8f));
+            Flat("MyZone", Zone(new Color(.9f, .62f, .28f)), new Vector3(0, .005f, MidZ - myD / 2), new Vector2(w + 1.2f, myD + .8f));
+            Flat("GoldLine", Dash(), new Vector3(0, .01f, MidZ), new Vector2(w + .6f, .09f));
+            FloorText("他的地盘", new Vector3(-halfWidth + .9f, .02f, halfDepth - .25f), new Color(1f, .45f, .35f, .55f));
+            FloorText("你的地盘", new Vector3(-halfWidth + .9f, .02f, -halfDepth + .25f), new Color(1f, .85f, .5f, .55f));
+
+            // 两盏灯：他那边红、你这边暖
+            ZoneLight(new Vector3(0, 2.4f, MidZ + foeD / 2), new Color(1f, .28f, .18f), 5f);
+            ZoneLight(new Vector3(0, 2.4f, MidZ - myD / 2), new Color(1f, .78f, .48f), 5f);
             // 看不见的高墙 + 天花板：四面都封到 6 高，骰子再怎么弹都飞不出去
             Box("Ceiling", new Vector3(0, 6f, 0), new Vector3(halfWidth * 2 + 1.2f, 0.2f, halfDepth * 2 + 1.2f), null, false);
             Box("GlassB", new Vector3(0, 3f, -halfDepth - 0.15f), new Vector3(halfWidth * 2 + 0.6f, 6f, 0.3f), null, false);
             Box("GlassF", new Vector3(0, 3f, halfDepth + 0.15f), new Vector3(halfWidth * 2 + 0.6f, 6f, 0.3f), null, false);
             Box("GlassL", new Vector3(-halfWidth - 0.15f, 3f, 0), new Vector3(0.3f, 6f, halfDepth * 2 + 0.6f), null, false);
             Box("GlassR", new Vector3(halfWidth + 0.15f, 3f, 0), new Vector3(0.3f, 6f, halfDepth * 2 + 0.6f), null, false);
+        }
+
+        // —— 场地小工具 ——
+        static Sprite MakeSprite(Texture2D t) { t.wrapMode = TextureWrapMode.Clamp; return Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f), t.width); }
+
+        /// 边缘渐淡的色块（地盘的光）。
+        static Sprite Zone(Color c)
+        {
+            int W = 128, H = 128; var t = new Texture2D(W, H, TextureFormat.RGBA32, false);
+            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
+            {
+                float ex = Mathf.Min(x, W - 1 - x) / (W * .22f), ey = Mathf.Min(y, H - 1 - y) / (H * .22f);
+                float a = Mathf.Clamp01(Mathf.Min(ex, ey)); a = a * a * .32f;
+                t.SetPixel(x, y, new Color(c.r, c.g, c.b, a));
+            }
+            t.Apply(); return MakeSprite(t);
+        }
+        /// 金色虚线。
+        static Sprite Dash()
+        {
+            int W = 256, H = 8; var t = new Texture2D(W, H, TextureFormat.RGBA32, false);
+            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
+                t.SetPixel(x, y, (x / 10) % 2 == 0 ? new Color(.85f, .66f, .3f, .9f) : new Color(0, 0, 0, 0));
+            t.Apply(); return MakeSprite(t);
+        }
+        /// 平放在地上的贴图。
+        SpriteRenderer Flat(string n, Sprite s, Vector3 pos, Vector2 size)
+        {
+            var go = new GameObject(n); go.transform.SetParent(transform, false);
+            go.transform.localPosition = pos; go.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = s; sr.drawMode = SpriteDrawMode.Simple;
+            go.transform.localScale = new Vector3(size.x / s.bounds.size.x, size.y / s.bounds.size.y, 1);
+            return sr;
+        }
+        void FloorText(string s, Vector3 pos, Color c)
+        {
+            var go = new GameObject("FloorText"); go.transform.SetParent(transform, false);
+            go.transform.localPosition = pos; go.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            var tm = go.AddComponent<TextMesh>(); tm.font = UIKit.Font; tm.fontSize = 100; tm.characterSize = .045f;
+            tm.anchor = TextAnchor.MiddleCenter; tm.text = s; tm.color = c;
+            go.GetComponent<MeshRenderer>().sharedMaterial = DieView.LabelMaterial();
+        }
+        void ZoneLight(Vector3 pos, Color c, float intensity)
+        {
+            var l = new GameObject("ZoneLight").AddComponent<Light>(); l.transform.SetParent(transform, false);
+            l.transform.localPosition = pos; l.type = LightType.Point; l.color = c; l.intensity = intensity; l.range = 4.5f;
+        }
+
+        // —— 落地特效：冲击波 + 扬尘 + 震镜头 ——
+        static Sprite _ring, _puff;
+        static Sprite Ring()
+        {
+            if (_ring) return _ring;
+            int S = 128; var t = new Texture2D(S, S, TextureFormat.RGBA32, false);
+            for (int y = 0; y < S; y++) for (int x = 0; x < S; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(S / 2f, S / 2f)) / (S / 2f);
+                float a = Mathf.Clamp01(1 - Mathf.Abs(d - .82f) / .12f);
+                t.SetPixel(x, y, new Color(1, .9f, .7f, a * a));
+            }
+            t.Apply(); return _ring = MakeSprite(t);
+        }
+        static Sprite Puff()
+        {
+            if (_puff) return _puff;
+            int S = 64; var t = new Texture2D(S, S, TextureFormat.RGBA32, false);
+            for (int y = 0; y < S; y++) for (int x = 0; x < S; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(S / 2f, S / 2f)) / (S / 2f);
+                t.SetPixel(x, y, new Color(.6f, .52f, .42f, Mathf.Clamp01(1 - d) * .8f));
+            }
+            t.Apply(); return _puff = MakeSprite(t);
+        }
+
+        float _lastLand;
+        void Impact(DieView d, Vector3 p, float v)
+        {
+            float k = Mathf.Clamp01((v - 2.5f) / 6f);
+            if (Time.time - _lastLand > .07f) { sfx?.Land(); _lastLand = Time.time; }
+            StartCoroutine(RingFx(new Vector3(p.x, transform.position.y + .02f, p.z), .8f + k * .9f));
+            for (int i = 0; i < 6; i++) StartCoroutine(PuffFx(new Vector3(p.x, transform.position.y + .1f, p.z)));
+            Shake(.05f + k * .07f);
+        }
+        IEnumerator RingFx(Vector3 p, float size)
+        {
+            var go = new GameObject("ShockRing"); go.transform.position = p; go.transform.rotation = Quaternion.Euler(90, 0, 0);
+            var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = Ring();
+            float t = 0;
+            while (t < .35f) { t += Time.deltaTime; float a = t / .35f; go.transform.localScale = Vector3.one * Mathf.Lerp(.2f, size * 2f, Mathf.Sqrt(a)); sr.color = new Color(1, 1, 1, 1 - a); yield return null; }
+            Destroy(go);
+        }
+        IEnumerator PuffFx(Vector3 p)
+        {
+            var go = new GameObject("Dust"); var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = Puff();
+            var dir = Quaternion.Euler(0, UnityEngine.Random.Range(0, 360f), 0) * Vector3.forward;
+            float life = UnityEngine.Random.Range(.45f, .75f), t = 0, s0 = UnityEngine.Random.Range(.25f, .45f);
+            var cam = Camera.main;
+            while (t < life)
+            {
+                t += Time.deltaTime; float a = t / life;
+                go.transform.position = p + dir * (a * .9f) + Vector3.up * (a * .45f);
+                if (cam) go.transform.rotation = cam.transform.rotation;
+                go.transform.localScale = Vector3.one * (s0 + a * .6f);
+                sr.color = new Color(1, 1, 1, (1 - a) * .7f);
+                yield return null;
+            }
+            Destroy(go);
+        }
+
+        float _shake; Vector3 _camBase; bool _shaking;
+        public void Shake(float amount)
+        {
+            var cam = Camera.main; if (!cam) return;
+            if (!_shaking) { _camBase = cam.transform.position; _shaking = true; }
+            _shake = Mathf.Max(_shake, amount);
+        }
+        void LateUpdate()
+        {
+            if (!_shaking) return;
+            var cam = Camera.main; if (!cam) { _shaking = false; return; }
+            _shake = Mathf.MoveTowards(_shake, 0, Time.deltaTime * .5f);
+            if (_shake <= 0.0005f) { cam.transform.position = _camBase; _shaking = false; return; }
+            cam.transform.position = _camBase + UnityEngine.Random.insideUnitSphere * _shake;
         }
 
         void Box(string n, Vector3 pos, Vector3 size, Material m, bool visible)
@@ -61,6 +194,7 @@ namespace DiceCombat
         public DieView AddFoe(DieDefinition def, Material mat)
         {
             var d = DieView.Create(def, false, mat, transform);
+            d.onImpact = Impact;
             d.isEnemy = true; d.index = _foes.Count;
             d.Body.isKinematic = true; d.transform.localPosition = new Vector3(0, -5, 0);
             _foes.Add(d);
@@ -69,6 +203,7 @@ namespace DiceCombat
         public DieView AddTemp(DieDefinition def, bool core, bool enemy, Material mat)
         {
             var d = DieView.Create(def, core, mat, transform);
+            d.onImpact = Impact;
             d.isEnemy = enemy; d.temp = true; d.index = _temps.Count;
             d.Body.isKinematic = true; d.transform.localPosition = new Vector3(0, -5, 0);
             _temps.Add(d);
@@ -78,6 +213,7 @@ namespace DiceCombat
         public DieView Add(DieDefinition def, bool core, Material mat)
         {
             var d = DieView.Create(def, core, mat, transform);
+            d.onImpact = Impact;
             d.index = _dice.Count;
             d.Body.isKinematic = true;
             d.transform.localPosition = new Vector3(0, -5, 0);
@@ -96,13 +232,14 @@ namespace DiceCombat
             {
                 d.Body.isKinematic = false;
                 int cnt = d.isEnemy ? nFoe : nMine, k = d.isEnemy ? kFoe++ : kMine++;
-                float x = -1.4f + 2.8f * (cnt == 1 ? 0.5f : k / (float)(cnt - 1));
-                float dir = d.isEnemy ? -1f : 1f;   // 敌人的骰子从远端往你这边掷
-                float z = d.isEnemy ? halfDepth - 0.5f : -halfDepth + 0.6f;
-                d.transform.position = transform.TransformPoint(new Vector3(x, 2.4f + UnityEngine.Random.Range(0, .4f), z));
+                // 从天而降：落在自己那一边（他：金线上方，你：金线下方）
+                float x = -1.5f + 3f * (cnt == 1 ? 0.5f : k / (float)(cnt - 1)) + UnityEngine.Random.Range(-.25f, .25f);
+                float z = (d.isEnemy ? FoeZ : PlayerZ) + UnityEngine.Random.Range(-.3f, .3f);
+                d.ResetImpact();
+                d.transform.position = transform.TransformPoint(new Vector3(x, 4.6f + UnityEngine.Random.Range(0, .6f), z));
                 d.transform.rotation = UnityEngine.Random.rotationUniform;
-                d.Body.linearVelocity = new Vector3(UnityEngine.Random.Range(-1.2f, 1.2f), -1f, dir * UnityEngine.Random.Range(2.5f, 4f));
-                d.Body.angularVelocity = UnityEngine.Random.insideUnitSphere * 18f;
+                d.Body.linearVelocity = new Vector3(UnityEngine.Random.Range(-.6f, .6f), -7f, UnityEngine.Random.Range(-.4f, .4f));
+                d.Body.angularVelocity = UnityEngine.Random.insideUnitSphere * 16f;
             }
             yield return WaitSettle(which);
             Rescue(which);
@@ -119,7 +256,6 @@ namespace DiceCombat
                 }
                 yield return WaitSettle(tilted);
             }
-            sfx?.Land();
             yield return Arrange();
             done?.Invoke();
         }
@@ -169,7 +305,7 @@ namespace DiceCombat
                 to.Add((transform.TransformPoint(local), d.RotationFor(d.TopIndex())));
             }
             foreach (var d in _foes) Put(d, new Vector3(RowX(d.index, _foes.Count), 0.45f, FoeZ));
-            foreach (var d in _temps) Put(d, new Vector3(d.isEnemy ? 1.1f : -1.1f, 0.45f, 0.1f));
+            foreach (var d in _temps) Put(d, new Vector3(0, 0.45f, d.isEnemy ? FoeZ : PlayerZ));
             foreach (var d in _dice)
             {
                 if (d.smashing && d.smashTarget != null)

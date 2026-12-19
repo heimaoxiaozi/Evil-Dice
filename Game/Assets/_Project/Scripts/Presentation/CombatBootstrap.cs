@@ -29,8 +29,8 @@ namespace DiceCombat
             DieView.TextMaterial = diceTextMat;
             var sfx = new GameObject("Sfx").AddComponent<Sfx>();
 
-            // Darkest Dungeon 风配色：旧木桌 + 石板台面（直接改材质颜色，重跑 Build Scene 也会用这组）
-            if (floorMat) floorMat.SetColor("_BaseColor", new Color(.17f, .165f, .14f));
+            // Darkest Dungeon 风配色（直接改材质颜色）
+            if (floorMat) floorMat.SetColor("_BaseColor", new Color(.085f, .07f, .055f));   // 暗地面，让两边的光和金线显出来
             if (wallMat) wallMat.SetColor("_BaseColor", new Color(.29f, .2f, .14f));
 
             var tray = new GameObject("DiceTray").AddComponent<DiceTray>();
