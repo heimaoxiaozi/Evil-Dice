@@ -75,7 +75,7 @@ namespace DiceCombat
         {
             ui.Modal("骰子战斗 · 1/3　你的骰子", "你每回合掷 3 颗骰子：");
             ui.AddModalFaceRow(_core.faces, DieLook.Core, "<b>你的骰</b>（金边那颗）：一直跟着你，打赢会变强、能刻上特殊面。");
-            ui.AddModalFaceRow(_pub[0].faces, DieLook.Wood, "<b>普通骰</b> × 2：每场带进去，可以换成特殊骰。", 44f, 2);
+            ui.AddModalFaceRow(_pub[0].faces, DieLook.Wood, "<b>普通骰</b> × 2：每场带进去，可以换成特殊骰。", 58f, 2);
             ui.AddModalChoice("下一页", null, IntroPage2);
         }
         void IntroPage2()
