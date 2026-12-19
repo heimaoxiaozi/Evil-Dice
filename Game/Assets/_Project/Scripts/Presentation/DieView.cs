@@ -200,6 +200,12 @@ namespace DiceCombat
         public Action<DieView, Vector3, float> onImpact;
         bool _impacted;
         public void ResetImpact() => _impacted = false;
+        /// 暂时让这颗骰子不跟其他骰子碰撞（别的骰子在掷的时候用），点击照样有效。
+        public void SetSolid(bool solid)
+        {
+            var col = GetComponent<BoxCollider>();
+            if (col) col.isTrigger = !solid;
+        }
         void OnCollisionEnter(Collision c)
         {
             if (_impacted || Body == null || Body.isKinematic) return;

@@ -251,6 +251,13 @@ namespace DiceCombat
             int nMine = 0, nFoe = 0;
             foreach (var d in which) if (d.isEnemy) nFoe++; else nMine++;
             int kMine = 0, kFoe = 0;
+            // 没在掷的骰子暂时穿透，免得把正在掷的骰子卡住（例如重掷中间那颗）
+            var others = new List<DieView>();
+            foreach (var o in _dice) if (o && !which.Contains(o)) others.Add(o);
+            foreach (var o in _foes) if (o && !which.Contains(o)) others.Add(o);
+            foreach (var o in _temps) if (o && !which.Contains(o)) others.Add(o);
+            foreach (var o in others) o.SetSolid(false);
+
             int order = 0;
             foreach (var d in which)
             {
@@ -259,14 +266,16 @@ namespace DiceCombat
                 d.Body.isKinematic = false;
                 int cnt = d.isEnemy ? nFoe : nMine, k = d.isEnemy ? kFoe++ : kMine++;
                 // 从天而降：落在自己那一边（他：金线上方，你：金线下方）
-                float x = -1.5f + 3f * (cnt == 1 ? 0.5f : k / (float)(cnt - 1)) + UnityEngine.Random.Range(-.25f, .25f);
+                float x = cnt == 1 ? UnityEngine.Random.Range(-1.6f, 1.6f)   // 单颗：落在自己那半边任何位置
+                                   : -1.5f + 3f * k / (float)(cnt - 1) + UnityEngine.Random.Range(-.25f, .25f);
                 float z = (d.isEnemy ? FoeZ : PlayerZ) + UnityEngine.Random.Range(-.3f, .3f);
                 d.ResetImpact();
                 // 起点在镜头看得到的高度，慢一点落下（约 0.8 秒）
                 d.transform.position = transform.TransformPoint(new Vector3(x, 3.1f + UnityEngine.Random.Range(0, .35f), z));
                 d.transform.rotation = UnityEngine.Random.rotationUniform;
-                d.Body.linearVelocity = new Vector3(UnityEngine.Random.Range(-.4f, .4f), -1.2f, UnityEngine.Random.Range(-.3f, .3f));
-                d.Body.angularVelocity = UnityEngine.Random.insideUnitSphere * 10f;
+                // 带一点横向的力和足够的旋转，落地后一定会翻滚几圈
+                d.Body.linearVelocity = new Vector3(UnityEngine.Random.Range(-1.2f, 1.2f), -1.2f, UnityEngine.Random.Range(-.6f, .6f));
+                d.Body.angularVelocity = UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(14f, 20f);
                 StartCoroutine(FallShadow(d));
             }
             yield return WaitSettle(which);
@@ -284,6 +293,7 @@ namespace DiceCombat
                 }
                 yield return WaitSettle(tilted);
             }
+            foreach (var o in others) if (o) o.SetSolid(true);
             yield return Arrange();
             done?.Invoke();
         }
