@@ -148,9 +148,10 @@ namespace DiceCombat
             if (!_poly.TryGetValue(sides, out var pm)) { pm = (LoadMesh("LP-D" + sides), LoadMesh("LP-D" + sides + "Collider")); _poly[sides] = pm; }
             if (pm.vis == null || pm.col == null) { Debug.LogWarning($"[DiceCombat] 找不到 d{sides} 模型，改用方块骰子。"); return false; }
 
-            // 大小：最长边 = 1.15（比方块骰子稍大，面才不会太小）
+            // 大小：按「看起来跟方块骰子一样大」调，尖的形状要放大一点
             Vector3 size = pm.col.bounds.size;
-            float k = 1.15f / Mathf.Max(0.001f, Mathf.Max(size.x, Mathf.Max(size.y, size.z)));
+            float target = sides == 8 ? 1.5f : sides == 10 ? 1.4f : 1.35f;
+            float k = target / Mathf.Max(0.001f, Mathf.Max(size.x, Mathf.Max(size.y, size.z)));
             Vector3 off = -pm.col.bounds.center * k;
 
             var vis = new GameObject("Visual");
@@ -206,7 +207,7 @@ namespace DiceCombat
                 // 字往上的方向：指向离中心最远的那个顶点（三角形面就是指向尖角）
                 Vector3 far = fv[0]; foreach (var p in fv) if ((p - c).sqrMagnitude > (far - c).sqrMagnitude) far = p;
                 _faceUp[i] = Vector3.ProjectOnPlane(far - c, _dirs[i]).normalized;
-                _faceScale[i] = Mathf.Clamp(rIn / 0.45f, .3f, 1f);
+                _faceScale[i] = Mathf.Clamp(rIn / 0.38f, .4f, 1f);
             }
             return true;
         }
