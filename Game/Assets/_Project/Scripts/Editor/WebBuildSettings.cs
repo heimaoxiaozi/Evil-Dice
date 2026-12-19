@@ -27,6 +27,7 @@ namespace DiceCombat.EditorTools
             PlayerSettings.defaultWebScreenWidth = 540;
             PlayerSettings.defaultWebScreenHeight = 960;
             PlayerSettings.productName = "Evil Dice";
+            PlayerSettings.WebGL.template = "PROJECT:EvilDice";   // 自适应竖屏 9:16 的网页模板（Assets/WebGLTemplates/EvilDice）
         }
 
         /// 本机打包：输出到 D:\PathOfExileMobile\WebBuild（需要 Unity Hub 装好 Web Build Support）。
