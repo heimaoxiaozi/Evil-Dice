@@ -1,0 +1,9 @@
+// Cloudflare Workers 部署设定：把 Prototype 文件夹当静态网站发布。
+// 网址根目录会跳到骰子战斗原型（Prototype/web_combat），旧的第七层原型在 /web/。
+{
+  "name": "evil-dice",
+  "compatibility_date": "2026-06-01",
+  "assets": {
+    "directory": "./Prototype"
+  }
+}
