@@ -23,7 +23,7 @@ namespace DiceCombat.EditorTools
         {
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = true;
-            PlayerSettings.WebGL.nameFilesAsHashes = false;
+            PlayerSettings.WebGL.nameFilesAsHashes = true;   // 每次打包文件名都不同：手机不会一直用缓存里的旧版
             PlayerSettings.WebGL.debugSymbolMode = WebGLDebugSymbolMode.Embedded;   // 出错时错误讯息显示函数名，方便找问题
             PlayerSettings.defaultWebScreenWidth = 540;
             PlayerSettings.defaultWebScreenHeight = 960;
