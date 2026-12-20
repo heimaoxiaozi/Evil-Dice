@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>骨骰地牢 · 新玩法原型</title>
+<meta name="claude:search" content="A dark-fantasy dice combat prototype for phones. You roll attack, defense and magic dice and place them into move cards to fight monsters whose intents are shown in advance. Four fights from a ghoul to a bone king boss.">
 <style>
 :root{--bg:#17120e;--panel:#221a14;--parch:#e8d9b5;--ink:#2a1d12;--muted:#8d7b63;--gold:#e0b45c;--atk:#c8453c;--def:#3f74c4;--mag:#8a55c9;--green:#5f9e4f;}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -291,7 +292,7 @@ function render(){
   const e=S.e, acts=intents(), nextIt=e.pattern[(e.pi+acts.length)%e.pattern.length];
   const etags=[]; if(e.armor) etags.push(`<span class="tag c-def">护甲 ${e.armor}</span>`); if(e.poison) etags.push(`<span class="tag" style="color:#9ed06a">中毒 ${e.poison}</span>`); if(e.frozen) etags.push(`<span class="tag" style="color:#9cd4ff">冰冻：攻击减半</span>`); if(e.phase2) etags.push(`<span class="tag" style="color:#ff8a6a">狂怒</span>`);
   const mtags=[]; if(S.shield) mtags.push(`<span class="tag c-def">盾 ${S.shield}</span>`); if(S.trap) mtags.push(`<span class="tag">陷阱 ${S.trap}</span>`); if(S.reflect) mtags.push(`<span class="tag">盾反</span>`); if(S.pPoison) mtags.push(`<span class="tag" style="color:#9ed06a">中毒 ${S.pPoison}</span>`); if(S.curse) mtags.push(`<span class="tag" style="color:#c79cff">诅咒 ${S.curse}</span>`); if(S.ult) mtags.push(`<span class="tag" style="color:#ffb050">骨之审判 ×2</span>`);
-  const dieHtml=(d,cls='')=>`<div class="die ${d.type} ${S.sel.includes(d.id)?'sel':''} ${d.locked?'locked':''} ${S.anim?'roll':''} ${cls}" onclick="tapDie(${d.id})">${d.val}<small>${T[d.type]}</small></div>`;
+  const dieHtml=(d,cls='')=>`<div class="die ${d.type} ${S.sel.includes(d.id)?'sel':''} ${d.locked?'locked':''} ${S.anim?'roll':''} ${cls}" data-a="tapDie" data-v="${d.id}">${d.val}<small>${T[d.type]}</small></div>`;
   const free=S.dice.filter(d=>!d.used || (S.stash===d));
   const all=['slash','block','bolt'].concat(S.cards);
   const cards=all.map(cid=>{
@@ -300,11 +301,11 @@ function render(){
       const lab=T[s.t]+(s.min?`≥${s.min}`:'')+(s.max?`≤${s.max}`:'');
       return `<div class="slot ${s.t} ${d?'f':''}">${d?d.val:lab}</div>`;}).join('');
     const canUse = S.sel.length && S.sel.some(id=>{const d=S.dice.find(x=>x.id===id); return c.slots.some((s,i)=>!fill[i]&&slotOk(s,d));});
-    return `<div class="card ${c.basic?'basic':'k-'+c.kind} ${(!c.basic&&S.used[cid])?'used':''} ${canUse&&!(!c.basic&&S.used[cid])?'ready':''}" onclick="tapCard('${cid}')">
+    return `<div class="card ${c.basic?'basic':'k-'+c.kind} ${(!c.basic&&S.used[cid])?'used':''} ${canUse&&!(!c.basic&&S.used[cid])?'ready':''}" data-a="tapCard" data-v="${cid}">
       <div class="t">${c.name}<em>${c.basic?'基本 · 可重复':'每回合一次'}</em></div><div class="slots">${slots}</div><div class="d">${c.desc}</div></div>`;
   }).join('');
   document.getElementById('app').innerHTML=`
-  <div class="row top"><span>第 ${S.stage+1} 场 / ${FOES.length} · 回合 ${S.turn}</span><span>骰子 ${S.bag.map(t=>`<b class="c-${t}">${T[t]}</b>`).join('')}　<button class="btnq" onclick="help()">怎么玩</button></span></div>
+  <div class="row top"><span>第 ${S.stage+1} 场 / ${FOES.length} · 回合 ${S.turn}</span><span>骰子 ${S.bag.map(t=>`<b class="c-${t}">${T[t]}</b>`).join('')}　<button class="btnq" data-a="help" data-v="">怎么玩</button></span></div>
   <div class="enemy"><div class="portrait">${e.icon}${e.minion?`<span class="minion">💀 ${e.minion}</span>`:''}</div>
     <div class="einfo"><div class="ename"><span>${e.name}${e.boss?' · Boss':e.elite?' · 精英':''}</span></div>
       <div class="bar"><i style="width:${e.hp/e.max*100}%"></i><span>${e.hp} / ${e.max}</span></div>
@@ -315,14 +316,14 @@ function render(){
     <div class="row" style="justify-content:space-between"><div class="tags">${mtags.join('')}</div>
     <div class="soul">魂火 ${[0,1,2,3,4].map(i=>`<b class="${i<S.soul?'on':''}"></b>`).join('')}</div></div></div>
   <div class="tray">${S.dice.filter(d=>!d.used).map(d=>dieHtml(d)).join('') || '<span style="color:#8d7b63;font-size:13px">骰子都用完了，按「结束回合」</span>'}
-    <div class="stash" onclick="tapStash()">${S.stash?dieHtml(S.stash):'留骰格<br>带到下回合'}</div></div>
+    <div class="stash" data-a="tapStash" data-v="">${S.stash?dieHtml(S.stash):'留骰格<br>带到下回合'}</div></div>
   <div class="hint">${S.hint||'点骰子 → 点卡片。放满马上生效。'}</div>
   <div class="cards">${cards}</div>
   <div class="log">${S.log||''}</div>
   <div class="btns">
-    <button class="btn" onclick="reroll()" ${S.rerolls?'':'disabled'}>重掷<small>选中的 · 剩 ${S.rerolls}</small></button>
-    <button class="btn ult" onclick="ultimate()" ${S.soul>=5&&!S.ult?'':'disabled'}>大招<small>魂火 5 · ×2</small></button>
-    <button class="btn main" onclick="endTurn()">结束回合<small>他出手</small></button></div>`;
+    <button class="btn" data-a="reroll" data-v="" ${S.rerolls?'':'disabled'}>重掷<small>选中的 · 剩 ${S.rerolls}</small></button>
+    <button class="btn ult" data-a="ultimate" data-v="" ${S.soul>=5&&!S.ult?'':'disabled'}>大招<small>魂火 5 · ×2</small></button>
+    <button class="btn main" data-a="endTurn" data-v="">结束回合<small>他出手</small></button></div>`;
   S.hint='';
 }
 function floatTxt(t,col,y){ if(typeof document==='undefined') return; const f=document.createElement('div'); f.className='float'; f.textContent=t; f.style.color=col; f.style.top=y+'px'; document.body.appendChild(f); setTimeout(()=>f.remove(),1000);}
@@ -331,12 +332,12 @@ function overlay(title,html,opts){
   if(typeof document==='undefined'){ S.lastOv={title,opts}; return; }
   ovActs=opts.map(o=>o[1]);
   const d=document.createElement('div'); d.className='ov'; d.id='ov';
-  d.innerHTML=`<div class="box"><h2>${title}</h2>${html}${opts.map((o,i)=>`<button class="opt" onclick="ovActs[${i}]()">${o[0]}${o[2]?`<small>${o[2]}</small>`:''}</button>`).join('')}</div>`;
+  d.innerHTML=`<div class="box"><h2>${title}</h2>${html}${opts.map((o,i)=>`<button class="opt" data-a="ov" data-v="${i}">${o[0]}${o[2]?`<small>${o[2]}</small>`:''}</button>`).join('')}</div>`;
   closeOv(); document.body.appendChild(d);
 }
 function closeOv(){ if(typeof document==='undefined') return; const o=document.getElementById('ov'); if(o) o.remove(); }
 function showCard(cid){ const c=CARDS[cid]; overlay(c.name, `<p>${c.desc}</p><p>格子：${c.slots.map(s=>T[s.t]+(s.min?'≥'+s.min:'')+(s.max?'≤'+s.max:'')).join('、')}</p><p>${c.basic?'基本卡：一回合可以用很多次。':'招式卡：每回合用一次。'}</p>`, [['知道了', closeOv]]); }
-function help(){ overlay('怎么玩', `
+function help(first){ overlay('怎么玩', `
 <p><b>怪物不掷骰</b>：它要做什么，上面一直亮着（还会预告下回合）。</p>
 <p><b>你掷骰</b>：开局 4 颗——<span class="c-atk">攻</span>、<span class="c-atk">攻</span>、<span class="c-def">防</span>、<span class="c-mag">魔</span>，每颗 1–6。有 1 次免费重掷（选骰子按「重掷」）。</p>
 <p><b>放进卡片</b>：点骰子，再点卡片。卡片放满<b>马上生效</b>。基本卡（斩击、格挡、魔弹）一回合可以用很多次；招式卡一回合一次。格子上写着条件，例如「攻≥5」。</p>
@@ -344,9 +345,13 @@ function help(){ overlay('怎么玩', `
 <p><b>破势</b>：意图上写「破势 6」，这回合打它 6 以上就打断。</p>
 <p><b>留骰格</b>：用不到的骰子放进去，下回合留着。</p>
 <p><b>魂火</b>：你挨打、一张卡打出 10 以上、打断它，都积 1 点。满 5 点放大招「骨之审判」：之后放的卡效果 ×2。</p>
-<p>盾每回合清零（铁壁例外）。打完一场挑奖励：新招式卡、新骰子或回血。4 场：食尸鬼 → 骷髅弓手 → 沼泽女巫（精英）→ 骨王（Boss）。</p>`, [['开始', closeOv]]); }
+<p>盾每回合清零（铁壁例外）。打完一场挑奖励：新招式卡、新骰子或回血。4 场：食尸鬼 → 骷髅弓手 → 沼泽女巫（精英）→ 骨王（Boss）。</p>`, [[first?'开始':'知道了', ()=>{ closeOv(); if(first) newRun(); }]]); }
 
-if(typeof document!=='undefined'){ newRun(); help(); }
+const ACT={tapDie:v=>tapDie(+v),tapCard:v=>tapCard(v),reroll,ultimate,endTurn,tapStash,help,closeOv,ov:v=>ovActs[+v]()};
+if(typeof document!=='undefined'){
+  document.addEventListener('click',ev=>{ const el=ev.target.closest('[data-a]'); if(!el) return; const f=ACT[el.dataset.a]; if(f){ ev.preventDefault(); try{ f(el.dataset.v); }catch(err){ console.error(err); S&&(S.log='出错：'+err.message); render(); } } });
+  help(true);
+}
 if(typeof module!=='undefined') module.exports={get S(){return S;},newRun,startTurn,tapDie,tapCard,reroll,endTurn,ultimate,tapStash,CARDS,FOES,startFight,intents};
 </script>
 </body>
