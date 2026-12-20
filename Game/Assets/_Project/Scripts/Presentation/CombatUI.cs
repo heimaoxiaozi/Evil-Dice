@@ -220,12 +220,12 @@ namespace DiceCombat
             UIKit.Anchor(_report, .05f, full ? .485f : .57f, .95f, .765f);
             var list = full ? rows : rows.Skip(Mathf.Max(0, rows.Count - 2)).ToList();   // 纸条只留最新两条
             int n = full ? Mathf.Min(4, list.Count) : list.Count;
-            _reportCo = StartCoroutine(ReportIn(list, n, full ? 3 : 2, skipAnim));
+            _reportCo = StartCoroutine(ReportIn(list, n, 2, skipAnim));   // 一两行时一行占一半，字大一点
         }
         IEnumerator ReportIn(IList<CombatModel.Result.Row> rows, int n, int minSlots, int skipAnim)
         {
             float slot = 1f / Mathf.Max(minSlots, n);   // 一行的高度
-            int fs = n >= 4 ? 30 : 34, ns = n >= 4 ? 40 : 48;
+            int fs = n >= 4 ? 30 : n == 3 ? 34 : 38, ns = n >= 4 ? 40 : n == 3 ? 48 : 56;
             for (int i = 0; i < n; i++)
             {
                 if (!_report) yield break;
