@@ -195,7 +195,9 @@ namespace DiceCombat
         public void SetChips(int n) { _chipN = n; RefreshStatus(); }
         public void SetCharmCount(int n) { _charmN = n; RefreshStatus(); }
         void RefreshStatus() => _chips.text = $"护符 {_charmN}/3 · 筹码 {_chipN}";
-        public void SetPlayer(int hp, int max) => _pBar.Set(hp, max);
+        int _mana = -1, _php, _pmax;
+        public void SetPlayer(int hp, int max) { _php = hp; _pmax = max; _pBar.Set(hp, max, 0, _mana >= 0 ? $"<color=#c9a8f0>　魔力 {_mana}</color>" : ""); }
+        public void SetMana(int m) { _mana = m; if (_pmax > 0) SetPlayer(_php, _pmax); }
         public void SetIntent(string s) { _intent.fontSize = 36; CjkWrap.Set(_intentHead, ""); CjkWrap.Set(_intent, s); }
         /// 意图卡：大字（招式 + 伤害）+ 小字（谁先手、掷出什么、算式）。
         public void SetIntent(string head, string sub)
@@ -386,13 +388,13 @@ namespace DiceCombat
             t.gameObject.AddComponent<LayoutElement>();
         }
         /// 一排可点的骰面（刻面时选要换掉的那一面）。
-        public void AddModalFaceSlots(IList<Face> faces, DieLook look, Action<int> onPick)
+        public void AddModalFaceSlots(IList<Face> faces, DieLook look, Action<int> onPick, bool sym = false)
         {
             AddModalSlots(new string[faces.Count], onPick);
             var row = _modalBody.GetChild(_modalBody.childCount - 1);
             for (int i = 0; i < faces.Count && i < row.childCount; i++)
             {
-                var cell = DiceFaceUI.Face(row.GetChild(i), faces[i], look, 86f);
+                var cell = DiceFaceUI.Face(row.GetChild(i), faces[i], look, 86f, sym);
                 cell.anchorMin = cell.anchorMax = new Vector2(.5f, .5f); cell.anchoredPosition = Vector2.zero;
             }
         }
@@ -410,7 +412,7 @@ namespace DiceCombat
             }
         }
         /// 在说明框里加一行：左边一排小骰面，右边一段说明。
-        public void AddModalFaceRow(IList<Face> faces, DieLook look, string text, float size = 58f, int copies = 1)
+        public void AddModalFaceRow(IList<Face> faces, DieLook look, string text, float size = 58f, int copies = 1, bool sym = false)
         {
             var row = UIKit.Rect("FaceRow", _modalBody);
             float w = faces.Count * size * 1.18f + 10;
@@ -419,7 +421,7 @@ namespace DiceCombat
             for (int c = 0; c < copies; c++)
             {
                 float y0 = 1f - (c + 1f) / copies, y1 = 1f - (float)c / copies;
-                var strip = DiceFaceUI.Strip(row, faces, look, size, new Vector2(0, y0), new Vector2(0, y1), TextAnchor.MiddleLeft);
+                var strip = DiceFaceUI.Strip(row, faces, look, size, new Vector2(0, y0), new Vector2(0, y1), TextAnchor.MiddleLeft, sym);
                 strip.sizeDelta = new Vector2(w, 0); strip.pivot = new Vector2(0, .5f); strip.anchoredPosition = Vector2.zero;
             }
             var t = UIKit.Label("T", row, text, 40, Txt, TextAnchor.MiddleLeft);
@@ -447,12 +449,12 @@ namespace DiceCombat
             UIKit.Anchor(_coreRow, .05f, .02f, .95f, .23f);   // 底部这一块放大：字和小骰面都大一点
             float s1 = core.Count > 8 ? 34f : 40f;
             var l1 = UIKit.Label("L", _coreRow, "你的骰", 34, Txt, TextAnchor.MiddleLeft); UIKit.Anchor(l1.rectTransform, 0, .5f, .22f, 1);
-            DiceFaceUI.Strip(_coreRow, core, DieLook.Core, s1, new Vector2(.22f, .5f), new Vector2(1, 1), TextAnchor.MiddleLeft);
+            DiceFaceUI.Strip(_coreRow, core, DieLook.Core, s1, new Vector2(.22f, .5f), new Vector2(1, 1), TextAnchor.MiddleLeft, true);
             var l2 = UIKit.Label("L", _coreRow, "普通骰", 34, Txt, TextAnchor.MiddleLeft); UIKit.Anchor(l2.rectTransform, 0, 0, .22f, .5f);
             for (int i = 0; i < pubs.Count; i++)
             {
                 float x0 = .22f + i * .39f;
-                DiceFaceUI.Strip(_coreRow, pubs[i].faces, pubs[i].look, 34f, new Vector2(x0, 0), new Vector2(x0 + .38f, .5f), TextAnchor.MiddleLeft);
+                DiceFaceUI.Strip(_coreRow, pubs[i].faces, pubs[i].look, 34f, new Vector2(x0, 0), new Vector2(x0 + .38f, .5f), TextAnchor.MiddleLeft, true);
             }
         }
         RectTransform _coreRow;

@@ -56,7 +56,7 @@ namespace DiceCombat
         Image _shade;
         bool _init;
 
-        public void Set(int hp, int max, int armor = 0)
+        public void Set(int hp, int max, int armor = 0, string suffix = "")
         {
             bool snap = !_init || Mathf.Max(1, max) != _max || (hp >= max && _hp <= 0);   // 新的一场：直接跳到位，不播动画
             _init = true;
@@ -66,7 +66,7 @@ namespace DiceCombat
             else if (t < _target - .0001f) { _ghostVal = Mathf.Max(_ghostVal, _shown); _shown = t; _ghostHold = .6f; }   // 掉血：马上降，白色拖影留着
             else if (t > _target + .0001f) { _heal.fillAmount = t; }                                                  // 回血：绿色先亮，红色再长上去
             _target = t; _hp = hp;
-            CjkWrap.Set(_label, $"{Mathf.Max(0, hp)} / {max}" + (armor > 0 ? $"<color=#a9c8f0>　盾 {armor}</color>" : ""));
+            CjkWrap.Set(_label, $"{Mathf.Max(0, hp)} / {max}" + (armor > 0 ? $"<color=#a9c8f0>　盾 {armor}</color>" : "") + suffix);
             if (armor > 0)
             {
                 float a = Mathf.Clamp01(armor / (float)_max), start = Mathf.Min(t, 1f - a);

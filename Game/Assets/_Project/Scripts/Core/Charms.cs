@@ -9,11 +9,11 @@ namespace DiceCombat
         public const int Max = 3;
         public static readonly (string id, string name, string desc)[] All =
         {
-            ("fang",  "磨利的牙", "对子类招式伤害 +2"),
-            ("chain", "连环锁",   "顺子类招式多打一下（再打一次最小那颗）"),
+            ("fang",  "磨利的牙", "每回合第一下伤害 +2"),
+            ("chain", "连环锁",   "用连携招式时，多打一下 3"),
             ("oath",  "铁誓",     "完美格挡时回 3 血"),
             ("lead",  "灌铅",     "第一次重掷后，点数最小那颗 +1"),
-            ("drum",  "战鼓",     "拼招赢了，伤害 ×1.5"),
+            ("drum",  "战鼓",     "你先手时，第一下 +3"),
             ("bat",   "吸血蝠",   "一次打出 10 以上伤害时，回 2 血"),
             ("miser", "守财奴",   "每打赢一层多拿 6 筹码"),
             ("seer",  "先知之眼", "先手骰 +2"),

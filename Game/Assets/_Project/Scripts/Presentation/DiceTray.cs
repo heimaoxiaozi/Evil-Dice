@@ -267,7 +267,7 @@ namespace DiceCombat
         {
             var d = DieView.Create(def, false, mat, transform);
             d.onImpact = Impact;
-            d.isEnemy = true; d.index = _foes.Count;
+            d.isEnemy = true; d.showSym = false; d.index = _foes.Count; d.Refresh();
             d.Body.isKinematic = true; d.transform.localPosition = new Vector3(0, -5, 0);
             _foes.Add(d);
             return d;
@@ -276,7 +276,7 @@ namespace DiceCombat
         {
             var d = DieView.Create(def, core, mat, transform);
             d.onImpact = Impact;
-            d.isEnemy = enemy; d.temp = true; d.index = _temps.Count;
+            d.isEnemy = enemy; d.temp = true; d.showSym = false; d.index = _temps.Count; d.Refresh();
             d.Body.isKinematic = true; d.transform.localPosition = new Vector3(0, -5, 0);
             _temps.Add(d);
             return d;

@@ -13,8 +13,9 @@ namespace DiceCombat
         public string[] plan; public int idx, hp, maxHp, chips, revives;
         public string core; public string[] charms; public int[] events;
         public string[] pubName; public int[] pubLook; public string[] pubFaces;
+        public string[] moves; public int slots;   // 装备的招式、招式槽数
 
-        public static string Enc(IEnumerable<Face> faces) => string.Join(",", faces.Select(f => $"{(int)f.kind}.{f.value}"));
+        public static string Enc(IEnumerable<Face> faces) => string.Join(",", faces.Select(f => $"{(int)f.kind}.{f.value}.{(int)f.sym}"));
         public static List<Face> Dec(string s)
         {
             var list = new List<Face>();
@@ -23,7 +24,8 @@ namespace DiceCombat
             {
                 var kv = p.Split('.');
                 var k = (FaceKind)int.Parse(kv[0]); int v = int.Parse(kv[1]);
-                list.Add(k == FaceKind.Number ? Face.Num(v) : Face.Of(k));
+                var sy = kv.Length > 2 ? (Sym)int.Parse(kv[2]) : Sym.None;   // 旧存档没有符号：按点数自动给
+                list.Add(k == FaceKind.Number ? Face.Num(v, sy) : Face.Of(k));
             }
             return list;
         }

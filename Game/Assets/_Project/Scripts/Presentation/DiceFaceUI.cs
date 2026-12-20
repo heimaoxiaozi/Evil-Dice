@@ -26,9 +26,12 @@ namespace DiceCombat
         };
 
         /// 一颗小骰面。
-        public static RectTransform Face(Transform parent, Face f, DieLook look, float size)
+        /// 符号的点色：攻红、防蓝、魔紫
+        public static Color SymPip(Sym s) => s switch { Sym.Atk => new Color(.86f, .2f, .16f), Sym.Def => new Color(.22f, .5f, .9f), Sym.Mag => new Color(.62f, .32f, .9f), _ => Color.white };
+        public static RectTransform Face(Transform parent, Face f, DieLook look, float size, bool sym = false)
         {
             var (bg, pip) = Colors(look);
+            if (sym && f.IsNumber) pip = SymPip(f.Symbol);   // 你的骰子：点的颜色 = 符号
             var cell = UIKit.Panel("Face", parent, bg);
             cell.raycastTarget = false;
             var rt = cell.rectTransform; rt.sizeDelta = new Vector2(size, size);
@@ -67,14 +70,14 @@ namespace DiceCombat
         }
 
         /// 一排六面，放进 parent 的指定区域。
-        public static RectTransform Strip(Transform parent, IList<Face> faces, DieLook look, float size, Vector2 anchorMin, Vector2 anchorMax, TextAnchor align = TextAnchor.MiddleRight)
+        public static RectTransform Strip(Transform parent, IList<Face> faces, DieLook look, float size, Vector2 anchorMin, Vector2 anchorMax, TextAnchor align = TextAnchor.MiddleRight, bool sym = false)
         {
             var row = UIKit.Rect("Faces", parent);
             row.anchorMin = anchorMin; row.anchorMax = anchorMax; row.offsetMin = row.offsetMax = Vector2.zero;
             var h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
             h.spacing = size * .18f; h.childAlignment = align;
             h.childControlWidth = h.childControlHeight = false; h.childForceExpandWidth = h.childForceExpandHeight = false;
-            foreach (var f in faces) Face(row, f, look, size);
+            foreach (var f in faces) Face(row, f, look, size, sym);
             return row;
         }
     }

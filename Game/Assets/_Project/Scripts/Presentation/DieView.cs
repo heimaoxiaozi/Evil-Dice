@@ -44,6 +44,7 @@ namespace DiceCombat
         MaterialPropertyBlock _mpb;
         Color _baseColor;
         public bool selected, blocked, sealedDie, dimmed, smashing;
+        public bool showSym = true;   // 你的骰子显示符号（敌人、先手骰、事件骰不显示）
         public bool isEnemy;          // 敌人的骰子（从骰盘远端掷进来，排在上排）
         public bool temp;             // 先手骰之类，用完就收走
         public DieView smashTarget;   // 这颗拿去砸哪颗敌人骰子
@@ -380,6 +381,7 @@ namespace DiceCombat
                 _icons[i].sprite = icon;
                 _icons[i].enabled = icon != null;
                 _labels[i].text = icon != null ? "" : f.Label;   // 有图案就不显示字
+                if (icon == null && f.IsNumber && !isEnemy && !temp && showSym) _labels[i].text = $"{f.Label}\n<size=34>{Face.SymName(f.Symbol)}</size>";   // 你的骰子：数字下面写符号
                 var lc = LabelColor(f);
                 _labels[i].color = lc;
                 if (_hi[i] != null) { _hi[i].text = _labels[i].text; _hi[i].color = EdgeColor(lc); }
