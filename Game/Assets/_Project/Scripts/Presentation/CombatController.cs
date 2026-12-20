@@ -1080,7 +1080,8 @@ namespace DiceCombat
         // —— 招式书：三选一装进招式槽；槽满了要换掉一个 ——
         void PickMove(string title, int count, System.Action next, System.Action onTake = null)
         {
-            var pool = Moves.All.Where(m => !_moves.Contains(m.id)).OrderBy(_ => Random.value).Take(count).ToList();
+            bool first = _moves.Count == 0;   // 第一个招式：只给用骰子的招式（法术、被动还没魔力 / 没用处）
+            var pool = Moves.All.Where(m => !_moves.Contains(m.id) && (!first || (m.kind != MoveKind.Spell && m.kind != MoveKind.Passive))).OrderBy(_ => Random.value).Take(count).ToList();
             if (pool.Count == 0) { next(); return; }
             var ch = pool.Select(m => ($"{m.name}　<size=30>{m.KindName}</size>", m.kind == MoveKind.Spell ? $"{m.cost} 魔力：{m.desc}" : m.desc, (System.Action)(() => TakeMove(m.id, next, onTake)))).ToList();
             ch.Add(("不要", null, next));
@@ -1121,9 +1122,9 @@ namespace DiceCombat
             ui.Modal(title, body, choices.ToArray());
             // 号码改成小骰面：点数用圆点、骷髅用图案，放在按钮上半部正中间
             for (int k = 0; k < opts.Count && k < ui.LastChoices.Count; k++)
-                DiceFaceUI.Strip(ui.LastChoices[k].transform, opts[k].faces, opts[k].look, 56f, new Vector2(.15f, .42f), new Vector2(.85f, .84f), TextAnchor.MiddleCenter);   // 上面留白，不贴木牌边
+                DiceFaceUI.Strip(ui.LastChoices[k].transform, opts[k].faces, opts[k].look, 56f, new Vector2(.15f, .42f), new Vector2(.85f, .84f), TextAnchor.MiddleCenter, true);   // 上面留白，不贴木牌边
             if (ui.LastChoices.Count > opts.Count)
-                DiceFaceUI.Strip(ui.LastChoices[opts.Count].transform, Face.Numbers(1, 2, 3, 4, 5, 6), DieLook.Wood, 56f, new Vector2(.15f, .42f), new Vector2(.85f, .84f), TextAnchor.MiddleCenter);   // 上面留白，不贴木牌边
+                DiceFaceUI.Strip(ui.LastChoices[opts.Count].transform, Face.Numbers(1, 2, 3, 4, 5, 6), DieLook.Wood, 56f, new Vector2(.15f, .42f), new Vector2(.85f, .84f), TextAnchor.MiddleCenter, true);   // 上面留白，不贴木牌边
         }
 
         // —— 黑市骰贩：营火之后 ——
