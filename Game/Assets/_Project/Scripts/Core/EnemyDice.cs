@@ -85,7 +85,7 @@ namespace DiceCombat
             if (e.id == "witch")   // 3 × d8
             {
                 if (pair) return new IntentDef { name = "枯骨爪", kind = IntentKind.Attack, rank = 1, damage = pairVal * 2 + 2, hits = 1, formula = P(pairVal, 2) };
-                if (adjacent) return new IntentDef { name = "诅咒", kind = IntentKind.Attack, rank = 0, damage = 3, hits = 1, special = "curse", formula = "有两颗相邻 → 3 伤害，并把你一颗普通骰的一面变成骷髅" };
+                if (straight) return new IntentDef { name = "诅咒", kind = IntentKind.Attack, rank = 2, damage = 3, hits = 1, special = "curse", formula = "顺子 → 3 伤害，并把你一颗普通骰的一面变成骷髅" };   // 以前是「两颗相邻」，42% 太常出现
                 return new IntentDef { name = "阴火", kind = IntentKind.Attack, rank = 0, damage = max, hits = 1, formula = $"最大 {max}" };
             }
             if (e.id == "corpse")   // 2 × d10
@@ -163,10 +163,10 @@ namespace DiceCombat
                 H + "她的骰子" + E + "：骨骰 d8 × 3（1～8）\n\n" +
                 H + "招式表" + E + "（掷出什么就出什么招）\n" +
                 "·\u00A0对子 → <b>枯骨爪</b>：对子点数 ×2 + 2\n" +
-                "·\u00A0有两颗相邻 → <b>诅咒</b>：3 伤害，并把你一颗普通骰的一面变成骷髅\n" +
+                "·\u00A0顺子 → <b>诅咒</b>：3 伤害，并把你一颗普通骰的一面变成骷髅\n" +
                 "·\u00A0其他 → <b>阴火</b>：最大那颗\n\n" +
                 H + "特质" + E + "\n" +
-                "·\u00A0<b>死灵契约</b>：诅咒只在这一场有效，她倒下时解除（最多诅咒 3 面）";
+                "·\u00A0<b>死灵契约</b>：诅咒只在这一场有效，她倒下时解除（最多诅咒 2 面）";
             if (e.id == "corpse") return
                 "被铁链拴在地牢里的巨大腐尸，第四层的Boss。\n\n" +
                 H + "它的骰子" + E + "：腐骨骰 d10 × 2（1～10）\n\n" +
@@ -209,7 +209,7 @@ namespace DiceCombat
         {
             { "ghoul",   new[] { new[] { 4, 4 }, new[] { 5, 2 }, new[] { 3, 1 } } },
             { "exec",    new[] { new[] { 7, 7 }, new[] { 7, 8 }, new[] { 2, 5 }, new[] { 10, 3 } } },
-            { "witch",   new[] { new[] { 5, 5, 2 }, new[] { 3, 4, 8 }, new[] { 2, 5, 7 } } },
+            { "witch",   new[] { new[] { 5, 5, 2 }, new[] { 3, 4, 5 }, new[] { 2, 5, 7 } } },
             { "corpse",  new[] { new[] { 6, 6 }, new[] { 1, 4 }, new[] { 9, 3 } } },
             { "knight",  new[] { new[] { 7, 7, 2 }, new[] { 4, 5, 6 }, new[] { 9, 2, 6 } } },
             { "gambler", new[] { new[] { 13, 13 }, new[] { 12, 14 }, new[] { 18, 5 } } },

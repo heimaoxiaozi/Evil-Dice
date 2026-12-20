@@ -39,7 +39,8 @@ namespace DiceCombat
         int _chips;                     // 筹码：打赢得，商店和事件用
         readonly List<string> _charms = new List<string>();   // 护符（最多 3 个）
         bool _tuned, _tuning;           // 这回合用过筹码改点了吗 / 正在选要改的骰子
-        int _streak; bool _jokerNext;   // 连胜：连两回合招式打中 → 下回合你的骰第一次掷当 Joker
+        int _streak; bool _jokerNext;
+        int _revives;                   // 恶魔的交易：这一局复活过几次（最多 2 次，20 / 40 筹码）   // 连胜：连两回合招式打中 → 下回合你的骰第一次掷当 Joker
         const int TuneCost = 5;
         readonly List<CombatModel.Result.Row> _notes = new List<CombatModel.Result.Row>();   // 这回合发生的事（先手骰、骷髅、暴食……），显示成纸条
         readonly HashSet<string> _tips = new HashSet<string>();   // 教学弹窗：每种只弹一次
@@ -642,7 +643,7 @@ namespace DiceCombat
 
             if (r.reflected > 0) { sfx.Hurt(); ui.Float($"反弹 -{r.reflected}", new Color(1f, .4f, .35f), .27f, 70); }
             if (r.stolen > 0) ui.Float($"抽成 -{r.stolen}", new Color(1f, .8f, .3f), .23f, 64);
-            if (enemyActs && !r.enemyCancelled && r.enemyLanded && intent.special == "curse" && _curses < 3 && _m.hp > 0)
+            if (enemyActs && !r.enemyCancelled && r.enemyLanded && intent.special == "curse" && _curses < 2 && _m.hp > 0)
             {
                 // 诅咒：你一颗普通骰的一面变成骷髅（这一场）
                 var cands = new List<(int die, int face)>();
@@ -681,8 +682,30 @@ namespace DiceCombat
         // —— 一场结束 ——
         void Lose()
         {
-            ui.Modal("你倒下了", $"{_m.enemy.displayName}拖着你的身体走进黑暗。\n（目前：输一场就重来）",
-                ("重新开始", null, () => UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex)));
+            System.Action restart = () => UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+            // 恶魔的交易：用筹码复活，回一半血，这一场继续（一局最多 2 次：20、40 筹码）
+            if (_revives < 2)
+            {
+                int cost = _revives == 0 ? 20 : 40;
+                int half = Mathf.CeilToInt(_maxHp / 2f);
+                bool ok = _chips >= cost;
+                var ch = new List<(string, string, System.Action)>();
+                if (ok) ch.Add(($"付 {cost} 筹码", $"回到 {half}/{_maxHp} 血，这一场继续（还剩 {1 - _revives} 次机会）", () =>
+                {
+                    ui.CloseModal();
+                    Chips(-cost); _revives++;
+                    _m.hp = half; _hp = half;
+                    sfx.Perfect(); ui.Flash(new Color(.9f, .7f, .2f)); ui.Float("复活", new Color(1f, .85f, .4f), .5f, 90);
+                    RefreshTop();
+                    if (_m.enemyHp <= 0) { Win(); return; }
+                    _phase = Phase.Result;
+                    ui.SetButtons(("下一回合", null, true, NextTurn));
+                }));
+                ch.Add(("放弃，重新开始", null, restart));
+                ui.Modal("恶魔的交易", $"你倒在{_m.enemy.displayName}脚下。\n黑暗里伸出一只手：「给我 {cost} 筹码，我再给你一次机会。」\n\n你有 {_chips} 筹码。" + (ok ? "" : $"\n<color=#ff9a5c>筹码不够（要 {cost}）。</color>"), ch.ToArray());
+                return;
+            }
+            ui.Modal("你倒下了", $"{_m.enemy.displayName}拖着你的身体走进黑暗。\n恶魔不再跟你做交易了。", ("重新开始", null, restart));
         }
 
         void RestorePub()
@@ -1063,7 +1086,7 @@ namespace DiceCombat
         {
             ui.Modal("规则", "一回合：掷先手骰（大的赢，平手算你；赢的人选抢攻或观望）→ 后手的人看着对方的骰子再掷 → 掷 3 颗（你的骰 + 2 普通骰）→ 选骰重掷（最多 2 次，第 2 次掉 2 血）→ 点骰子分成「盾」「砸骰」和「招式」→ 出招\n\n" +
                 "抢攻（先手）：伤害 +2，先打出去；先手打死或击倒他，他这回合就出不了手，但看不到他的招。\n观望：让对方先掷。\n后手：看得到他掷了什么，还能<b>砸骰</b>——用一颗点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。小骰子砸不碎大骰子（d6 砸不动 d12）。\n\n血量：会带到下一层，每打赢一层回 10 血。「血」面出招时朝上回 3 血。\n筹码：普通层赢了 12、Boss 25。第 1、3、5 层之后有随机事件，营火之后有黑市骰贩。\n你的骰：打赢第 1 层和 Boss（第 2、4 层）升一阶 d6 → d8 → d10 → d12，点数更大，但比较难凑招式。\n营火（第 2、4 层之后）：回 15 血 / 你的骰升一阶 / 刻一面，三选一。\n\n" +
-                "他的招式表和特质：点上面的立绘查看。\n护符和筹码：点右上角「护符 · 筹码」那一行。\n改点：出招前花 5 筹码把一颗骰子 ±1（一回合一次）。\n连胜：连续两回合招式打中，下回合你的骰第一次掷当 Joker。\n大骰专属（你的骰 7 点以上）：重锤＝你的骰 + 普通骰对子 ×2；巨人一击＝掷到最大面，散点 ×2。\n\n" +
+                "他的招式表和特质：点上面的立绘查看。\n护符和筹码：点右上角「护符 · 筹码」那一行。\n改点：出招前花 5 筹码把一颗骰子 ±1（一回合一次）。\n连胜：连续两回合招式打中，下回合你的骰第一次掷当 Joker。\n倒下时：恶魔的交易，付 20 筹码复活（第二次 40），回一半血继续打，一局最多两次。\n大骰专属（你的骰 7 点以上）：重锤＝你的骰 + 普通骰对子 ×2；巨人一击＝掷到最大面，散点 ×2。\n\n" +
                 "散点：普通攻击，伤害 = 最大一颗（怪物的 +2、+1 是它们自己的特质）\n对子：重击，对子点数 ×2，无视护甲\n顺子：连续的点数，连击 3 下（7-8-9 也算）\n豹子：处决，总点数 ×1.5，击倒一回合\n\n" +
                 "盾：点数 = 挡掉的伤害，但不能组招式\n完美格挡：盾刚好等于他的伤害 → 下回合你的骰 +1\n拼招：只有你<b>后手</b>（看得到他的骰子）、又不拿盾时才会拼招：等级高的赢，同级比伤害，输的被打断。你先手时不拼招，你的招式先打出去\n\n" +
                 "特殊招式：1-2-3 起手式（下回合多一颗）· 4-5-6 天顺（4+5+12）· 1-1-1 蛇眼（挡下并反弹 10）· 6-6-6 魔王（54，不会被打断）· 两颗骷髅 献祭（自伤 6，敌人 12 真伤）\n\n" +
