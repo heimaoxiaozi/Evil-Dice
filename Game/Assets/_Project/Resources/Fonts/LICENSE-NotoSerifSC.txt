@@ -1,3 +1,0 @@
-Noto Serif SC — Copyright 2017 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
-Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
-本项目使用的是 600 字重、只保留常用汉字（GB2312）与游戏内用到的字的子集。
