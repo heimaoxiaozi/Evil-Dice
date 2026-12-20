@@ -48,8 +48,8 @@ namespace DiceCombat
             Candle(new Vector3(2.7f, 1.5f, -2.2f));
             // 小字贴在金线两边的右角，不挡骰子
             // 地盘名字放在各自那块的左边角落，不压金线、不挡骰子
-            FloorText("他的地盘", new Vector3(-2.35f, .02f, 2.15f), new Color(1f, .45f, .35f, .32f));
-            FloorText("你的地盘", new Vector3(-2.35f, .02f, -2.3f), new Color(1f, .85f, .5f, .32f));
+            // 拿掉（2026-12-20，玩家觉得不用强调）：FloorText("他的地盘", new Vector3(-2.35f, .02f, 2.15f), new Color(1f, .45f, .35f, .32f));
+            // 拿掉（2026-12-20，玩家觉得不用强调）：FloorText("你的地盘", new Vector3(-2.35f, .02f, -2.3f), new Color(1f, .85f, .5f, .32f));
 
             // 看不见的高墙 + 天花板：四面都封到 6 高，骰子再怎么弹都飞不出去
             Box("Ceiling", new Vector3(0, 6f, 0), new Vector3(halfWidth * 2 + 1.2f, 0.2f, halfDepth * 2 + 1.2f), null, false);
