@@ -61,7 +61,12 @@ namespace DiceCombat
         {
             public List<string> lines = new List<string>();
             public int dealt, taken, blocked, selfDamage, reflected, stolen;
-            public bool enemyLanded;   // 他的招真的打出来了（诅咒、出千要看这个）
+            public bool enemyLanded;
+            /// 战报条的一行：图标字、说明、右边的大数字、种类（打出 / 受到 / 他加强 / 说明）
+            public enum Kind { Note, Deal, Take, Buff }
+            public struct Row { public string icon, text, num; public Kind kind; }
+            public List<Row> rows = new List<Row>();
+            public void Add(string icon, string text, string num, Kind kind, string line) { rows.Add(new Row { icon = icon, text = text, num = num, kind = kind }); lines.Add(line); }   // 他的招真的打出来了（诅咒、出千要看这个）
             public bool clash, clashWon, perfect, bigHit, enemyCancelled, playerCancelled;
         }
 
@@ -92,16 +97,16 @@ namespace DiceCombat
             if (mv != null && mv.counter)
             {
                 myHits.Clear();
-                if (enemyAttacks) { enemyHits.Clear(); enemyHp -= 10; r.dealt += 10; r.lines.Add("<b>蛇眼</b>：挡下他的攻击，反弹 <b>10</b>"); }
-                else { enemyHp -= 3; r.dealt += 3; r.lines.Add("<b>蛇眼</b>：他没出手，只打出 3"); }
+                if (enemyAttacks) { enemyHits.Clear(); enemyHp -= 10; r.dealt += 10; r.Add("攻", "蛇眼：挡下他的攻击并反弹", "-10", Result.Kind.Deal, "<b>蛇眼</b>：挡下他的攻击，反弹 <b>10</b>"); }
+                else { enemyHp -= 3; r.dealt += 3; r.Add("攻", "蛇眼：他没出手", "-3", Result.Kind.Deal, "<b>蛇眼</b>：他没出手，只打出 3"); }
             }
             else if (enemyAttacks && mv != null && block.Count == 0 && !playerFirst)   // 拼招只属于看得到他骰子的后手
             {
                 r.clash = true;
                 int ePow = it.rank * 100 + it.damage * Mathf.Max(1, it.hits);
-                if (mv.unbreakable || mv.Power > ePow) { r.clashWon = true; enemyHits.Clear(); r.lines.Add($"<b>拼招赢了！</b>你的{mv.name}打断了他的{it.name}"); }
-                else if (mv.Power < ePow) { myHits.Clear(); r.lines.Add($"<b>拼招输了</b>，你的{mv.name}被{it.name}打断"); }
-                else r.lines.Add("拼招平手，两边都打中");
+                if (mv.unbreakable || mv.Power > ePow) { r.clashWon = true; enemyHits.Clear(); r.Add("拼", $"拼招赢了：打断他的{it.name}", "", Result.Kind.Note, $"<b>拼招赢了！</b>你的{mv.name}打断了他的{it.name}"); }
+                else if (mv.Power < ePow) { myHits.Clear(); r.Add("拼", $"拼招输了：{mv.name}被打断", "", Result.Kind.Note, $"<b>拼招输了</b>，你的{mv.name}被{it.name}打断"); }
+                else r.Add("拼", "拼招平手：两边都打中", "", Result.Kind.Note, "拼招平手，两边都打中");
             }
 
             bool knockedNow = false;
@@ -117,19 +122,20 @@ namespace DiceCombat
                 }
                 r.dealt += dealt;
                 r.bigHit = dealt >= 15;
-                r.lines.Add($"你的 <b>{mv.name}</b>（{mv.RankLabel}）造成 <b>{dealt}</b> 伤害" + (mv.pierce && !ironLaw ? "（无视护甲）" : "") + (mv.pierce && ironLaw ? "（<b>铁律</b>：不能无视护甲）" : ""));
-                if (parry) { hp -= it.reflect; r.reflected = it.reflect; r.lines.Add($"<b>招架</b>：他把你的攻击弹回来，你受到 <b>{it.reflect}</b>"); }
+                r.Add("攻", $"你的{mv.name} → {enemy.displayName}" + (mv.pierce && !ironLaw ? "<size=26>　无视护甲</size>" : "") + (mv.pierce && ironLaw ? "<size=26>　铁律：不能无视护甲</size>" : ""), $"-{dealt}", Result.Kind.Deal,
+                    $"你的 <b>{mv.name}</b>（{mv.RankLabel}）造成 <b>{dealt}</b> 伤害" + (mv.pierce && !ironLaw ? "（无视护甲）" : "") + (mv.pierce && ironLaw ? "（<b>铁律</b>：不能无视护甲）" : ""));
+                if (parry) { hp -= it.reflect; r.reflected = it.reflect; r.Add("弹", "招架：攻击被弹回来 → 你", $"-{it.reflect}", Result.Kind.Take, $"<b>招架</b>：他把你的攻击弹回来，你受到 <b>{it.reflect}</b>"); }
                 if (mv.stun && enemyHp > 0)
                 {
                     if (playerFirst) knockedNow = true;   // 先手击倒：他这回合直接倒下
-                    else { stunNext = true; r.lines.Add("他被打倒在地，下一回合不能行动"); }
+                    else { stunNext = true; r.Add("晕", "他被打倒，下一回合不能行动", "", Result.Kind.Note, "他被打倒在地，下一回合不能行动"); }
                 }
-                if (mv.extraNext) { extraNextTurn = true; r.lines.Add("<b>起手式</b>：下一回合多掷一颗"); }
+                if (mv.extraNext) { extraNextTurn = true; r.Add("起", "起手式：下一回合多掷一颗", "", Result.Kind.Note, "<b>起手式</b>：下一回合多掷一颗"); }
             }
 
             void Enemy()
             {
-                if (stunnedNow) { r.lines.Add($"{enemy.displayName}还倒在地上"); return; }
+                if (stunnedNow) { r.Add("晕", $"{enemy.displayName}还倒在地上", "", Result.Kind.Note, $"{enemy.displayName}还倒在地上"); return; }
                 if (it.kind == IntentKind.Attack)
                 {
                     if (enemyHits.Count == 0) return;
@@ -138,14 +144,15 @@ namespace DiceCombat
                     foreach (var h in enemyHits) { int ab = Mathf.Min(b, h); b -= ab; taken += h - ab; }
                     r.blocked = Mathf.Min(blk, enemyHits.Sum());
                     hp -= taken; r.taken = taken;
-                    r.lines.Add($"{enemy.displayName}的{it.name}" + (r.blocked > 0 ? $"被挡掉 {r.blocked}，" : "") + $"你受到 <b>{taken}</b> 伤害");
-                    if (thorn && blk > 0) { enemyHp -= 3; r.lines.Add("荆棘反伤 3"); }
-                    if (blk > 0 && blk == enemyHits.Sum()) { perfectNext = true; r.perfect = true; r.lines.Add("<b>完美格挡！</b>下回合你的骰 +1"); }
-                    if (it.special == "steal") { hp -= 2; enemyHp = Mathf.Min(enemy.maxHp, enemyHp + 2); r.stolen = 2; r.lines.Add("<b>抽成</b>：他从你身上偷走 2 血"); }
+                    r.Add(r.blocked > 0 ? "盾" : "伤", $"{it.name} {enemyHits.Sum()}" + (r.blocked > 0 ? $" · 盾挡 {r.blocked}" : "") + " → 你", taken > 0 ? $"-{taken}" : "0", Result.Kind.Take,
+                        $"{enemy.displayName}的{it.name}" + (r.blocked > 0 ? $"被挡掉 {r.blocked}，" : "") + $"你受到 <b>{taken}</b> 伤害");
+                    if (thorn && blk > 0) { enemyHp -= 3; r.Add("棘", $"荆棘反伤 → {enemy.displayName}", "-3", Result.Kind.Deal, "荆棘反伤 3"); }
+                    if (blk > 0 && blk == enemyHits.Sum()) { perfectNext = true; r.perfect = true; r.Add("盾", "完美格挡！下回合你的骰 +1", "", Result.Kind.Note, "<b>完美格挡！</b>下回合你的骰 +1"); }
+                    if (it.special == "steal") { hp -= 2; enemyHp = Mathf.Min(enemy.maxHp, enemyHp + 2); r.stolen = 2; r.Add("偷", "抽成：他偷走你的血", "-2", Result.Kind.Take, "<b>抽成</b>：他从你身上偷走 2 血"); }
                 }
-                else if (it.kind == IntentKind.Defend) { if (!enemyArmorDone) enemyArmor += it.armor; r.lines.Add($"{enemy.displayName}{it.name}，护甲 +{it.armor}"); }
-                else if (it.armor > 0 || it.heal > 0) { r.enemyLanded = true;  enemyArmor += it.armor; enemyHp = Mathf.Min(enemy.maxHp, enemyHp + it.heal); r.lines.Add($"{enemy.displayName}{it.name}：护甲 +{it.armor}，回血 {it.heal}"); }
-                else r.lines.Add($"{enemy.displayName}{it.name}");
+                else if (it.kind == IntentKind.Defend) { if (!enemyArmorDone) enemyArmor += it.armor; r.Add("护", $"{enemy.displayName}{it.name}" + (it.reflect > 0 ? $"<size=26>　打他反弹 {it.reflect}</size>" : ""), $"+{it.armor}", Result.Kind.Buff, $"{enemy.displayName}{it.name}，护甲 +{it.armor}"); }
+                else if (it.armor > 0 || it.heal > 0) { r.enemyLanded = true;  enemyArmor += it.armor; enemyHp = Mathf.Min(enemy.maxHp, enemyHp + it.heal); r.Add(it.heal > 0 ? "回" : "护", $"{enemy.displayName}{it.name}" + (it.armor > 0 && it.heal > 0 ? $"<size=26>　护甲 +{it.armor}</size>" : ""), it.heal > 0 ? $"+{it.heal}" : $"+{it.armor}", Result.Kind.Buff, $"{enemy.displayName}{it.name}：护甲 +{it.armor}，回血 {it.heal}"); }
+                else r.Add("…", $"{enemy.displayName}{it.name}", "", Result.Kind.Note, $"{enemy.displayName}{it.name}");
             }
 
             if (playerFirst)
@@ -154,21 +161,21 @@ namespace DiceCombat
                 if (!stunnedNow && (enemyHp <= 0 || knockedNow))
                 {
                     r.enemyCancelled = true;
-                    r.lines.Add(enemyHp <= 0 ? "你抢先出手，他来不及反击" : "<b>先手击倒！</b>他这回合倒地，出不了手");
+                    r.Add("先", enemyHp <= 0 ? "抢先出手，他来不及反击" : "先手击倒！他这回合出不了手", "", Result.Kind.Note, enemyHp <= 0 ? "你抢先出手，他来不及反击" : "<b>先手击倒！</b>他这回合倒地，出不了手");
                 }
                 else Enemy();
             }
             else
             {
                 Enemy();
-                if (hp <= 0 && myHits.Count > 0) { myHits.Clear(); r.playerCancelled = true; r.lines.Add("你还没来得及出手就倒下了"); }
+                if (hp <= 0 && myHits.Count > 0) { myHits.Clear(); r.playerCancelled = true; r.Add("…", "你还没来得及出手就倒下了", "", Result.Kind.Note, "你还没来得及出手就倒下了"); }
                 else Mine();
             }
 
             if (faces.Count(f => f.kind == FaceKind.Skull) >= 2)
             {
                 hp -= 6; enemyHp -= 12; r.selfDamage += 6; r.dealt += 12;
-                r.lines.Add("<b>献祭</b>：两颗骷髅！你付出 6 血，他受到 <b>12</b> 真实伤害");
+                r.Add("骷", "献祭：你付出 6 血", "-12", Result.Kind.Deal, "<b>献祭</b>：两颗骷髅！你付出 6 血，他受到 <b>12</b> 真实伤害");
             }
 
             if (stunnedNow) enemyStunned = false;

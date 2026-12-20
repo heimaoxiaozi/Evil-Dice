@@ -147,7 +147,7 @@ namespace DiceCombat
                 extra = $"\n\n<color=#c0d080><b>腐臭</b></color>：你的{was}烂掉了，这一场变成腐骨骰（1 1 2 2 3 3）。";
             }
             ui.SetEnemy(e, _m.enemyHp, _m.enemyArmor);
-            ui.SetLog(""); ui.SetPreview("");
+            ui.SetLog(""); ui.SetPreview(""); ui.HideReport();
             tray.Clear();
             _phase = Phase.Intro;
             ui.Modal($"{e.floorName}：{e.displayName}", EnemyDice.Sheet(e) + extra, ("战斗", null, () => { ui.CloseModal(); sfx.Enemy(e.id, "roar"); NextTurn(); }));
@@ -161,7 +161,7 @@ namespace DiceCombat
             _m.rolled = null; _enemyRolled = false;
             tray.Clear();
             _phase = Phase.Busy;
-            ui.SetLog(""); ui.SetPreview(""); ui.SetButtons();
+            ui.SetLog(""); ui.SetPreview(""); ui.SetButtons(); ui.HideReport();
             StartCoroutine(Initiative());
         }
 
@@ -491,7 +491,7 @@ namespace DiceCombat
                 {
                     sfx.Hit(r.bigHit);
                     if (_m.enemyHp > 0) sfx.Enemy(_m.enemy.id, "hurt", .8f);
-                    ui.Float($"-{r.dealt}", r.bigHit ? new Color(1f, .7f, .28f) : new Color(1f, .87f, .54f), .84f, r.bigHit ? 96 : 70);
+                    ui.Float($"-{r.dealt}", r.bigHit ? new Color(1f, .7f, .28f) : new Color(1f, .87f, .54f), .9f, r.bigHit ? 110 : 86);   // 砸在他的血条上
                     ui.HitPortrait();
                     ui.SlashFx(r.bigHit);
                     if (r.bigHit) { ui.Shake(28); UIKit.Vibrate(); if (!r.clash) ui.Narrate(Pick(NarrBig)); }
@@ -506,15 +506,15 @@ namespace DiceCombat
                 else if (intent.kind == IntentKind.Buff && intent.heal > 0) sfx.Enemy(_m.enemy.id, "eat");
                 else if (intent.kind == IntentKind.Defend) sfx.Block();
                 if (r.blocked > 0) { sfx.Block(); ui.Float($"格挡 {r.blocked}", new Color(.6f, .77f, 1f), .5f, 54); }
-                if (r.taken > 0) { sfx.Hurt(); ui.ClawFx(); ui.Float($"-{r.taken}", new Color(1f, .4f, .35f), .36f); ui.Flash(new Color(.8f, .1f, .1f)); if (r.taken >= 10) { ui.Shake(24); UIKit.Vibrate(); } }
+                if (r.taken > 0) { sfx.Hurt(); ui.ClawFx(); ui.Float($"-{r.taken}", new Color(1f, .4f, .35f), .27f, r.taken >= 10 ? 104 : 86);   // 砸在你的血条上 ui.Flash(new Color(.8f, .1f, .1f)); if (r.taken >= 10) { ui.Shake(24); UIKit.Vibrate(); } }
                 if (r.perfect) { sfx.Perfect(); ui.StarFx(.44f); ui.Narrate(Pick(NarrPerfect)); ui.Float("完美格挡！", new Color(1f, .85f, .4f), .44f, 60); }
                 yield return new WaitForSeconds(.3f);
             }
             if (_m.playerFirst) { yield return Mine(); yield return Theirs(); }
             else { yield return Theirs(); yield return Mine(); }
 
-            if (r.reflected > 0) { sfx.Hurt(); ui.Float($"反弹 -{r.reflected}", new Color(1f, .4f, .35f), .36f, 60); }
-            if (r.stolen > 0) ui.Float($"抽成 -{r.stolen}", new Color(1f, .8f, .3f), .3f, 54);
+            if (r.reflected > 0) { sfx.Hurt(); ui.Float($"反弹 -{r.reflected}", new Color(1f, .4f, .35f), .27f, 70); }
+            if (r.stolen > 0) ui.Float($"抽成 -{r.stolen}", new Color(1f, .8f, .3f), .23f, 64);
             if (enemyActs && !r.enemyCancelled && r.enemyLanded && intent.special == "curse" && _curses < 3 && _m.hp > 0)
             {
                 // 诅咒：你一颗普通骰的一面变成骷髅（这一场）
@@ -528,15 +528,17 @@ namespace DiceCombat
                     _pub[c.die].faces[c.face] = Face.Of(FaceKind.Skull);
                     _curses++; ShowCore(); sfx.Skull();
                     ui.Float("诅咒！", new Color(.6f, .9f, .5f), .36f, 70);
-                    r.lines.Add($"<b>诅咒</b>：你的{_pub[c.die].displayName}上的 {old} 变成了骷髅（她死了就解除）");
+                    r.Add("咒", $"诅咒：你的{_pub[c.die].displayName}上的 {old} 变成骷髅", "", CombatModel.Result.Kind.Take, $"<b>诅咒</b>：你的{_pub[c.die].displayName}上的 {old} 变成了骷髅（她死了就解除）");
                 }
             }
             if (enemyActs && !r.enemyCancelled && r.enemyLanded && intent.special == "cheat")
             {
                 _cheatPending = true;
-                r.lines.Add("<b>出千</b>：下回合他会偷偷翻你一颗骰子");
+                r.Add("千", "出千：下回合他会翻你一颗骰子", "", CombatModel.Result.Kind.Note, "<b>出千</b>：下回合他会偷偷翻你一颗骰子");
             }
-            ui.SetLog(string.Join("\n", r.lines));
+            ui.SetPreview("");
+            ui.SetHint("");
+            ui.ShowReport(r.rows);   // 战报条：留着，按「下一回合」才收起来
             RefreshTop();
             _hp = _m.hp;
             if (_m.hp <= 0) { yield return new WaitForSeconds(.6f); Lose(); yield break; }

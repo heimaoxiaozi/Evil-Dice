@@ -197,6 +197,68 @@ namespace DiceCombat
         }
         public void SetNext(string s) => _next.text = s;
         public void SetHint(string s) => _hint.text = s;
+
+        // —— 战报条：出招后一行一件事，留在血条和按钮之间，按「下一回合」才收起来 ——
+        RectTransform _report; Coroutine _reportCo;
+        public void HideReport() { if (_reportCo != null) StopCoroutine(_reportCo); if (_report) Destroy(_report.gameObject); _report = null; _hint.enabled = true; }
+        public void ShowReport(IList<CombatModel.Result.Row> rows)
+        {
+            HideReport();
+            if (rows == null || rows.Count == 0) return;
+            _hint.enabled = false;
+            _report = UIKit.Rect("Report", _hint.transform.parent);
+            UIKit.Anchor(_report, .05f, .485f, .95f, .765f);
+            int n = Mathf.Min(4, rows.Count);
+            _reportCo = StartCoroutine(ReportIn(rows, n));
+        }
+        IEnumerator ReportIn(IList<CombatModel.Result.Row> rows, int n)
+        {
+            float slot = 1f / Mathf.Max(3, n);   // 最多 4 行；1～3 行时一行占三分之一高
+            int fs = n >= 4 ? 30 : 34, ns = n >= 4 ? 40 : 48;
+            for (int i = 0; i < n; i++)
+            {
+                if (!_report) yield break;
+                var r = rows[i];
+                Color numC = r.kind switch
+                {
+                    CombatModel.Result.Kind.Deal => new Color(.66f, .42f, .05f),
+                    CombatModel.Result.Kind.Take => new Color(.6f, .13f, .1f),
+                    CombatModel.Result.Kind.Buff => new Color(.2f, .36f, .58f),
+                    _ => new Color(.35f, .27f, .18f),
+                };
+                Color badge = r.kind switch
+                {
+                    CombatModel.Result.Kind.Deal => new Color(.72f, .5f, .14f),
+                    CombatModel.Result.Kind.Take => Blood,
+                    CombatModel.Result.Kind.Buff => new Color(.26f, .4f, .6f),
+                    _ => new Color(.42f, .34f, .24f),
+                };
+                float top = 1f - i * slot, bot = top - slot;
+                var row = UIKit.Panel("Row", _report, Parch, false).rectTransform;
+                UIKit.Anchor(row, 0, bot, 1, top); row.offsetMin = new Vector2(0, 5); row.offsetMax = new Vector2(0, -5);
+                var b = UIKit.Panel("Badge", row, badge, false).rectTransform;
+                b.anchorMin = new Vector2(0, .5f); b.anchorMax = new Vector2(0, .5f); b.pivot = new Vector2(0, .5f);
+                float bs = Mathf.Min(56, row.rect.height > 1 ? row.rect.height - 12 : 48);
+                b.sizeDelta = new Vector2(bs, bs); b.anchoredPosition = new Vector2(12, 0);
+                var bt = UIKit.Label("I", b, r.icon, fs - 4, Parch); UIKit.Stretch(bt.rectTransform);
+                var t = UIKit.Label("T", row, r.text, fs, new Color(.2f, .14f, .09f), TextAnchor.MiddleLeft);
+                t.rectTransform.anchorMin = Vector2.zero; t.rectTransform.anchorMax = Vector2.one;
+                t.rectTransform.offsetMin = new Vector2(bs + 26, 0); t.rectTransform.offsetMax = new Vector2(-150, 0);
+                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
+                if (!string.IsNullOrEmpty(r.num))
+                {
+                    var num = UIKit.Label("N", row, $"<b>{r.num}</b>", ns, numC, TextAnchor.MiddleRight);
+                    num.rectTransform.anchorMin = new Vector2(1, 0); num.rectTransform.anchorMax = Vector2.one;
+                    num.rectTransform.offsetMin = new Vector2(-150, 0); num.rectTransform.offsetMax = new Vector2(-16, 0);
+                    num.horizontalOverflow = HorizontalWrapMode.Overflow;
+                }
+                // 一行一行弹出来
+                row.localScale = new Vector3(1f, .2f, 1f);
+                for (float k = 0; k < 1f; k += Time.unscaledDeltaTime / .14f) { if (!row) yield break; row.localScale = new Vector3(1f, Mathf.Lerp(.2f, 1f, k), 1f); yield return null; }
+                if (row) row.localScale = Vector3.one;
+                yield return new WaitForSecondsRealtime(.12f);
+            }
+        }
         public void SetPreview(string s) => _preview.text = s;
         Coroutine _logCo;
         /// 战斗记录：在骰盘下方浮出一张纸条，几秒后淡掉（重要的数字另外会飘字）。
