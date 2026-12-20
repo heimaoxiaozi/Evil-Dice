@@ -49,7 +49,7 @@ namespace DiceCombat
             return n >= 2 ? .4f : .7f;
         }
         string SkillName() => FoeBook.All.TryGetValue(enemy.id, out var f) ? f.skillName : "技能";
-        public static string FatigueLabel(float mul) => mul <= 0 ? "被庄家打断" : $"-{Mathf.RoundToInt((1 - mul) * 100)}%";
+        public static string FatigueLabel(float mul) => mul <= 0 ? "被看穿打断" : $"-{Mathf.RoundToInt((1 - mul) * 100)}%";
 
         // —— 后期精英和 Boss 的克制特质 ——
         public static string CounterText(string id) => id switch

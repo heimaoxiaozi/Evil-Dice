@@ -11,6 +11,8 @@ namespace DiceCombat
         public string id, name, desc;
         public MoveKind kind;
         public int cost;   // 法术要的魔力
+        public Sym[] slots = new Sym[0];   // 招式卡上的空格：要放什么符号的骰子
+        public int minFill;                // 最少要放几颗（处刑 2～3 颗）；0 = 全部放满
         public string KindName => kind switch { MoveKind.Atk => "攻击", MoveKind.Def => "防守", MoveKind.Link => "连携", MoveKind.Spell => "法术", _ => "被动" };
         public string Line => kind == MoveKind.Spell ? $"{name}（{cost} 魔力）：{desc}" : $"{name}：{desc}";
     }
@@ -21,15 +23,15 @@ namespace DiceCombat
         public const int StartSlots = 2, MaxSlots = 5, ManaCap = 20;
         public static readonly MoveDef[] All =
         {
-            new MoveDef { id = "dual",    name = "双刃",     kind = MoveKind.Atk,  desc = "2 颗攻骰分开打两下，每下 +2" },
-            new MoveDef { id = "stab",    name = "破甲刺",   kind = MoveKind.Atk,  desc = "1 颗 5 点以上的攻骰：这一击无视护甲" },
-            new MoveDef { id = "triple",  name = "三连斩",   kind = MoveKind.Atk,  desc = "3 颗攻骰打三下，最后一下 ×2" },
-            new MoveDef { id = "execute", name = "处刑",     kind = MoveKind.Atk,  desc = "攻骰点数合计 12 以上：×1.5，并把他击倒" },
-            new MoveDef { id = "riposte", name = "反击架势", kind = MoveKind.Link, desc = "1 防 + 1 攻：挡住他，再用攻骰 ×1.5 打回去（他没攻击就照常打）" },
-            new MoveDef { id = "wall",    name = "铁壁",     kind = MoveKind.Def,  desc = "2 颗防骰：盾的一半留到下回合" },
-            new MoveDef { id = "enchant", name = "附魔斩",   kind = MoveKind.Link, desc = "1 攻 + 1 魔：两颗点数加起来打，无视护甲" },
-            new MoveDef { id = "holy",    name = "圣盾",     kind = MoveKind.Link, desc = "1 防 + 1 魔：盾 = 两颗相加，再回魔骰一半的血" },
-            new MoveDef { id = "trinity", name = "三位一体", kind = MoveKind.Link, desc = "攻、防、魔各一颗：三颗效果全部 ×1.5" },
+            new MoveDef { id = "dual", slots = new[] { Sym.Atk, Sym.Atk },    name = "双刃",     kind = MoveKind.Atk,  desc = "2 颗攻骰分开打两下，每下 +2" },
+            new MoveDef { id = "stab", slots = new[] { Sym.Atk },    name = "破甲刺",   kind = MoveKind.Atk,  desc = "1 颗 5 点以上的攻骰：这一击无视护甲" },
+            new MoveDef { id = "triple", slots = new[] { Sym.Atk, Sym.Atk, Sym.Atk },  name = "三连斩",   kind = MoveKind.Atk,  desc = "3 颗攻骰打三下，最后一下 ×2" },
+            new MoveDef { id = "execute", slots = new[] { Sym.Atk, Sym.Atk, Sym.Atk }, minFill = 2, name = "处刑",     kind = MoveKind.Atk,  desc = "攻骰点数合计 12 以上：×1.5，并把他击倒" },
+            new MoveDef { id = "riposte", slots = new[] { Sym.Def, Sym.Atk }, name = "反击架势", kind = MoveKind.Link, desc = "1 防 + 1 攻：挡住他，再用攻骰 ×1.5 打回去（他没攻击就照常打）" },
+            new MoveDef { id = "wall", slots = new[] { Sym.Def, Sym.Def },    name = "铁壁",     kind = MoveKind.Def,  desc = "2 颗防骰：盾的一半留到下回合" },
+            new MoveDef { id = "enchant", slots = new[] { Sym.Atk, Sym.Mag }, name = "附魔斩",   kind = MoveKind.Link, desc = "1 攻 + 1 魔：两颗点数加起来打，无视护甲" },
+            new MoveDef { id = "holy", slots = new[] { Sym.Def, Sym.Mag },    name = "圣盾",     kind = MoveKind.Link, desc = "1 防 + 1 魔：盾 = 两颗相加，再回魔骰一半的血" },
+            new MoveDef { id = "trinity", slots = new[] { Sym.Atk, Sym.Def, Sym.Mag }, name = "三位一体", kind = MoveKind.Link, desc = "攻、防、魔各一颗：三颗效果全部 ×1.5" },
             new MoveDef { id = "thorns",  name = "荆棘甲",   kind = MoveKind.Passive, desc = "被动：这回合有用防骰，他每打你一下反伤 3" },
             new MoveDef { id = "fire",    name = "火球",     kind = MoveKind.Spell, cost = 6, desc = "8 伤害，无视护甲" },
             new MoveDef { id = "curse",   name = "诅咒",     kind = MoveKind.Spell, cost = 4, desc = "他这回合伤害 -4" },
@@ -54,6 +56,7 @@ namespace DiceCombat
         public List<string> parts = new List<string>();      // 「附魔斩 9」「格挡 2」
         public List<string> notes = new List<string>();      // 对子、顺子之类的加成
         public Dictionary<int, string> use = new Dictionary<int, string>();   // 骰子 → 招式名
+        public List<(string id, List<(int die, Sym sym)> dice)> choice = new List<(string, List<(int, Sym)>)>();   // 放进哪张卡（自动分配用）
         public float score;
         public int Damage => hits.Sum(h => h.dmg);
         public string Title => parts.Count > 0 ? string.Join(" + ", parts) : "没有出招";
@@ -81,7 +84,7 @@ namespace DiceCombat
         // 平衡用：每颗攻 / 防 / 魔骰额外加多少（在对子、顺子之后加）
         public static int AtkPlus = 2, DefPlus = 2, MagPlus = 1;   // 骰子本身的力量：攻 +2、防 +2、魔 +1
         public static int RuleAtk = 0, RuleDefMul = 1;              // 恶魔赌徒的规则牌（血桌、铁桌）
-        struct Die { public int idx, raw, v; public Sym sym; public bool wild; }
+        public struct Die { public int idx, raw, v; public Sym sym; public bool wild; }
 
         /// 对子 ×2、顺子 +2、三颗一样 ×1.5（所有招式通用的加成）；Joker 当 6。
         static List<Die> Values(IReadOnlyList<Face> faces, ICollection<int> unusable, List<string> notes)
@@ -124,6 +127,46 @@ namespace DiceCombat
             for (int k = 0; k < ds.Count; k++) { var d = ds[k]; d.v += d.sym == Sym.Atk ? AtkPlus + RuleAtk : d.sym == Sym.Def ? DefPlus : MagPlus; if (d.sym == Sym.Def) d.v *= RuleDefMul; ds[k] = d; }
             return ds;
         }
+
+        /// 玩家自己把骰子放进招式卡：choice = 每张卡放了哪几颗（骰子编号 + 放进去的格子符号，Joker 用格子的符号）。
+        /// 没放的骰子自动去基本招式（攻 → 斩击、防 → 格挡、魔 → 聚魔）。放不满或条件不够的卡不发动，骰子也回到基本招式。
+        public static Plan FromChoice(IReadOnlyList<Face> faces, ICollection<int> unusable, List<(string id, List<(int die, Sym sym)> dice)> choice, IList<string> equipped, Ctx ctx)
+        {
+            var notes = new List<string>();
+            var ds = Values(faces, unusable, notes);
+            foreach (var (id, dice) in choice)
+                foreach (var (di, sy) in dice)
+                    for (int k = 0; k < ds.Count; k++) if (ds[k].idx == di && ds[k].wild) { var d = ds[k]; d.sym = sy; ds[k] = d; }
+            ds = Plus(ds);
+            var chosen = new List<(string id, List<Die> used)>();
+            foreach (var (id, dice) in choice)
+            {
+                var m = Moves.Get(id); if (m == null) continue;
+                var used = dice.Select(x => ds.FirstOrDefault(d => d.idx == x.die)).Where(d => ds.Any(z => z.idx == d.idx)).ToList();
+                if (!Valid(id, used)) continue;
+                chosen.Add((id, used));
+            }
+            return Build(ds, chosen, notes, equipped.Contains("thorns"), ctx);
+        }
+        /// 一张卡现在放的骰子（已算加成）：卡上显示数字、判断能不能发动
+        public static List<Die> CardDice(IReadOnlyList<Face> faces, ICollection<int> unusable, List<(int die, Sym sym)> dice)
+        {
+            var ds = Values(faces, unusable, new List<string>());
+            for (int k = 0; k < ds.Count; k++) foreach (var (di, sy) in dice) if (ds[k].idx == di && ds[k].wild) { var d = ds[k]; d.sym = sy; ds[k] = d; }
+            ds = Plus(ds);
+            return dice.Select(x => ds.FirstOrDefault(d => d.idx == x.die)).Where(d => ds.Any(z => z.idx == d.idx)).ToList();
+        }
+        /// 这张卡现在放的骰子能不能发动
+        public static bool Valid(string id, List<Die> used)
+        {
+            var m = Moves.Get(id); if (m == null) return false;
+            int need = m.minFill > 0 ? m.minFill : m.slots.Length;
+            if (used.Count < need) return false;
+            if (id == "stab" && used[0].raw < 5) return false;
+            if (id == "execute" && used.Sum(d => d.v) < 12) return false;
+            return true;
+        }
+        public static string Why(string id) => id == "stab" ? "要 5 点以上的攻骰" : id == "execute" ? "攻骰合计要 12 以上" : "格子还没放满";
 
         public class Ctx { public int enemyHp = 99, enemyArmor, incoming, mana; public bool enemyActs = true; }
 
@@ -208,6 +251,7 @@ namespace DiceCombat
             foreach (var (id, u) in chosen)
             {
                 foreach (var d in u) { used.Add(d.idx); p.use[d.idx] = Moves.Name(id); }
+                p.choice.Add((id, u.Select(d => (d.idx, d.sym)).ToList()));
                 if (p.main == null) p.main = id;
                 int Sum(Sym s) => u.Where(d => d.sym == s).Sum(d => d.v);
                 switch (id)
