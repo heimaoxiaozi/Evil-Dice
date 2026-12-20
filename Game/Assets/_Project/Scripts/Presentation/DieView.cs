@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -260,7 +261,7 @@ namespace DiceCombat
         public static Sprite Icon(FaceKind k)
         {
             if (_iconCache.TryGetValue(k, out var s)) return s;
-            string n = k switch { FaceKind.Skull => "skull", FaceKind.Boom => "boom", FaceKind.Eye => "eye", FaceKind.Wild => "wild", FaceKind.Thorn => "thorn", FaceKind.Blood => "blood", _ => null };
+            string n = k switch { FaceKind.Skull => "skull", FaceKind.Boom => "boom", FaceKind.Eye => "eye", FaceKind.Wild => "wild", FaceKind.Thorn => "thorn", FaceKind.Blood => "blood", FaceKind.Coin => "coin", _ => null };
             var tex = n == null ? null : Resources.Load<Texture2D>("Icons/" + n);
             s = tex == null ? null : Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), tex.width / 0.72f);
             _iconCache[k] = s;
@@ -282,7 +283,7 @@ namespace DiceCombat
             var faces = def.faces;
             for (int i = 0; i < _labels.Length; i++)
             {
-                var f = i < faces.Count ? faces[i] : Face.Num(0);
+                var f = i == _overIdx ? _over : i < faces.Count ? faces[i] : Face.Num(0);
                 var icon = f.IsNumber ? null : Icon(f.kind);
                 _icons[i].sprite = icon;
                 _icons[i].enabled = icon != null;
@@ -350,7 +351,14 @@ namespace DiceCombat
             return best;
         }
         public float Flatness() => Vector3.Dot(transform.TransformDirection(_dirs[TopIndex()]), Vector3.up);
-        public Face TopFace { get { int i = TopIndex(); return i < def.faces.Count ? def.faces[i] : Face.Num(0); } }
+        public Face TopFace { get { int i = TopIndex(); if (i == _overIdx) return _over; return i < def.faces.Count ? def.faces[i] : Face.Num(0); } }
+
+        // 这回合暂时改掉朝上那面（筹码改点、Joker 连胜奖励、灌铅）；重掷或下回合就没了
+        int _overIdx = -1; Face _over;
+        public bool HasOverride => _overIdx >= 0;
+        public void SetOverride(Face f) { _overIdx = TopIndex(); _over = f; Refresh(); }
+        public void ClearOverride() { if (_overIdx < 0) return; _overIdx = -1; Refresh(); }
+        public int MaxNumber => def.faces.Where(x => x.IsNumber).Select(x => x.value).DefaultIfEmpty(6).Max();
 
         /// 让第 i 面朝上、文字正对镜头（+Z 为上）。
         public Quaternion RotationFor(int i)

@@ -24,10 +24,35 @@ namespace DiceCombat
     public static class MoveEval
     {
         /// faces[i] 对应骰子 i；只从 candidates 里挑（已排除盾和被封印的骰子）。
-        public static Move Best(IReadOnlyList<Face> faces, IEnumerable<int> candidates)
+        /// coreSides：你的骰是几面骰（第 0 颗是你的骰）。大于 6 时才有「重锤」「巨人一击」。
+        public static Move Best(IReadOnlyList<Face> faces, IEnumerable<int> candidates, int coreSides = 6)
         {
             var idx = candidates.Where(i => faces[i].CanCombo).ToList();   // 骷髅等特殊面不参与组招式
             if (idx.Count == 0) return null;
+            var best0 = BestCombo(faces, idx);
+            // 大骰专属：你的骰掷出 7 以上
+            if (coreSides > 6 && idx.Contains(0) && faces[0].IsNumber && faces[0].value >= 7)
+            {
+                int cv = faces[0].value;
+                // 重锤：你的骰 ≥ 7 + 另外两颗是对子 → 你的骰 + 对子 ×2
+                var others = idx.Where(i => i != 0 && faces[i].IsNumber).ToList();
+                for (int a = 0; a < others.Count; a++)
+                    for (int b = a + 1; b < others.Count; b++)
+                        if (faces[others[a]].value == faces[others[b]].value)
+                        {
+                            int pv = faces[others[a]].value;
+                            var m = new Move { rank = 1, name = "重锤", damage = cv + pv * 2, pierce = true, special = true, used = new List<int> { 0, others[a], others[b] } };
+                            if (best0 == null || m.rank > best0.rank || (m.rank == best0.rank && m.Power > best0.Power)) best0 = m;
+                        }
+                // 巨人一击：你的骰掷出最大面 → 散点 ×2
+                if (cv == coreSides && (best0 == null || best0.rank == 0))
+                    best0 = new Move { rank = 0, name = "巨人一击", damage = cv * 2, special = true, used = new List<int> { 0 } };
+            }
+            return best0;
+        }
+
+        static Move BestCombo(IReadOnlyList<Face> faces, List<int> idx)
+        {
             int k = System.Math.Min(3, idx.Count);
             Move best = null;
             foreach (var combo in Combos(idx, k))

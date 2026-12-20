@@ -23,6 +23,8 @@ namespace DiceCombat
         public IntentDef rolled;
         /// 本回合你是否先手（先手骰比较大）。
         public bool playerFirst;
+        public HashSet<string> charms = new HashSet<string>();   // 你带着的护符
+        public int coreSides = 6;                                // 你的骰是几面骰（大骰专属招式用）
         public bool playerRush, enemyRush;   // 抢攻：赢了先手骰选先出手，这回合伤害 +2
         public const int RushBonus = 2;
 
@@ -79,14 +81,20 @@ namespace DiceCombat
             var r = new Result();
             var it = Current;
             var atk = Enumerable.Range(0, faces.Count).Where(i => !block.Contains(i) && !unusable.Contains(i));
-            var mv = MoveEval.Best(faces, atk);
+            var mv = MoveEval.Best(faces, atk, coreSides);
             int blk = block.Sum(i => faces[i].IsNumber ? faces[i].value : faces[i].kind == FaceKind.Wild ? 6 : 0);
+            if (blk > 0 && charms.Contains("plate")) blk += 2;   // 骨盾
             bool thorn = block.Any(i => faces[i].kind == FaceKind.Thorn);
             bool stunnedNow = enemyStunned;
             bool enemyAttacks = it.kind == IntentKind.Attack && !stunnedNow;
 
             var myHits = mv == null ? new List<int>() : (mv.hits != null ? mv.hits.ToList() : new List<int> { mv.damage });
             if (playerRush && myHits.Count > 0) myHits[0] += RushBonus;   // 抢攻 +2（加在第一下）
+            if (mv != null && !mv.counter && myHits.Count > 0)
+            {
+                if (mv.rank == 1 && charms.Contains("fang")) myHits[0] += 2;                 // 磨利的牙
+                if (mv.rank == 2 && charms.Contains("chain")) myHits.Add(myHits.Min());      // 连环锁
+            }
             var enemyHits = enemyAttacks ? Enumerable.Repeat(it.damage, Mathf.Max(1, it.hits)).ToList() : new List<int>();
 
             // 铁律：铁面刽子手举盾的回合，盾一定先生效，对子不能无视护甲
@@ -107,7 +115,7 @@ namespace DiceCombat
             {
                 r.clash = true;
                 int ePow = it.rank * 100 + it.damage * Mathf.Max(1, it.hits);
-                if (mv.unbreakable || mv.Power > ePow) { r.clashWon = true; enemyHits.Clear(); r.Add("拼", $"拼招赢了：打断他的{it.name}", "", Result.Kind.Note, $"<b>拼招赢了！</b>你的{mv.name}打断了他的{it.name}"); }
+                if (mv.unbreakable || mv.Power > ePow) { r.clashWon = true; enemyHits.Clear(); if (charms.Contains("drum")) for (int h = 0; h < myHits.Count; h++) myHits[h] = (int)System.Math.Round(myHits[h] * 1.5); r.Add("拼", $"拼招赢了：打断他的{it.name}", "", Result.Kind.Note, $"<b>拼招赢了！</b>你的{mv.name}打断了他的{it.name}"); }
                 else if (mv.Power < ePow) { myHits.Clear(); r.Add("拼", $"拼招输了：{mv.name}被打断", "", Result.Kind.Note, $"<b>拼招输了</b>，你的{mv.name}被{it.name}打断"); }
                 else r.Add("拼", "拼招平手：两边都打中", "", Result.Kind.Note, "拼招平手，两边都打中");
             }
@@ -125,6 +133,7 @@ namespace DiceCombat
                 }
                 r.dealt += dealt;
                 r.bigHit = dealt >= 15;
+                if (dealt >= 10 && charms.Contains("bat")) { hp = System.Math.Min(maxHp, hp + 2); r.Add("蝠", "吸血蝠：回血", "+2", Result.Kind.Note, "吸血蝠：回 2 血"); }
                 r.Add("攻", $"你的{mv.name} → {enemy.displayName}" + (mv.pierce && !ironLaw ? "<size=26>　无视护甲</size>" : "") + (mv.pierce && ironLaw ? "<size=26>　铁律：不能无视护甲</size>" : ""), $"-{dealt}", Result.Kind.Deal,
                     $"你的 <b>{mv.name}</b>（{mv.RankLabel}）造成 <b>{dealt}</b> 伤害" + (mv.pierce && !ironLaw ? "（无视护甲）" : "") + (mv.pierce && ironLaw ? "（<b>铁律</b>：不能无视护甲）" : ""));
                 if (parry) { hp -= it.reflect; r.reflected = it.reflect; r.Add("弹", "招架：攻击被弹回来 → 你", $"-{it.reflect}", Result.Kind.Take, $"<b>招架</b>：他把你的攻击弹回来，你受到 <b>{it.reflect}</b>"); }
@@ -150,7 +159,7 @@ namespace DiceCombat
                     r.Add(r.blocked > 0 ? "盾" : "伤", $"{it.name} {enemyHits.Sum()}" + (r.blocked > 0 ? $" · 盾挡 {r.blocked}" : "") + " → 你", taken > 0 ? $"-{taken}" : "0", Result.Kind.Take,
                         $"{enemy.displayName}的{it.name}" + (r.blocked > 0 ? $"被挡掉 {r.blocked}，" : "") + $"你受到 <b>{taken}</b> 伤害");
                     if (thorn && blk > 0) { enemyHp -= 3; r.Add("棘", $"荆棘反伤 → {enemy.displayName}", "-3", Result.Kind.Deal, "荆棘反伤 3"); }
-                    if (blk > 0 && blk == enemyHits.Sum()) { perfectNext = true; r.perfect = true; r.Add("盾", "完美格挡！下回合你的骰 +1", "", Result.Kind.Note, "<b>完美格挡！</b>下回合你的骰 +1"); }
+                    if (blk > 0 && blk == enemyHits.Sum()) { perfectNext = true; r.perfect = true; if (charms.Contains("oath")) { hp = System.Math.Min(maxHp, hp + 3); r.Add("誓", "铁誓：完美格挡回血", "+3", Result.Kind.Note, "铁誓：回 3 血"); } r.Add("盾", "完美格挡！下回合你的骰 +1", "", Result.Kind.Note, "<b>完美格挡！</b>下回合你的骰 +1"); }
                     if (it.special == "steal") { hp -= 2; enemyHp = Mathf.Min(enemy.maxHp, enemyHp + 2); r.stolen = 2; r.Add("偷", "抽成：他偷走你的血", "-2", Result.Kind.Take, "<b>抽成</b>：他从你身上偷走 2 血"); }
                 }
                 else if (it.kind == IntentKind.Defend) { if (!enemyArmorDone) enemyArmor += it.armor; r.Add("护", $"{enemy.displayName}{it.name}" + (it.reflect > 0 ? $"<size=26>　打他反弹 {it.reflect}</size>" : ""), $"+{it.armor}", Result.Kind.Buff, $"{enemy.displayName}{it.name}，护甲 +{it.armor}"); }

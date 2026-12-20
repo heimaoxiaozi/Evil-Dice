@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace DiceCombat
 {
-    public enum FaceKind { Number, Skull, Boom, Eye, Wild, Thorn, Blood }
+    public enum FaceKind { Number, Skull, Boom, Eye, Wild, Thorn, Blood, Coin }
 
     /// 骰子的一面：数字面（1~6）或特殊面。
     [Serializable]
@@ -25,16 +25,17 @@ namespace DiceCombat
             FaceKind.Skull => "骷",
             FaceKind.Boom => "爆",
             FaceKind.Eye => "窥",
-            FaceKind.Wild => "癞",
+            FaceKind.Wild => "J",
             FaceKind.Thorn => "棘",
             FaceKind.Blood => "血",
+            FaceKind.Coin => "金",
             _ => "?"
         };
 
         public static string Name(FaceKind k) => k switch
         {
             FaceKind.Skull => "骷髅", FaceKind.Boom => "爆", FaceKind.Eye => "窥视",
-            FaceKind.Wild => "癞子", FaceKind.Thorn => "荆棘", FaceKind.Blood => "血", _ => "数字"
+            FaceKind.Wild => "Joker", FaceKind.Thorn => "荆棘", FaceKind.Blood => "血", FaceKind.Coin => "金币", _ => "数字"
         };
 
         public static string Desc(FaceKind k) => k switch
@@ -45,6 +46,7 @@ namespace DiceCombat
             FaceKind.Wild => "当成 1～6 任何数字，自动算最好的招式",
             FaceKind.Thorn => "这颗拿去格挡时，敌人打你会被反伤 3",
             FaceKind.Blood => "0 点，不能组招式；出招时朝上就回 3 血",
+            FaceKind.Coin => "0 点，不能组招式；出招时朝上得 3 筹码",
             _ => ""
         };
 
