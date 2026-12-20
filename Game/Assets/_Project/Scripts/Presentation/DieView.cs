@@ -233,6 +233,8 @@ namespace DiceCombat
             var hm = hgo.AddComponent<TextMesh>();
             hm.font = tm.font; hm.fontSize = tm.fontSize; hm.characterSize = tm.characterSize; hm.anchor = tm.anchor; hm.alignment = tm.alignment;
             hgo.GetComponent<MeshRenderer>().sharedMaterial = TextMat();
+            hgo.GetComponent<MeshRenderer>().sortingOrder = 0;      // 亮边一定画在墨字底下
+            go.GetComponent<MeshRenderer>().sortingOrder = 1;
             _hi[i] = hm;
             return tm;
         }
@@ -317,7 +319,7 @@ namespace DiceCombat
         Color EdgeColor(Color label)
         {
             float lum = label.r * .3f + label.g * .59f + label.b * .11f;
-            return lum < .45f ? new Color(1f, .95f, .82f, .55f) : new Color(0f, 0f, 0f, .65f);
+            return lum < .45f ? new Color(1f, .95f, .82f, .35f) : new Color(0f, 0f, 0f, .65f);
         }
 
         Color LabelColor(Face f)
@@ -332,7 +334,7 @@ namespace DiceCombat
                 DieLook.Bone => new Color(0.22f, 0.15f, 0.1f),     // 骨骰：深褐墨字
                 DieLook.Rot => new Color(0.78f, 0.84f, 0.55f),     // 腐骨骰：病绿字
                 DieLook.Iron => new Color(0.95f, 0.55f, 0.25f),    // 铁骰：炭火橙字
-                _ => new Color(0.1f, 0.07f, 0.05f),                // 你的骰：羊皮底、墨字
+                _ => new Color(0.02f, 0.015f, 0.01f),              // 你的骰（金色）：黑字
             };
         }
 
