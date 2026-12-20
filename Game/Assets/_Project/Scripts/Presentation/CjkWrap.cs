@@ -61,6 +61,7 @@ namespace DiceCombat
             var atoms = new List<Atom>();
             int i = 0;
             var cur = new StringBuilder(); float curW = 0;
+            int paren = 0, parenLen = 0;   // 括号里的短词（8 个字以内）不拆开，例如「（利爪）」
             void Flush() { if (cur.Length > 0) { atoms.Add(new Atom { text = cur.ToString(), width = curW }); cur.Clear(); curW = 0; } }
             float W(char c)
             {
@@ -100,12 +101,17 @@ namespace DiceCombat
                 if (cur.Length > 0)
                 {
                     char last = LastVisible(cur.ToString());
-                    bool glue = NoEnd.IndexOf(last) >= 0 || last == '\u00A0' || (Num(last) && NoStart.IndexOf(c) >= 0);
+                    bool glue = NoEnd.IndexOf(last) >= 0 || last == '\u00A0' || (Num(last) && NoStart.IndexOf(c) >= 0) || (paren > 0 && parenLen < 8);
                     if (!glue) Flush();
                 }
                 cur.Append(c); curW += W(c); i++;
+                if (c == '（' || c == '「' || c == '(') { paren++; parenLen = 0; } else if (paren > 0) parenLen++;
                 // 行首禁则：标点黏到前面
-                while (i < s.Length && NoStart.IndexOf(s[i]) >= 0) { cur.Append(s[i]); curW += W(s[i]); i++; }
+                while (i < s.Length && NoStart.IndexOf(s[i]) >= 0)
+                {
+                    if ((s[i] == '）' || s[i] == '」' || s[i] == ')') && paren > 0) paren--;
+                    cur.Append(s[i]); curW += W(s[i]); i++;
+                }
             }
             Flush();
             // 数字串黏到前一个字上（「伤害 +2」不拆）
