@@ -74,7 +74,7 @@ namespace DiceCombat
             _pBar = HpBar.Build(top, .05f, .1f, .45f, .18f, Green, true, UIKit.Font);
             _pStatus = UIKit.Label("PStatus", top, "", 26, new Color(.8f, .9f, .7f), TextAnchor.MiddleLeft); UIKit.Anchor(_pStatus.rectTransform, .03f, .03f, .5f, .18f);
             // 怪物：大立绘 + 血条 + 名字
-            _portraitBg = UIKit.InkPanel("PortraitBg", top, new Color(.13f, .16f, .19f, 1f)); UIKit.Anchor(_portraitBg.rectTransform, .03f, .2f, .49f, .86f);
+            _portraitBg = UIKit.InkPanel("PortraitBg", top, new Color(.13f, .16f, .19f, 1f)); UIKit.Anchor(_portraitBg.rectTransform, .51f, .2f, .97f, .86f);   // 怪物在右边，跟它的血条同一边
             _portrait = UIKit.Panel("Portrait", _portraitBg.transform, new Color(1, 1, 1, 0), false); UIKit.Stretch(_portrait.rectTransform, 12, 0, 12, 12);
             _portrait.preserveAspect = true;
             _portraitHolder = UIKit.Label("Holder", _portraitBg.transform, "", L3, Muted); UIKit.Stretch(_portraitHolder.rectTransform);
@@ -90,7 +90,7 @@ namespace DiceCombat
             // 意图泡泡（中间）
             var intentCard = UIKit.Panel("IntentCard", top, Parch, false);
             var parchSp = UIKit.Sliced("parch", new Vector4(20, 20, 20, 20)); if (parchSp) { intentCard.sprite = parchSp; intentCard.type = Image.Type.Sliced; intentCard.color = new Color(.9f, .93f, .96f); }
-            var cardRt = intentCard.rectTransform; UIKit.Anchor(cardRt, .51f, .37f, .97f, .86f);
+            var cardRt = intentCard.rectTransform; UIKit.Anchor(cardRt, .03f, .37f, .49f, .86f);
             intentCard.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .8f);
             _intentHead = UIKit.Label("IntentHead", cardRt, "", 46, new Color(.48f, .1f, .08f), TextAnchor.MiddleCenter); UIKit.Anchor(_intentHead.rectTransform, .05f, .55f, .95f, .95f);
             _intent = UIKit.Label("Intent", cardRt, "", 26, new Color(.16f, .19f, .23f), TextAnchor.UpperCenter); UIKit.Anchor(_intent.rectTransform, .05f, .04f, .95f, .55f);
@@ -102,7 +102,7 @@ namespace DiceCombat
             _brkFill = UIKit.Panel("BrkFill", _brkBg.transform, new Color(.66f, .2f, .16f), false); _brkFill.type = Image.Type.Filled; _brkFill.fillMethod = Image.FillMethod.Horizontal; _brkFill.sprite = null; UIKit.Stretch(_brkFill.rectTransform);
             _brkBg.gameObject.SetActive(false);
             _intent.verticalOverflow = VerticalWrapMode.Overflow;
-            _next = UIKit.Label("Next", top, "", 26, Muted); UIKit.Anchor(_next.rectTransform, .51f, .2f, .97f, .36f);
+            _next = UIKit.Label("Next", top, "", 26, Muted); UIKit.Anchor(_next.rectTransform, .03f, .2f, .49f, .36f);
 
             // —— 下：招式卡 + 按钮 ——
             var bot = UIKit.Panel("Bottom", root, Bg, false).rectTransform; UIKit.Anchor(bot, 0, 0, 1, BottomFrac);
@@ -373,6 +373,22 @@ namespace DiceCombat
         }
         // —— 骨骰地牢 ——
         public void SetTopRight(string s) => _chips.text = s;
+        public void SetFoeHp(int hp, int max, int armor) => _eBar.Set(hp, max, armor);
+        /// 怪物出手：立绘往前扑（放大、往左下冲），一道爪痕
+        public void PortraitLunge() => StartCoroutine(LungeAnim());
+        IEnumerator LungeAnim()
+        {
+            var rt = _portraitBg.rectTransform; var home = rt.anchoredPosition;
+            for (float t = 0; t < 1; t += Time.deltaTime / .32f)
+            {
+                float k = Mathf.Sin(t * Mathf.PI);
+                rt.anchoredPosition = home + new Vector2(-70f, -60f) * k;
+                rt.localScale = Vector3.one * (1f + .14f * k);
+                yield return null;
+            }
+            rt.anchoredPosition = home; rt.localScale = Vector3.one;
+        }
+        public void ClawFx(float y01) => Burst("slash_03", y01, 640, UnityEngine.Random.Range(-30, 30), new Color(1f, .25f, .2f), .3f, 1.2f);
         Button _autoBtn, _speedBtn; Action _autoAct, _speedAct;
         /// 顶部的「全自动」开关 + 速度切换（×1 / ×2）
         public void SetAutoToggle(string text, bool on, Action act, string speed, Action speedAct)

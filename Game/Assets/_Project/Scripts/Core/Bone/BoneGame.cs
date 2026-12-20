@@ -211,6 +211,14 @@ namespace DiceCombat.Bone
 
     public enum FloatKind { Damage, Magic, Shield, Poison, Info, Hurt, Big }
 
+    /// 怪物回合里发生的一件事（画面一件一件演）
+    public class FoeEvent
+    {
+        public string kind;   // move / hit / heal / armor / status / broken / foePoison / myPoison
+        public string text; public int n, blocked, dmg, reflect, trap;
+        public int hp, foeHp, foeArmor, shield;   // 这件事之后的状态
+    }
+
     /// 一局：4 场（食尸鬼 → 骷髅弓手 → 沼泽女巫 → 骨王）。纯逻辑，不碰 Unity。
     public class BoneGame
     {
@@ -230,6 +238,8 @@ namespace DiceCombat.Bone
         public HashSet<string> used = new HashSet<string>();
         public Dictionary<string, int[]> fill = new Dictionary<string, int[]>();   // 卡 → 放进去的骰子 id（0 = 空）
         public string log = "";
+        public List<FoeEvent> foeEvents = new List<FoeEvent>();
+        void Ev(string kind, string text = null, int n = 0) => foeEvents.Add(new FoeEvent { kind = kind, text = text, n = n, hp = hp, foeHp = foe.hp, foeArmor = foe.armor, shield = shield });
 
         // 给画面用的事件
         public Action<string, FloatKind> onFloat;
@@ -438,33 +448,34 @@ namespace DiceCombat.Bone
         public bool EndTurn()
         {
             foreach (var k in fill.Keys.ToList()) TakeBack(k);
-            log = "";
+            log = ""; foeEvents.Clear();
             int burn = LeftDice;
             if (burn > 0) { AddSoul(burn); AddLog($"烧掉 {burn} 颗骰子 → 魂火 +{burn}"); }
             if (foe.poison > 0)
             {
-                foe.hp = Math.Max(0, foe.hp - foe.poison); AddLog($"{foe.name}中毒 −{foe.poison}");
+                foe.hp = Math.Max(0, foe.hp - foe.poison); AddLog($"{foe.name}中毒 −{foe.poison}"); Ev("foePoison", null, foe.poison);
                 if (!foe.plague) foe.poison--;
                 if (foe.hp <= 0) return true;
             }
             var acts = Intents;
-            if (foe.flags.Contains("stun")) { foe.flags.Remove("stun"); AddLog($"{foe.name}被锁链缠住，什么都没做"); }
+            if (foe.flags.Contains("stun")) { foe.flags.Remove("stun"); AddLog($"{foe.name}被锁链缠住，什么都没做"); Ev("status", "被锁住，动不了"); }
             else for (int i = 0; i < acts.Count; i++)
             {
                 var it = acts[i];
                 if (i == 0 && broken && it.brk > 0)
                 {
-                    AddLog($"「{it.txt}」被打断");
+                    AddLog($"「{it.txt}」被打断"); Ev("broken", it.txt);
                     if (it.id == "aim") foe.nxt = foe.nxt.Select(m => m.id == "snipe" ? new Move { id = "miss", k = "atk", n = 3, txt = "慌乱射击 3", bow = true } : m).ToList();
                     continue;
                 }
+                Ev("move", it.txt);
                 DoIntent(it);
             }
             if (foe.hp <= 0) return true;
             foe.lastTaken = dmgTurn; foe.turnCount++;
             if (foe.affix == "armored") { foe.armor += 4; AddLog("坚甲：护甲 +4"); }
             foe.cur = foe.nxt; foe.nxt = PickTurn();
-            if (pPoison > 0) { hp -= pPoison; AddLog($"你中毒 −{pPoison}"); pPoison--; }
+            if (pPoison > 0) { hp -= pPoison; AddLog($"你中毒 −{pPoison}"); Ev("myPoison", null, pPoison); pPoison--; }
             if (foe.Boss && !foe.phase2 && foe.hp <= foe.max / 2)
             {
                 foe.phase2 = true; foe.cur = PickTurn(); foe.nxt = PickTurn();
@@ -492,39 +503,39 @@ namespace DiceCombat.Bone
                     if (it.lockDie) { lockNext = 1; AddLog("你有一颗骰子会被锁住"); }
                     break;
                 }
-                case "heal": if (e.flags.Contains("noHeal")) { AddLog("它啃不动了"); break; } e.hp = Math.Min(e.max, e.hp + it.n); AddLog($"{e.name}回了 {it.n} 血"); break;
+                case "heal": if (e.flags.Contains("noHeal")) { AddLog("它啃不动了"); Ev("status", "啃不动了"); break; } e.hp = Math.Min(e.max, e.hp + it.n); AddLog($"{e.name}回了 {it.n} 血"); Ev("heal", null, it.n); break;
                 case "aim": AddLog("它拉满了弓"); break;
-                case "armor": e.armor += it.n; AddLog($"{e.name}护甲 +{it.n}"); break;
-                case "curse": if (e.flags.Contains("noHex")) { AddLog("诅咒失效"); break; } curse = 2; AddLog("你被诅咒了"); break;
-                case "poison": if (e.flags.Contains("noHex")) { AddLog("毒雾失效"); break; } pPoison += it.n; AddLog($"你中毒 {it.n}"); break;
-                case "soulsteal": if (e.flags.Contains("noHex")) { AddLog("偷魂失效"); break; } soul = Math.Max(0, soul - it.n); e.hp = Math.Min(e.max, e.hp + 6); AddLog($"偷魂：你魂火 −{it.n}，她回 6 血"); break;
+                case "armor": e.armor += it.n; AddLog($"{e.name}护甲 +{it.n}"); Ev("armor", null, it.n); break;
+                case "curse": if (e.flags.Contains("noHex")) { AddLog("诅咒失效"); break; } curse = 2; AddLog("你被诅咒了"); Ev("status", "诅咒！"); break;
+                case "poison": if (e.flags.Contains("noHex")) { AddLog("毒雾失效"); break; } pPoison += it.n; AddLog($"你中毒 {it.n}"); Ev("status", $"中毒 {it.n}"); break;
+                case "soulsteal": if (e.flags.Contains("noHex")) { AddLog("偷魂失效"); break; } soul = Math.Max(0, soul - it.n); e.hp = Math.Min(e.max, e.hp + 6); AddLog($"偷魂：你魂火 −{it.n}，她回 6 血"); Ev("status", $"魂火 −{it.n}"); break;
                 case "summon":
                     if (e.flags.Contains("noSummon")) AddLog("召唤阵碎了，什么都没爬出来");
-                    else { e.minion = it.big > 0 ? it.big : 8; AddLog($"骷髅爬了出来（{e.minion} 血）"); }
+                    else { e.minion = it.big > 0 ? it.big : 8; AddLog($"骷髅爬了出来（{e.minion} 血）"); Ev("status", "骷髅爬出来了"); }
                     if (it.big > 0) HurtMe(it.n, false);
                     break;
-                case "lock": lockNext = 1; AddLog("骨锁缠上了你的骰子"); break;
+                case "lock": lockNext = 1; AddLog("骨锁缠上了你的骰子"); Ev("status", "下回合锁你一颗骰"); break;
             }
         }
         public int lastHurt;
         void HurtMe(int n, bool pierce)
         {
-            var e = foe;
-            if (trap > 0) { e.hp = Math.Max(0, e.hp - trap); AddLog($"陷阱扎中他 −{trap}"); trap = 0; }
+            var e = foe; int trapHit = 0, refl = 0;
+            if (trap > 0) { e.hp = Math.Max(0, e.hp - trap); AddLog($"陷阱扎中他 −{trap}"); trapHit = trap; trap = 0; }
             int blocked = pierce ? 0 : Math.Min(shield, n); shield -= blocked; int dmg = n - blocked;
             if (blocked > 0)
             {
                 int r = reflect > 0 ? (int)Math.Ceiling(blocked * reflect) : 0; if (Has("spike")) r += 2;
-                if (r > 0) { e.hp = Math.Max(0, e.hp - r); AddLog($"反弹 −{r}"); }
+                if (r > 0) { e.hp = Math.Max(0, e.hp - r); AddLog($"反弹 −{r}"); refl = r; }
             }
             if (dmg > 0)
             {
                 if (e.affix == "leech") { e.hp = Math.Min(e.max, e.hp + dmg); AddLog($"吸血 +{dmg}"); }
                 hp -= dmg; AddSoul(1); lastHurt += dmg;
                 AddLog($"你挨了 {dmg}" + (blocked > 0 ? $"（挡掉 {blocked}）" : ""));
-                Float("-" + dmg, FloatKind.Hurt);
             }
             else AddLog($"全挡住了（{blocked}）");
+            foeEvents.Add(new FoeEvent { kind = "hit", n = n, blocked = blocked, dmg = dmg, reflect = refl, trap = trapHit, text = pierce ? "穿盾" : null, hp = hp, foeHp = e.hp, foeArmor = e.armor, shield = shield });
         }
 
         /// 怪物倒下：分裂的精英会爬起来一次。回传 true = 真的赢了

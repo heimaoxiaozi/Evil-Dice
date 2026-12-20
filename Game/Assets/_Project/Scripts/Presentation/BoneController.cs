@@ -355,15 +355,49 @@ namespace DiceCombat
         IEnumerator EndTurnCo()
         {
             _busy = true; _sel.Clear(); ui.SetButtons(); ui.SetHint("");
-            int hp0 = g.hp;
-            g.lastHurt = 0;
+            int hp0 = g.hp, foeHp0 = g.foe.hp, shield0 = g.shield;
+            var name = g.foe.name; var sound = g.Def.sound; int foeMax = g.foe.max;
             bool dead = g.EndTurn();
-            ui.SetLog(g.log);
             SyncDice();
-            if (!dead) { sfx?.Enemy(g.Def.sound, "attack"); yield return new WaitForSeconds(.25f); }
-            if (g.hp < hp0) { sfx?.Hurt(); ui.Shake(12); ui.Flash(new Color(.8f, .1f, .05f)); }
+            // —— 怪物回合：一件一件演 ——
+            var evs = g.foeEvents.ToList();
+            string soulTxt() => new string('●', g.soul) + new string('○', 5 - g.soul);
+            ui.Float($"{name}的回合", new Color(1f, .82f, .45f), .6f, 64);
+            yield return new WaitForSeconds(.55f);
+            int blockedSum = 0, hurtSum = 0;
+            foreach (var e in evs)
+            {
+                switch (e.kind)
+                {
+                    case "move":
+                        ui.SetLog($"{name}：{e.text}");
+                        break;
+                    case "hit":
+                        ui.PortraitLunge(); sfx?.Enemy(sound, "attack");
+                        yield return new WaitForSeconds(.2f);
+                        ui.ClawFx(.6f);
+                        if (e.trap > 0) { ui.Float($"陷阱 -{e.trap}", new Color(.95f, .85f, .55f), .84f, 52); ui.PortraitHit(false); }
+                        if (e.blocked > 0) { ui.Float($"挡 {e.blocked}", new Color(.5f, .72f, 1f), .7f, 62); sfx?.Block(); ui.SparkFx(.72f); blockedSum += e.blocked; }
+                        if (e.dmg > 0) { ui.Float($"-{e.dmg}", new Color(1f, .3f, .25f), .74f, 84); sfx?.Hurt(); ui.Shake(14); ui.Flash(new Color(.8f, .1f, .05f)); hurtSum += e.dmg; }
+                        if (e.text == "穿盾") ui.Float("穿盾！", new Color(1f, .6f, .3f), .66f, 50);
+                        if (e.reflect > 0) { ui.Float($"反弹 -{e.reflect}", new Color(.7f, .85f, 1f), .86f, 52); ui.PortraitHit(false); }
+                        ui.SetPlayerBar(Mathf.Max(0, e.hp), g.maxHp, $"<color=#ffd36a>　{soulTxt()}</color>");
+                        ui.SetFoeHp(e.foeHp, foeMax, e.foeArmor);
+                        yield return new WaitForSeconds(.5f);
+                        break;
+                    case "heal": ui.Float($"+{e.n}", new Color(.5f, .95f, .5f), .84f, 64); ui.SetFoeHp(e.foeHp, foeMax, e.foeArmor); yield return new WaitForSeconds(.45f); break;
+                    case "armor": ui.Float($"护甲 +{e.n}", new Color(.6f, .75f, 1f), .84f, 56); ui.SetFoeHp(e.foeHp, foeMax, e.foeArmor); yield return new WaitForSeconds(.45f); break;
+                    case "status": ui.Float(e.text, new Color(.8f, .62f, 1f), .7f, 54); yield return new WaitForSeconds(.45f); break;
+                    case "broken": ui.Float($"「{e.text}」被打断！", new Color(1f, .83f, .4f), .7f, 56); yield return new WaitForSeconds(.45f); break;
+                    case "foePoison": ui.Float($"中毒 -{e.n}", new Color(.62f, .9f, .42f), .86f, 56); ui.PortraitHit(false); ui.SetFoeHp(e.foeHp, foeMax, e.foeArmor); yield return new WaitForSeconds(.45f); break;
+                    case "myPoison": ui.Float($"中毒 -{e.n}", new Color(.62f, .9f, .42f), .74f, 56); ui.SetPlayerBar(Mathf.Max(0, e.hp), g.maxHp, $"<color=#ffd36a>　{soulTxt()}</color>"); yield return new WaitForSeconds(.45f); break;
+                }
+            }
+            // 总结写在战报那一行
+            var moves = evs.Where(e => e.kind == "move").Select(e => e.text).ToList();
+            if (moves.Count > 0) ui.SetLog($"{name}：{string.Join(" + ", moves)}" + (blockedSum + hurtSum > 0 ? $"　挡 {blockedSum}，挨 {hurtSum}" : ""));
             RefreshAll();
-            yield return new WaitForSeconds(.6f);
+            yield return new WaitForSeconds(.8f);
             if (dead) { yield return Killed(true); yield break; }
             if (g.hp <= 0) { Lose(); yield break; }
             yield return Turn();
