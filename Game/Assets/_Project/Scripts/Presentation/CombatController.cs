@@ -402,7 +402,7 @@ namespace DiceCombat
             {
                 var vals = tray.Foes.Select(f => _smash.ContainsValue(f.index) ? "<color=#7a6a55>✕</color>" : _frozen.Contains(f.index) ? $"<color=#9cd4ff>冰{f.TopFace.Text}</color>" : $"<color={Face.SymColor(f.TopFace.Symbol)}>{f.TopFace.Text}</color>");
                 var it = _m.Current;
-                string detail = !string.IsNullOrEmpty(it.formula) ? it.formula : CombatModel.IntentText(it);
+                string detail = !string.IsNullOrEmpty(it.formula) ? it.formula : it.head != null ? "" : CombatModel.IntentText(it);
                 ui.SetIntent(CombatModel.IntentHead(it), $"{order} · 掷出 {string.Join(" ", vals)}\n{detail}");
             }
             ui.SetNext(_m.seeNext ? "窥视：下回合先手骰 +3" : "");

@@ -102,7 +102,7 @@ namespace DiceCombat
             _buttons = UIKit.Rect("Buttons", bot); UIKit.Anchor(_buttons, .05f, .27f, .95f, .47f);
             var hl = _buttons.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 24; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
             _core = UIKit.Label("Core", bot, "", L3, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(_core.rectTransform, .04f, .03f, .96f, .17f);
-            _cards = UIKit.Rect("Cards", bot); UIKit.Anchor(_cards, .03f, .165f, .97f, .262f);   // 装备的招式牌
+            _cards = UIKit.Rect("Cards", bot); UIKit.Anchor(_cards, .03f, .15f, .97f, .265f);   // 装备的招式牌
 
             // 战斗记录：不再常驻一大段，改成骰盘下方浮出的一张羊皮纸条，几秒后淡掉
             _log = UIKit.Label("Log", bot, "", L3, Txt, TextAnchor.UpperLeft);
@@ -248,7 +248,10 @@ namespace DiceCombat
                 var bg = c.lit ? c.col : Color.Lerp(c.col, Bg, .6f);
                 var b = UIKit.MakeButton("Card", _cards, c.name, c.tag, bg, c.lit ? Parch : Muted, () => onCard?.Invoke(id));
                 var rt = (RectTransform)b.transform; rt.anchorMin = new Vector2(i * w + .005f, 0); rt.anchorMax = new Vector2((i + 1) * w - .005f, 1); rt.offsetMin = rt.offsetMax = Vector2.zero;
-                foreach (var t in b.GetComponentsInChildren<Text>()) { t.fontSize = t.text == c.name ? 30 : 22; t.alignment = TextAnchor.MiddleCenter; }
+                var tl = b.GetComponentInChildren<Text>();
+                tl.fontSize = 30; tl.alignment = TextAnchor.MiddleCenter; tl.horizontalOverflow = HorizontalWrapMode.Overflow; tl.verticalOverflow = VerticalWrapMode.Overflow;
+                tl.lineSpacing = .9f;
+                CjkWrap.Set(tl, string.IsNullOrEmpty(c.tag) ? $"<b>{c.name}</b>" : $"<b>{c.name}</b>\n<size=20>{c.tag}</size>");
                 if (c.lit) b.gameObject.AddComponent<Outline>().effectColor = new Color(1f, .82f, .4f, .9f);
             }
         }
@@ -477,7 +480,7 @@ namespace DiceCombat
             _core.text = "";
             if (_coreRow != null) Destroy(_coreRow.gameObject);
             _coreRow = UIKit.Rect("CoreFaces", _core.transform.parent);
-            UIKit.Anchor(_coreRow, .05f, .005f, .95f, .16f);   // 底部这一块放大：字和小骰面都大一点
+            UIKit.Anchor(_coreRow, .05f, .0f, .95f, .145f);   // 底部这一块放大：字和小骰面都大一点
             float s1 = core.Count > 8 ? 34f : 40f;
             var l1 = UIKit.Label("L", _coreRow, "你的骰", 34, Txt, TextAnchor.MiddleLeft); UIKit.Anchor(l1.rectTransform, 0, .5f, .22f, 1);
             DiceFaceUI.Strip(_coreRow, core, DieLook.Core, s1, new Vector2(.22f, .5f), new Vector2(1, 1), TextAnchor.MiddleLeft, true);
