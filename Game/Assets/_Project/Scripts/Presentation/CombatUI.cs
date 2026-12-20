@@ -130,7 +130,14 @@ namespace DiceCombat
             // —— 弹窗 ——
             var dim = UIKit.Panel("Modal", root, new Color(0, 0, 0, .85f), false); UIKit.Stretch(dim.rectTransform); dim.raycastTarget = true;
             _modal = dim.rectTransform;
-            var card = UIKit.InkPanel("Card", _modal, new Color(.2f, .155f, .115f)).rectTransform; UIKit.Anchor(card, .05f, .12f, .95f, .88f);
+            var cardImg = UIKit.InkPanel("Card", _modal, new Color(.2f, .155f, .115f)); cardImg.raycastTarget = true;
+            var card = cardImg.rectTransform; UIKit.Anchor(card, .05f, .12f, .95f, .88f);
+            // 只有「知道了」的说明框：点外面的暗处、或右上角 × 都能关
+            var dimBtn = dim.gameObject.AddComponent<Button>(); dimBtn.transition = Selectable.Transition.None;
+            dimBtn.onClick.AddListener(() => { if (_dismissable) CloseModal(); });
+            _closeX = UIKit.MakeButton("CloseX", _modal, "×", null, Btn, Parch, () => { if (_dismissable) CloseModal(); });
+            var cx = (RectTransform)_closeX.transform; cx.anchorMin = cx.anchorMax = new Vector2(.95f, .88f); cx.pivot = new Vector2(.75f, .75f); cx.sizeDelta = new Vector2(110, 110);
+            var cxt = _closeX.GetComponentInChildren<Text>(); cxt.fontSize = 56; cxt.alignment = TextAnchor.MiddleCenter;
             UIKit.Frame(card, Color.white, 8f, 1.2f);
             var scroll = card.gameObject.AddComponent<ScrollRect>(); scroll.horizontal = false;
             var vp = UIKit.Rect("Viewport", card); UIKit.Stretch(vp, 30, 30, 30, 30); vp.gameObject.AddComponent<RectMask2D>();
@@ -351,8 +358,11 @@ namespace DiceCombat
         }
 
         // —— 弹窗 ——
+        bool _dismissable; Button _closeX;
         public void Modal(string title, string body, params (string text, string sub, Action act)[] choices)
         {
+            _dismissable = choices.Length == 1 && choices[0].text == "知道了";
+            _closeX.gameObject.SetActive(_dismissable);
             for (int i = _modalBody.childCount - 1; i >= 0; i--) { var c = _modalBody.GetChild(i); c.SetParent(null, false); Destroy(c.gameObject); }   // 先拿出来再删，不然旧内容会影响这一页的排版
             LastChoices.Clear();
             AddModalText($"<b>{title}</b>", 52, Txt);
