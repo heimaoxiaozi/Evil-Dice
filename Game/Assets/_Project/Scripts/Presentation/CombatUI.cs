@@ -71,7 +71,7 @@ namespace DiceCombat
             var meHit = UIKit.Panel("MeHit", top, new Color(0, 0, 0, 0), false); UIKit.Anchor(meHit.rectTransform, .0f, .0f, .5f, .19f); meHit.raycastTarget = true;
             var hbtn = meHit.gameObject.AddComponent<Button>(); hbtn.transition = Selectable.Transition.None;
             hbtn.onClick.AddListener(() => onStatus?.Invoke());
-            _pBar = HpBar.Build(top, .05f, .1f, .47f, .18f, Green, true, UIKit.Font);
+            _pBar = HpBar.Build(top, .05f, .1f, .45f, .18f, Green, true, UIKit.Font);
             _pStatus = UIKit.Label("PStatus", top, "", 26, new Color(.8f, .9f, .7f), TextAnchor.MiddleLeft); UIKit.Anchor(_pStatus.rectTransform, .03f, .03f, .5f, .18f);
             // 怪物：大立绘 + 血条 + 名字
             _portraitBg = UIKit.InkPanel("PortraitBg", top, new Color(.13f, .16f, .19f, 1f)); UIKit.Anchor(_portraitBg.rectTransform, .03f, .2f, .49f, .86f);
@@ -82,7 +82,7 @@ namespace DiceCombat
             _portraitBg.raycastTarget = true;   // 点立绘 → 看资料
             var pbtn = _portraitBg.gameObject.AddComponent<Button>(); pbtn.transition = Selectable.Transition.None;
             pbtn.onClick.AddListener(() => onPortrait?.Invoke());
-            _eBar = HpBar.Build(top, .53f, .1f, .95f, .18f, new Color32(0x9E, 0x2B, 0x25, 0xFF), false, UIKit.Font);
+            _eBar = HpBar.Build(top, .55f, .1f, .95f, .18f, new Color32(0x9E, 0x2B, 0x25, 0xFF), false, UIKit.Font);
             _eName = UIKit.Label("Name", _portraitBg.transform, "", 38, Txt, TextAnchor.UpperLeft); UIKit.Anchor(_eName.rectTransform, .05f, .82f, .97f, .97f);
             _eName.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
             _eArmor = UIKit.Label("Armor", top, "", 24, new Color(.62f, .74f, .9f), TextAnchor.MiddleLeft); UIKit.Anchor(_eArmor.rectTransform, .5f, .0f, .6f, .03f);
