@@ -568,7 +568,7 @@ namespace DiceCombat
                 var m = Moves.Get(id);
                 if (id == "pact")
                 {
-                    ui.AddModalChoice("✦ 血祭", $"扣 5 血，马上得 8 魔力（现在血 {_m.hp}）", () =>
+                    ui.AddModalChoice("法术 · 血祭", $"扣 5 血，马上得 8 魔力（现在血 {_m.hp}）", () =>
                     {
                         if (_m.hp <= 6) { ui.SetHint("血太少，不能血祭。"); return; }
                         _m.hp -= 5; _m.mana = Mathf.Min(Moves.ManaCap, _m.mana + 8); sfx.Hurt(); RefreshTop(); ShowPlans();
@@ -579,7 +579,7 @@ namespace DiceCombat
                 bool afford = on || _m.mana - SpellCost() >= m.cost;
                 bool iceBad = id == "ice" && !on && (!_enemyRolled || _m.enemyStunned);
                 string sub = iceBad ? "他还没掷骰，现在不能用" : afford ? m.desc : $"魔力不够（要 {m.cost}）";
-                ui.AddModalChoice((on ? "✓ " : "✦ ") + $"{m.name}　{m.cost} 魔力", sub, () =>
+                ui.AddModalChoice((on ? "✓ 已选 · " : "法术 · ") + $"{m.name}　{m.cost} 魔力", sub, () =>
                 {
                     if (!on && (!afford || iceBad)) return;
                     if (on) _spellsOn.Remove(id); else _spellsOn.Add(id);
@@ -747,7 +747,7 @@ namespace DiceCombat
             _m.mana = Mathf.Max(0, _m.mana - cost);
             var plan = _chosen ?? MakePlans().FirstOrDefault();
             var r = _m.Resolve(plan, _spellsOn, faces, Unusable());
-            if (_spellsOn.Count > 0) r.rows.Insert(0, new CombatModel.Result.Row { icon = "魔", text = "法术：" + string.Join("、", _spellsOn.Select(Moves.Name)), num = cost > 0 ? $"-{cost} 魔力" : "", kind = CombatModel.Result.Kind.Note });
+            if (_spellsOn.Count > 0) r.rows.Add(new CombatModel.Result.Row { icon = "魔", text = $"法术：{string.Join("、", _spellsOn.Select(Moves.Name))}（花 {cost} 魔力）", num = "", kind = CombatModel.Result.Kind.Note });
             if (coins > 0) r.rows.Insert(0, new CombatModel.Result.Row { icon = "金", text = $"金币 × {coins}：拿到筹码", num = $"+{3 * coins}", kind = CombatModel.Result.Kind.Note });
             if (bloods > 0) r.rows.Insert(0, new CombatModel.Result.Row { icon = "血", text = $"血面 × {bloods}：回血", num = $"+{3 * bloods}", kind = CombatModel.Result.Kind.Note });
 
