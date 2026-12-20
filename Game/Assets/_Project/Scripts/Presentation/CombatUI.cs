@@ -242,7 +242,7 @@ namespace DiceCombat
         {
             if (row) return row;
             row = UIKit.Rect(foe ? "FoeTags" : "MyTags", _pStatus.transform.parent);
-            if (foe) UIKit.Anchor(row, .5f, .005f, .97f, .1f); else UIKit.Anchor(row, .03f, .005f, .5f, .1f);
+            if (foe) UIKit.Anchor(row, .45f, .0f, .97f, .1f); else UIKit.Anchor(row, .03f, .0f, .5f, .1f);
             var hl = row.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 10; hl.childAlignment = foe ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
             hl.childForceExpandWidth = false; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
             return row;
@@ -260,9 +260,9 @@ namespace DiceCombat
                 if (sp)
                 {
                     var im = UIKit.Panel("I", g, col, false); im.sprite = sp; im.preserveAspect = true; im.raycastTarget = false;
-                    var le = im.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = 30; le.preferredHeight = 30;
+                    var le = im.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = 38; le.preferredHeight = 38;
                 }
-                var t = UIKit.Label("T", g, text, 24, col, TextAnchor.MiddleLeft); t.horizontalOverflow = HorizontalWrapMode.Overflow; t.raycastTarget = false;
+                var t = UIKit.Label("T", g, $"<b>{text}</b>", 30, Txt, TextAnchor.MiddleLeft); t.horizontalOverflow = HorizontalWrapMode.Overflow; t.raycastTarget = false;
                 var le2 = t.gameObject.AddComponent<LayoutElement>(); le2.preferredWidth = t.preferredWidth + 2;
             }
         }
@@ -468,13 +468,14 @@ namespace DiceCombat
                 for (int k = 0; k < c.slots.Count; k++)
                 {
                     var (sy, face) = c.slots[k];
-                    var cell = UIKit.Panel("Slot", rt, face != null ? new Color(.93f, .95f, .97f) : new Color(0, 0, 0, .35f), true);
+                    var solid = Color.Lerp(c.col, Color.black, .22f); solid.a = 1;
+                    var cell = UIKit.Panel("Slot", rt, face != null ? new Color(.93f, .95f, .97f) : solid, true);   // 空格：实心色块 + 白字
                     var crt = cell.rectTransform; crt.anchorMin = crt.anchorMax = new Vector2(0, 0); crt.pivot = new Vector2(0, 0);
                     crt.anchoredPosition = new Vector2(x0 + k * (cw + 8), 10); crt.sizeDelta = new Vector2(cw, cs);
                     cell.raycastTarget = false;
-                    var o = cell.gameObject.AddComponent<Outline>(); o.effectColor = c.col; o.effectDistance = new Vector2(3, -3);
+                    var o = cell.gameObject.AddComponent<Outline>(); o.effectColor = face != null ? c.col : new Color(0, 0, 0, .6f); o.effectDistance = new Vector2(3, -3);
                     string empty = c.slotLabels != null && k < c.slotLabels.Count ? c.slotLabels[k] : Face.SymName(sy);
-                    var lt = UIKit.Label("F", cell.transform, face ?? empty, face != null ? 32 : 26, face != null ? new Color(.08f, .1f, .12f) : c.col); UIKit.Stretch(lt.rectTransform);
+                    var lt = UIKit.Label("F", cell.transform, $"<b>{face ?? empty}</b>", face != null ? 32 : 26, face != null ? new Color(.08f, .1f, .12f) : Color.white); UIKit.Stretch(lt.rectTransform);
                     lt.raycastTarget = false;
                 }
                 float slotW = x0 + c.slots.Count * (cw + 8) + 4;
