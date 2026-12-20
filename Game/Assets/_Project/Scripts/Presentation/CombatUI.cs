@@ -460,6 +460,36 @@ namespace DiceCombat
         public readonly List<Button> LastChoices = new List<Button>();
 
         public void CloseModal() => _modal.gameObject.SetActive(false);
+
+        // —— 首页：上面标题、下面按钮，中间留给骰盘（真的 3D 骰子在滚） ——
+        RectTransform _home;
+        public bool HomeOpen => _home != null;
+        public void HideHome() { if (_home) Destroy(_home.gameObject); _home = null; }
+        public void ShowHome(string contSub, Action onCont, Action onNew, Action onRules, Func<string> soundLabel, Action onSound)
+        {
+            HideHome();
+            _home = UIKit.Rect("Home", root); UIKit.Stretch(_home);
+            _home.SetSiblingIndex(_floatLayer.GetSiblingIndex());   // 在弹窗下面：规则、确认框盖得过首页
+            var gold = new Color32(0xE9, 0xC2, 0x7A, 0xFF);
+            var top = UIKit.Panel("HomeTop", _home, Bg, false).rectTransform; UIKit.Anchor(top, 0, 1 - TopFrac, 1, 1);
+            var title = UIKit.Label("Title", top, "恶魔赌局", 150, gold); UIKit.Anchor(title.rectTransform, .03f, .36f, .97f, .84f);
+            var en = UIKit.Label("En", top, "E V I L   D I C E", 40, Muted); UIKit.Anchor(en.rectTransform, .05f, .2f, .95f, .34f);
+            var bot = UIKit.Panel("HomeBot", _home, Bg, false).rectTransform; UIKit.Anchor(bot, 0, 0, 1, BottomFrac);
+            Button b;
+            if (onCont != null)
+            {
+                b = UIKit.MakeButton("Cont", bot, "继续", contSub, Blood, Parch, onCont); UIKit.Anchor((RectTransform)b.transform, .08f, .62f, .92f, .92f);
+                b = UIKit.MakeButton("New", bot, "新的一局", null, Btn, Txt, onNew); UIKit.Anchor((RectTransform)b.transform, .08f, .38f, .92f, .56f);
+            }
+            else
+            {
+                b = UIKit.MakeButton("New", bot, "开始新的一局", null, Blood, Parch, onNew); UIKit.Anchor((RectTransform)b.transform, .08f, .5f, .92f, .86f);
+            }
+            b = UIKit.MakeButton("HRules", bot, "规则", null, Btn, Txt, onRules); UIKit.Anchor((RectTransform)b.transform, .08f, .1f, .49f, .3f);
+            Button snd = null;
+            snd = UIKit.MakeButton("Sound", bot, soundLabel(), null, Btn, Txt, () => { onSound(); CjkWrap.Set(snd.GetComponentInChildren<Text>(), soundLabel()); });
+            UIKit.Anchor((RectTransform)snd.transform, .51f, .1f, .92f, .3f);
+        }
         public bool ModalOpen => _modal.gameObject.activeSelf;
 
         // —— 打击感 ——

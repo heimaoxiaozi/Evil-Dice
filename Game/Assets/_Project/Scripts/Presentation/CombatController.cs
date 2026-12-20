@@ -94,6 +94,7 @@ namespace DiceCombat
 
         public void Begin()
         {
+            AudioListener.volume = SoundOn ? 1f : 0f;
             _core = boot.coreDie.Clone();
             _pub.Clear(); _pub.Add(boot.publicDie.Clone()); _pub.Add(boot.publicDie.Clone());
             if (!boot.enemies.Any(x => x.id == "witch")) boot.enemies.AddRange(EnemyDice.ExtraFloors());   // 第三到第六层
@@ -126,16 +127,55 @@ namespace DiceCombat
                 ShowCore(); StartFight(Mathf.Min(tf - 1, _plan.Count - 1));
                 return;
             }
-            // 有存档：问要不要接着打
+            ShowHome();
+        }
+
+        // —— 首页：骰盘上三颗骰子一直掷，每次都翻成 6 6 6 ——
+        Coroutine _homeLoop;
+        readonly List<DieView> _homeDice = new List<DieView>();
+        const string SoundKey = "evildice_sound";
+        static bool SoundOn => PlayerPrefs.GetInt(SoundKey, 1) == 1;
+        void ShowHome()
+        {
             var sv = RunSave.Load();
-            if (sv != null)
+            string sub = sv == null ? null : $"第 {sv.idx / 5 + 1} 幕 · {ActNames[Mathf.Clamp(sv.idx / 5, 0, 3)]} {sv.idx % 5 + 1}/5";
+            System.Action cont = null;
+            if (sv != null) cont = () => { sfx?.Click(); LeaveHome(); Restore(sv); };
+            ui.ShowHome(sub, cont, () =>
             {
-                ui.Modal("继续上一局？", $"上次打到 <b>第 {sv.idx / 5 + 1} 幕 · {ActNames[Mathf.Clamp(sv.idx / 5, 0, 3)]} 第 {sv.idx % 5 + 1}/5 场</b>\n血 {sv.hp}/{sv.maxHp} · 筹码 {sv.chips} · 护符 {sv.charms.Length} 个",
-                    ("继续", null, () => { ui.CloseModal(); Restore(sv); }),
-                    ("新的一局", "上一局的存档会删掉", () => { RunSave.Clear(); IntroPage1(); }));
-                return;
+                sfx?.Click();
+                if (sv == null) { LeaveHome(); IntroPage1(); return; }
+                ui.Modal("开始新的一局？", "上一局的存档会删掉，没办法再接着打。",
+                    ("确定，重新开始", null, () => { RunSave.Clear(); ui.CloseModal(); LeaveHome(); IntroPage1(); }),
+                    ("取消", null, () => ui.CloseModal()));
+            }, () => { sfx?.Click(); ShowRules(); },
+            () => SoundOn ? "音效：开" : "音效：关",
+            () => { PlayerPrefs.SetInt(SoundKey, SoundOn ? 0 : 1); PlayerPrefs.Save(); AudioListener.volume = SoundOn ? 1f : 0f; sfx?.Click(); });
+            var th = Themes[0]; tray.SetTheme(th.foe, th.mine);
+            tray.ClearTemps(); _homeDice.Clear();
+            foreach (var look in new[] { DieLook.Core, DieLook.Blood, DieLook.Rot })
+                _homeDice.Add(tray.AddTemp(D6(look), look == DieLook.Core, false, boot.Mat(look)));
+            _homeLoop = StartCoroutine(HomeLoop());
+        }
+        IEnumerator HomeLoop()
+        {
+            yield return new WaitForSeconds(.4f);
+            while (true)
+            {
+                foreach (var d in _homeDice) if (d) d.ClearOverride();
+                yield return tray.Throw(_homeDice, null);
+                yield return new WaitForSeconds(.7f);
+                foreach (var d in _homeDice) if (d) d.SetOverride(Face.Num(6));   // 恶魔出千：全部变成 6
+                sfx?.Bell();
+                yield return new WaitForSeconds(3.5f);
             }
-            IntroPage1();
+        }
+        void LeaveHome()
+        {
+            if (_homeLoop != null) StopCoroutine(_homeLoop);
+            _homeLoop = null;
+            tray.ClearTemps(); _homeDice.Clear();
+            ui.HideHome();
         }
 
         // —— 开场说明：分页，一页只讲一件事 ——
