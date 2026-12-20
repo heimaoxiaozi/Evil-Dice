@@ -134,6 +134,9 @@ namespace DiceCombat
             UIKit.Frame(card, Color.white, 8f, 1.2f);
             var scroll = card.gameObject.AddComponent<ScrollRect>(); scroll.horizontal = false;
             var vp = UIKit.Rect("Viewport", card); UIKit.Stretch(vp, 30, 30, 30, 30); vp.gameObject.AddComponent<RectMask2D>();
+            // 透明的「接手指」底：没有它，手指按在字上拖不动（字不接触控），长内容就卷不下去、按不到最下面的按钮
+            var hit = vp.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0); hit.raycastTarget = true;
+            scroll.movementType = ScrollRect.MovementType.Elastic; scroll.scrollSensitivity = 40; scroll.inertia = true;
             _modalBody = UIKit.Rect("Body", vp);
             _modalBody.anchorMin = new Vector2(0, 1); _modalBody.anchorMax = new Vector2(1, 1); _modalBody.pivot = new Vector2(.5f, 1);
             _modalBody.sizeDelta = Vector2.zero; _modalBody.anchoredPosition = Vector2.zero; // 宽度跟视窗一样，否则左右各被裁掉一截
@@ -185,10 +188,15 @@ namespace DiceCombat
         public void SetCharmCount(int n) { _charmN = n; RefreshStatus(); }
         void RefreshStatus() => _chips.text = $"护符 {_charmN}/3 · 筹码 {_chipN}";
         public void SetPlayer(int hp, int max) { _pBar.fillAmount = Mathf.Clamp01(hp / (float)max); _pHp.text = $"{Mathf.Max(0, hp)} / {max}"; }
-        public void SetIntent(string s) { CjkWrap.Set(_intentHead, ""); CjkWrap.Set(_intent, s); }
+        public void SetIntent(string s) { _intent.fontSize = 36; CjkWrap.Set(_intentHead, ""); CjkWrap.Set(_intent, s); }
         /// 意图卡：大字（招式 + 伤害）+ 小字（谁先手、掷出什么、算式）。
         public void SetIntent(string head, string sub)
         {
+            // 算式太长时缩小字，最多两行，不跑出羊皮纸卡
+            _intent.fontSize = 36;
+            CjkWrap.Set(_intent, sub);
+            int lines = (_intent.text ?? "").Split('\n').Length;
+            while (lines > 2 && _intent.fontSize > 24) { _intent.fontSize -= 4; CjkWrap.Set(_intent, sub); lines = _intent.text.Split('\n').Length; }
             bool changed = CjkWrap.Raw(_intentHead) != head && !string.IsNullOrEmpty(head);
             CjkWrap.Set(_intentHead, head); CjkWrap.Set(_intent, sub);
             if (changed) { if (_unroll != null) StopCoroutine(_unroll); _unroll = StartCoroutine(Unroll((RectTransform)_intentHead.transform.parent)); }
