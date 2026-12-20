@@ -153,8 +153,58 @@ namespace DiceCombat
             _haloSprite = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(.5f, .5f), N / 2f);   // 直径 2 个单位
             return _haloSprite;
         }
+        // —— 用途图标：当盾 → 蓝盾牌 + 点数；砸骰 → 橘锤子 + 指向目标的线 ——
+        static Sprite _shieldSpr, _hammerSpr;
+        static Sprite LoadIcon(string n) { var t = Resources.Load<Texture2D>("Icons/" + n); return t ? Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f), t.width / .62f) : null; }
+        GameObject _badge; SpriteRenderer _badgeIcon; TextMesh _badgeNum; LineRenderer _smashLine;
+        void UpdateBadge()
+        {
+            bool show = (blocked || smashing) && !sealedDie && gameObject.activeInHierarchy;
+            if (!show) { if (_badge) _badge.SetActive(false); if (_smashLine) _smashLine.enabled = false; return; }
+            if (_badge == null)
+            {
+                if (_shieldSpr == null) { _shieldSpr = LoadIcon("badge_shield"); _hammerSpr = LoadIcon("badge_hammer"); }
+                _badge = new GameObject("Badge");
+                _badgeIcon = _badge.AddComponent<SpriteRenderer>(); _badgeIcon.sortingOrder = 5;
+                var tgo = new GameObject("Num"); tgo.transform.SetParent(_badge.transform, false); tgo.transform.localPosition = new Vector3(0, -.02f, -.01f);
+                _badgeNum = tgo.AddComponent<TextMesh>(); _badgeNum.font = UIKit.Font; _badgeNum.fontSize = 64; _badgeNum.characterSize = .05f;
+                _badgeNum.anchor = TextAnchor.MiddleCenter; _badgeNum.color = Color.white; _badgeNum.fontStyle = FontStyle.Bold;
+                var mr = tgo.GetComponent<MeshRenderer>(); mr.sharedMaterial = LabelMaterial(); mr.sortingOrder = 6;
+            }
+            _badge.SetActive(true);
+            var cam = Camera.main;
+            var p = transform.position;
+            _badge.transform.position = new Vector3(p.x, p.y + .9f, p.z + .55f);
+            if (cam) _badge.transform.rotation = cam.transform.rotation;
+            if (blocked)
+            {
+                _badgeIcon.sprite = _shieldSpr;
+                var f = TopFace; int v = f.IsNumber ? f.value : f.kind == FaceKind.Wild ? 6 : 0;
+                _badgeNum.text = v.ToString();
+                if (_smashLine) _smashLine.enabled = false;
+            }
+            else
+            {
+                _badgeIcon.sprite = _hammerSpr; _badgeNum.text = "";
+                if (smashTarget)
+                {
+                    if (_smashLine == null)
+                    {
+                        _smashLine = new GameObject("SmashLine").AddComponent<LineRenderer>();
+                        _smashLine.material = new Material(Shader.Find("Sprites/Default"));
+                        _smashLine.widthMultiplier = .07f; _smashLine.positionCount = 12; _smashLine.numCapVertices = 4;
+                        _smashLine.startColor = new Color(1f, .55f, .2f, .9f); _smashLine.endColor = new Color(1f, .35f, .1f, .9f);
+                    }
+                    _smashLine.enabled = true;
+                    Vector3 a = p + Vector3.up * .6f, b = smashTarget.transform.position + Vector3.up * .6f;
+                    for (int i = 0; i < 12; i++) { float t = i / 11f; _smashLine.SetPosition(i, Vector3.Lerp(a, b, t) + Vector3.up * Mathf.Sin(t * Mathf.PI) * .8f); }
+                }
+            }
+        }
+
         void LateUpdate()
         {
+            UpdateBadge();
             if (!isCore && !isEnemy) return;
             if (_halo == null)
             {
@@ -169,8 +219,8 @@ namespace DiceCombat
             _halo.transform.position = new Vector3(p.x, .03f, p.z);
             _halo.enabled = gameObject.activeInHierarchy && !sealedDie;
         }
-        void OnDestroy() { if (_halo) Destroy(_halo.gameObject); }
-        void OnDisable() { if (_halo) _halo.enabled = false; }
+        void OnDestroy() { if (_halo) Destroy(_halo.gameObject); if (_badge) Destroy(_badge); if (_smashLine) Destroy(_smashLine.gameObject); }
+        void OnDisable() { if (_halo) _halo.enabled = false; if (_badge) _badge.SetActive(false); if (_smashLine) _smashLine.enabled = false; }
 
         // —— d8 / d10 / d12（D:\GameResources\full_dice_set，CC0）——
         static readonly Dictionary<int, (Mesh vis, Mesh col)> _poly = new Dictionary<int, (Mesh, Mesh)>();
