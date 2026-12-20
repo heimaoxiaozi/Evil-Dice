@@ -508,7 +508,7 @@ namespace DiceCombat
             var title = UIKit.Label("Title", _home, "恶魔赌局", 128, gold); UIKit.Anchor(title.rectTransform, .03f, .905f, .97f, .985f);
             title.gameObject.AddComponent<Outline>().effectColor = new Color(.35f, .05f, .03f, .9f);
             var en = UIKit.Label("En", _home, "E V I L   D I C E", 34, Muted); UIKit.Anchor(en.rectTransform, .05f, .882f, .95f, .91f);
-            var quote = UIKit.Label("Quote", bot, "「坐下吧，该你了。」", 44, new Color32(0xC9, 0xA4, 0x6A, 0xFF)); UIKit.Anchor(quote.rectTransform, .05f, .74f, .95f, .97f);
+            var quote = UIKit.Label("Quote", bot, "「坐下吧，该你了」", 44, new Color32(0xC9, 0xA4, 0x6A, 0xFF)); UIKit.Anchor(quote.rectTransform, .05f, .74f, .95f, .97f);
             var sit = UIKit.MakeButton("Sit", bot, "坐下", contSub, Blood, Parch, onCont ?? onNew); UIKit.Anchor((RectTransform)sit.transform, .16f, .34f, .84f, .7f);
             // 最下面一排小字按钮
             var row = UIKit.Rect("Row", bot); UIKit.Anchor(row, .04f, .03f, .96f, .27f);

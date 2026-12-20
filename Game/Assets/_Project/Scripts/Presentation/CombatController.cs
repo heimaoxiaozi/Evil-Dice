@@ -163,7 +163,7 @@ namespace DiceCombat
             }
             tray.Clear(); _homeDice.Clear();   // 用一般的骰子（排成一排、没有「你」的名牌）
             foreach (var look in new[] { DieLook.Core, DieLook.Blood, DieLook.Rot })
-                _homeDice.Add(tray.Add(D6(look), look == DieLook.Core, boot.Mat(look)));
+                _homeDice.Add(tray.Add(D6(look), false, boot.Mat(look)));   // 首页不分谁的骰子：不画光圈
             _homeLoop = StartCoroutine(HomeLoop());
         }
         IEnumerator HomeLoop()
