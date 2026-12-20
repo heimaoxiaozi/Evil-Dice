@@ -105,7 +105,9 @@ namespace DiceCombat
                     if (!glue) Flush();
                 }
                 cur.Append(c); curW += W(c); i++;
-                if (c == '（' || c == '「' || c == '(') { paren++; parenLen = 0; } else if (paren > 0) parenLen++;
+                if (c == '（' || c == '「' || c == '(') { paren++; parenLen = 0; }
+                else if ((c == '）' || c == '」' || c == ')') && paren > 0) paren--;
+                else if (paren > 0) parenLen++;
                 // 行首禁则：标点黏到前面
                 while (i < s.Length && NoStart.IndexOf(s[i]) >= 0)
                 {
