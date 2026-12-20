@@ -335,6 +335,7 @@ namespace DiceCombat
             int sk = thrown.Count(d => d.TopFace.kind == FaceKind.Skull);
             if (sk > 0) { _m.hp -= 2 * sk; Note("骷", "掷到骷髅：自伤", $"-{2 * sk}", CombatModel.Result.Kind.Take); ui.Float($"-{2 * sk}", new Color(1f, .4f, .35f), .36f); sfx.Skull(); }
             if (thrown.Any(d => d.TopFace.kind == FaceKind.Eye)) { _m.seeNext = true; Note("窥", "窥视：下回合先手骰 +3"); }
+            if (thrown.Any(d => d.TopFace.kind == FaceKind.Thorn)) Note("棘", "荆棘：他打你会被反伤 3");
 
             if (first && _jokerNext && tray.Dice.Count > 0)   // 连胜奖励：你的骰这次当 Joker
             {

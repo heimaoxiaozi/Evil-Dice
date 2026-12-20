@@ -44,7 +44,7 @@ namespace DiceCombat
             FaceKind.Boom => "多掷一颗骰子（最多 4 颗）",
             FaceKind.Eye => "下一回合先手骰 +3，更容易抢到先手",
             FaceKind.Wild => "当成 1～6 任何数字，自动算最好的招式",
-            FaceKind.Thorn => "这颗拿去格挡时，敌人打你会被反伤 3",
+            FaceKind.Thorn => "0 点，不能组招式；朝上时他打你会被反伤 3（不用拿去当盾）",
             FaceKind.Blood => "0 点，不能组招式；出招时朝上就回 3 血",
             FaceKind.Coin => "0 点，不能组招式；出招时朝上得 3 筹码",
             _ => ""

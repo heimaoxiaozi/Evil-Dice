@@ -84,7 +84,8 @@ namespace DiceCombat
             var mv = MoveEval.Best(faces, atk, coreSides);
             int blk = block.Sum(i => faces[i].IsNumber ? faces[i].value : faces[i].kind == FaceKind.Wild ? 6 : 0);
             if (blk > 0 && charms.Contains("plate")) blk += 2;   // 骨盾
-            bool thorn = block.Any(i => faces[i].kind == FaceKind.Thorn);
+            // 荆棘：朝上、没被锁住，他这回合打到你就反伤 3（不用拿去当盾）
+            bool thorn = Enumerable.Range(0, faces.Count).Any(i => faces[i].kind == FaceKind.Thorn && !unusable.Contains(i));
             bool stunnedNow = enemyStunned;
             bool enemyAttacks = it.kind == IntentKind.Attack && !stunnedNow;
 
@@ -158,7 +159,7 @@ namespace DiceCombat
                     hp -= taken; r.taken = taken;
                     r.Add(r.blocked > 0 ? "盾" : "伤", $"{it.name} {enemyHits.Sum()}" + (r.blocked > 0 ? $" · 盾挡 {r.blocked}" : "") + " → 你", taken > 0 ? $"-{taken}" : "0", Result.Kind.Take,
                         $"{enemy.displayName}的{it.name}" + (r.blocked > 0 ? $"被挡掉 {r.blocked}，" : "") + $"你受到 <b>{taken}</b> 伤害");
-                    if (thorn && blk > 0) { enemyHp -= 3; r.Add("棘", $"荆棘反伤 → {enemy.displayName}", "-3", Result.Kind.Deal, "荆棘反伤 3"); }
+                    if (thorn) { enemyHp -= 3; r.Add("棘", $"荆棘反伤 → {enemy.displayName}", "-3", Result.Kind.Deal, "荆棘反伤 3"); }
                     if (blk > 0 && blk == enemyHits.Sum()) { perfectNext = true; r.perfect = true; if (charms.Contains("oath")) { hp = System.Math.Min(maxHp, hp + 3); r.Add("誓", "铁誓：完美格挡回血", "+3", Result.Kind.Note, "铁誓：回 3 血"); } r.Add("盾", "完美格挡！下回合你的骰 +1", "", Result.Kind.Note, "<b>完美格挡！</b>下回合你的骰 +1"); }
                     if (it.special == "steal") { hp -= 2; enemyHp = Mathf.Min(enemy.maxHp, enemyHp + 2); r.stolen = 2; r.Add("偷", "抽成：他偷走你的血", "-2", Result.Kind.Take, "<b>抽成</b>：他从你身上偷走 2 血"); }
                 }
