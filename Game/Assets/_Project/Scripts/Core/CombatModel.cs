@@ -23,6 +23,8 @@ namespace DiceCombat
         public IntentDef rolled;
         /// 本回合你是否先手（先手骰比较大）。
         public bool playerFirst;
+        public bool playerRush, enemyRush;   // 抢攻：赢了先手骰选先出手，这回合伤害 +2
+        public const int RushBonus = 2;
 
         /// 旧版固定意图表（敌人没有骰子时才用）。
         public IntentDef Intent(int t)
@@ -84,6 +86,7 @@ namespace DiceCombat
             bool enemyAttacks = it.kind == IntentKind.Attack && !stunnedNow;
 
             var myHits = mv == null ? new List<int>() : (mv.hits != null ? mv.hits.ToList() : new List<int> { mv.damage });
+            if (playerRush && myHits.Count > 0) myHits[0] += RushBonus;   // 抢攻 +2（加在第一下）
             var enemyHits = enemyAttacks ? Enumerable.Repeat(it.damage, Mathf.Max(1, it.hits)).ToList() : new List<int>();
 
             // 铁律：铁面刽子手举盾的回合，盾一定先生效，对子不能无视护甲

@@ -132,7 +132,8 @@ namespace DiceCombat
         }
 
         /// 开战弹窗 / 点立绘时看到的完整资料：介绍 + 招式表 + 特质。
-        public static string Sheet(EnemyDefinition e)
+        public static string Sheet(EnemyDefinition e) => SheetBody(e) + "\n·\u00A0" + Stance(e);
+        static string SheetBody(EnemyDefinition e)
         {
             const string H = "<color=#e0b060><b>", E = "</b></color>";
             if (e.id == "ghoul") return
@@ -202,5 +203,19 @@ namespace DiceCombat
 
         /// 旧接口：一行招式表。
         public static string Table(EnemyDefinition e) => Sheet(e);
+
+        /// 他赢了先手骰时：抢攻（先出手，伤害 +2，你看得到他的招）还是观望（你先出招，看不到他的招）
+        public static bool Rushes(EnemyDefinition e, int hp) => e.id switch
+        {
+            "exec" => false, "knight" => false,
+            "gambler" => hp * 2 >= e.maxHp,
+            _ => true,   // 食尸鬼、尸巫、巨型腐尸：只会扑上来
+        };
+        static string Stance(EnemyDefinition e) => e.id switch
+        {
+            "exec" or "knight" => "<b>沉稳</b>：赢了先手骰会<b>观望</b>，让你先出招、不给你看他的招",
+            "gambler" => "<b>赌性</b>：赢了先手骰，血多时<b>抢攻</b>，血少时<b>观望</b>",
+            _ => "<b>莽撞</b>：赢了先手骰一定<b>抢攻</b>（伤害 +2，但你看得到它的招）",
+        };
     }
 }

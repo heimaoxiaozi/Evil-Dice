@@ -132,7 +132,7 @@ namespace DiceCombat
         }
         void IntroPage3()
         {
-            ui.Modal("骰子战斗 · 3/3　先手、盾、砸骰", "每回合双方先掷一颗<b>先手骰</b>，大的先出手。他也会掷骰，掷出什么就出什么招。");
+            ui.Modal("骰子战斗 · 3/3　先手、盾、砸骰", "每回合双方先掷一颗<b>先手骰</b>，赢的人选：<b>抢攻</b>（先出手，伤害 +2）或<b>观望</b>（让对方先掷，看清再出招）。他也会掷骰，掷出什么就出什么招。");
             ui.AddModalFaceRow(F(4), DieLook.Wood, "<b>盾</b>：点一下骰子拿去挡，点数 = 挡掉的伤害。");
             ui.AddModalFaceRow(F(5), DieLook.Wood, "<b>砸骰</b>：你后手时再点一下，用点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。");
             ui.AddModalChoice("开始", null, () =>
@@ -186,7 +186,7 @@ namespace DiceCombat
             var e = _m.enemy;
             if (_m.enemyStunned)
             {
-                _m.playerFirst = true;
+                _m.playerFirst = true; _m.playerRush = false; _m.enemyRush = false;
                 RefreshTop();
                 ui.SetHint("他倒在地上：这回合他不会出手。");
                 ui.SetButtons(("掷骰", null, true, Roll));
@@ -201,27 +201,50 @@ namespace DiceCombat
             while (!done) yield return null;
             int myBonus = _m.seeNext ? 3 : 0; _m.seeNext = false;
             int pv = mine.TopFace.value + myBonus, ev = foe.TopFace.value + EnemyDice.InitBonus(e);
-            _m.playerFirst = pv >= ev;
+            bool iWon = pv >= ev;   // 平手算你
+            _m.playerRush = false; _m.enemyRush = false;
             string detail = $"先手骰：你 {mine.TopFace.value}{(myBonus > 0 ? "+3" : "")} 对 他 {foe.TopFace.value}{(EnemyDice.InitBonus(e) > 0 ? "+" + EnemyDice.InitBonus(e) : "")}";
-            ui.Float(_m.playerFirst ? "你先手" : "他先手", _m.playerFirst ? new Color(.95f, .85f, .55f) : new Color(1f, .45f, .35f), .52f, 80);
-            ui.Narrate(Pick(_m.playerFirst ? NarrFirstMe : NarrFirstFoe));
+            ui.Float(iWon ? "你赢了先手骰" : "他赢了先手骰", iWon ? new Color(.95f, .85f, .55f) : new Color(1f, .45f, .35f), .52f, 72);
+            ui.Narrate(Pick(iWon ? NarrFirstMe : NarrFirstFoe));
             sfx.Bell();
             yield return new WaitForSeconds(.9f);
             tray.ClearTemps();
+            Note("先", detail);
+
+            // 赢的人选：抢攻（先出手，伤害 +2）还是观望（让对方先掷，看清再出招）
+            if (iWon)
+            {
+                RefreshTop();
+                ui.SetIntent("你赢了先手骰", "抢攻还是观望？");
+                ui.SetHint("你赢了先手骰：选抢攻还是观望。");
+                Tip("choose", "赢了先手骰：你来选", "<b>抢攻</b>：你先出手，这回合伤害 <b>+2</b>。伤害先打出去，打死或击倒他，他这回合就出不了手。但你看不到他要出什么招。\n\n<b>观望</b>：让他先掷。你看清楚他的招式，再决定拿骰子当<b>盾</b>、去<b>砸碎</b>他的骰子，或跟他<b>拼招</b>。");
+                int pick = 0;
+                _phase = Phase.Intent;
+                ui.SetButtons(("抢攻", "先出手 · 伤害 +2", true, () => pick = 1), ("观望", "让他先掷，看清再出招", false, () => pick = 2));
+                while (pick == 0) yield return null;
+                ui.SetButtons();
+                _m.playerFirst = pick == 1;
+                _m.playerRush = pick == 1;
+                Note(pick == 1 ? "抢" : "望", pick == 1 ? "你抢攻：这回合伤害 +2" : "你观望：让他先掷");
+            }
+            else
+            {
+                bool rush = EnemyDice.Rushes(e, _m.enemyHp);
+                _m.playerFirst = !rush;
+                _m.enemyRush = rush;
+                Note(rush ? "抢" : "望", rush ? $"{e.displayName}抢攻：他先掷，伤害 +2" : $"{e.displayName}观望：你先出招");
+            }
 
             if (!_m.playerFirst)
             {
                 yield return EnemyRoll();
-                Note("先", detail);
-                ui.SetHint("他先手：看清他的骰子，再掷骰。");
+                ui.SetHint(_m.enemyRush ? "他抢攻：看清他的骰子，再掷骰。" : "你观望：看清他的骰子，再掷骰。");
                 Tip("second", "你是后手", "他先掷，招式已经摆在上面了。\n\n后手的好处：你看得到他要出什么招，可以拿骰子当<b>盾</b>挡，或拿去<b>砸碎</b>他的骰子，拆掉他的招式。");
             }
             else
             {
                 RefreshTop();
-                Note("先", detail);
-                ui.SetHint("你先手：他还没掷骰，先出招。");
-                Tip("first", "你是先手", "他还没掷骰。你的伤害先打出去：\n\n先手<b>打死</b>或<b>击倒</b>他，他这回合就出不了手。");
+                ui.SetHint(_m.playerRush ? "你抢攻：他还没掷骰，先出招。" : "他观望：你先出招，看不到他的招。");
             }
             _phase = Phase.Intent;
             ui.SetButtons(("掷骰", null, true, Roll));
@@ -246,7 +269,13 @@ namespace DiceCombat
         }
 
         List<int> EnemyVals(bool skipSmashed = true) => tray.Foes.Where(f => !skipSmashed || !_smash.ContainsValue(f.index)).Select(f => f.TopFace.value).ToList();
-        void RecalcEnemy() { if (_enemyRolled) _m.rolled = EnemyDice.Decide(_m.enemy, EnemyVals()); }
+        void RecalcEnemy()
+        {
+            if (!_enemyRolled) return;
+            var it = EnemyDice.Decide(_m.enemy, EnemyVals());
+            if (_m.enemyRush && it.kind == IntentKind.Attack) { it.damage += CombatModel.RushBonus; it.formula = (it.formula ?? "") + $" + {CombatModel.RushBonus}（抢攻）"; }
+            _m.rolled = it;
+        }
 
         void RefreshTop()
         {
@@ -454,7 +483,7 @@ namespace DiceCombat
             var mv = MoveEval.Best(faces, AttackIdx());
             int blk = _block.Sum(i => faces[i].IsNumber ? faces[i].value : faces[i].kind == FaceKind.Wild ? 6 : 0);
             var it = _m.Current;
-            string s = mv == null ? "没有出招" : $"{(mv.special ? "★ " : "")}{mv.name} {mv.DamageText}  <size=32>{mv.RankLabel}{(mv.pierce ? "·无视护甲" : "")}{(mv.stun ? "·击倒" : "")}</size>";
+            string s = mv == null ? "没有出招" : $"{(mv.special ? "★ " : "")}{mv.name} {mv.DamageText}{(_m.playerRush ? $"<color=#f0c060>+{CombatModel.RushBonus}</color>" : "")}  <size=32>{mv.RankLabel}{(mv.pierce ? "·无视护甲" : "")}{(mv.stun ? "·击倒" : "")}</size>";
             if (blk > 0) s += $"   <color=#9cc4ff>盾 {blk}{(it.kind == IntentKind.Attack && !_m.enemyStunned && blk == _m.TotalIncoming(it) ? " ★完美" : "")}</color>";
             if (_smash.Count > 0) s += $"   <color=#f08a5a>砸碎 {_smash.Count} 颗</color>";
             ui.SetPreview(s);   // 只留一行；先手 / 拼招的说明放在下面的提示文字里，不再挤在这里压到血条
@@ -868,8 +897,8 @@ namespace DiceCombat
 
         void ShowRules()
         {
-            ui.Modal("规则", "一回合：掷先手骰（大的先出手，平手算你）→ 后手的人看着对方的骰子再掷 → 掷 3 颗（你的骰 + 2 普通骰）→ 选骰重掷（最多 2 次，第 2 次掉 2 血）→ 点骰子分成「盾」「砸骰」和「招式」→ 出招\n\n" +
-                "先手：伤害先打出去；先手打死或击倒他，他这回合就出不了手。\n后手：看得到他掷了什么，还能<b>砸骰</b>——用一颗点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。小骰子砸不碎大骰子（d6 砸不动 d12）。\n\n血量：会带到下一层，每打赢一层回 10 血。「血」面出招时朝上回 3 血。\n筹码：普通层赢了 12、Boss 25。第 1、3、5 层之后有随机事件，营火之后有黑市骰贩。\n你的骰：打赢第 1 层和 Boss（第 2、4 层）升一阶 d6 → d8 → d10 → d12，点数更大，但比较难凑招式。\n营火（第 2、4 层之后）：回 15 血 / 你的骰升一阶 / 刻一面，三选一。\n\n" +
+            ui.Modal("规则", "一回合：掷先手骰（大的赢，平手算你；赢的人选抢攻或观望）→ 后手的人看着对方的骰子再掷 → 掷 3 颗（你的骰 + 2 普通骰）→ 选骰重掷（最多 2 次，第 2 次掉 2 血）→ 点骰子分成「盾」「砸骰」和「招式」→ 出招\n\n" +
+                "抢攻（先手）：伤害 +2，先打出去；先手打死或击倒他，他这回合就出不了手，但看不到他的招。\n观望：让对方先掷。\n后手：看得到他掷了什么，还能<b>砸骰</b>——用一颗点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。小骰子砸不碎大骰子（d6 砸不动 d12）。\n\n血量：会带到下一层，每打赢一层回 10 血。「血」面出招时朝上回 3 血。\n筹码：普通层赢了 12、Boss 25。第 1、3、5 层之后有随机事件，营火之后有黑市骰贩。\n你的骰：打赢第 1 层和 Boss（第 2、4 层）升一阶 d6 → d8 → d10 → d12，点数更大，但比较难凑招式。\n营火（第 2、4 层之后）：回 15 血 / 你的骰升一阶 / 刻一面，三选一。\n\n" +
                 "他的招式表和特质：点上面的立绘查看。\n\n" +
                 "散点：普通攻击，伤害 = 最大一颗（怪物的 +2、+1 是它们自己的特质）\n对子：重击，对子点数 ×2，无视护甲\n顺子：连续的点数，连击 3 下（7-8-9 也算）\n豹子：处决，总点数 ×1.5，击倒一回合\n\n" +
                 "盾：点数 = 挡掉的伤害，但不能组招式\n完美格挡：盾刚好等于他的伤害 → 下回合你的骰 +1\n拼招：只有你<b>后手</b>（看得到他的骰子）、又不拿盾时才会拼招：等级高的赢，同级比伤害，输的被打断。你先手时不拼招，你的招式先打出去\n\n" +
