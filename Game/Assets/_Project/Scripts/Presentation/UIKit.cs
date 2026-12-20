@@ -143,11 +143,16 @@ namespace DiceCombat
             return img;
         }
 
+        // 断句：数字、+2、×3、= 10、→ 这些不要跟前后的字拆到两行（空格换成不断行空格）
+        static readonly System.Text.RegularExpressions.Regex _glue = new System.Text.RegularExpressions.Regex(
+            @" (?=(?:<[^>]+>)*[0-9+\-×÷=→/%～~])|(?<=[0-9+\-×÷=→/%～~](?:</?[^>]+>)*) ");
+        public static string Glue(string s) => string.IsNullOrEmpty(s) ? s : _glue.Replace(s, "\u00A0");
+
         public static Text Label(string name, Transform parent, string text, int size, Color color, TextAnchor anchor = TextAnchor.MiddleCenter)
         {
             var rt = Rect(name, parent);
             var t = rt.gameObject.AddComponent<Text>();
-            t.font = Font; t.text = text; t.fontSize = size; t.color = color; t.alignment = anchor;
+            t.font = Font; t.text = Glue(text); t.fontSize = size; t.color = color; t.alignment = anchor;
             t.supportRichText = true; t.raycastTarget = false;
             t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
             return t;
@@ -171,7 +176,7 @@ namespace DiceCombat
 
         public static void SetButtonText(Button b, string text, string sub)
         {
-            b.GetComponentInChildren<Text>().text = string.IsNullOrEmpty(sub) ? $"<b>{text}</b>" : $"<b>{text}</b>\n<size=32>{sub}</size>";
+            b.GetComponentInChildren<Text>().text = Glue(string.IsNullOrEmpty(sub) ? $"<b>{text}</b>" : $"<b>{text}</b>\n<size=32>{sub}</size>");
         }
 
         public static void EnsureEventSystem()
