@@ -247,7 +247,7 @@ namespace DiceCombat
         }
 
         // ================= 自动放骰、全自动战斗 =================
-        bool _fullAuto;
+        bool _fullAuto, _fast;   // _fast：全自动 ×2
         void AutoOnce() { if (!_busy && g != null && !ui.ModalOpen) StartCoroutine(AutoCo(false)); }
         IEnumerator AutoCo(bool full)
         {
@@ -270,7 +270,7 @@ namespace DiceCombat
                 _sel.Clear(); _sel.AddRange(ids);
                 _busy = false; DoPlace(card); _busy = true; ui.SetButtons();
                 _sel.Clear();
-                yield return new WaitForSeconds(full ? .3f : .4f);
+                yield return new WaitForSeconds(full ? .8f : .6f);   // 看得到骰子飞进卡片、数字飞到怪物身上
             }
             if (g.foe.hp > 0 && g.AutoWantsUlt(false)) { int b0 = g.foe.hp; g.Ultimate(); sfx?.Bell(); ui.SetLog(g.log); if (g.foe.hp < b0) ui.PortraitHit(true); SyncDice(); if (g.foe.hp <= 0) StartCoroutine(Killed(false)); }
             if (g.foe.hp > 0) { _busy = false; RefreshAll(); }
@@ -281,7 +281,7 @@ namespace DiceCombat
             if (g == null) return;
             if (!_fullAuto && g.foe != null && g.foe.Boss) { ui.SetHint("Boss 战不能全自动，可以用「自动」帮你放骰。"); return; }
             _fullAuto = !_fullAuto;
-            Time.timeScale = _fullAuto ? 1.8f : 1f;
+            Time.timeScale = _fullAuto && _fast ? 2f : 1f;
             ui.SetHint(_fullAuto ? "全自动：电脑会一直打，遇到大招、你血少、选奖励时停下。" : "全自动关了。");
             RefreshAll();
             if (_fullAuto && !_busy && !ui.ModalOpen) StartCoroutine(FullAutoTurn());
@@ -292,10 +292,10 @@ namespace DiceCombat
             if (!_fullAuto || g == null || g.foe == null || g.foe.hp <= 0) yield break;
             if (g.hp < g.maxHp * .3f) { StopFullAuto("你的血少于 30%，换你来。"); yield break; }
             if (g.Intents.Any(m => m.id == "ult")) { StopFullAuto("他要放大招了，这回合你来决定。"); yield break; }
-            yield return new WaitForSeconds(.3f);
+            yield return new WaitForSeconds(.8f);   // 掷完骰先停一下，看清点数
             yield return AutoCo(true);
             if (!_fullAuto || g.foe.hp <= 0 || _busy) yield break;
-            yield return new WaitForSeconds(.3f);
+            yield return new WaitForSeconds(1f);    // 看清这回合打了多少、盾多少
             EndTurn();
         }
 
@@ -470,7 +470,7 @@ namespace DiceCombat
             ui.SetTags(true, ft);
             ui.SetRageGlow(e.rage >= e.rageMax || it0IsUlt());
             ui.SetTopRight($"骰子 {g.bag.Count} · 护符 {g.charms.Count}");
-            ui.SetAutoToggle(_fullAuto ? "全自动：开" : "全自动：关", _fullAuto, ToggleFullAuto);
+            ui.SetAutoToggle(_fullAuto ? "全自动：开" : "全自动：关", _fullAuto, ToggleFullAuto, _fast ? "×2" : "×1", () => { _fast = !_fast; Time.timeScale = _fullAuto && _fast ? 2f : 1f; sfx?.Click(); RefreshAll(); });
             // 意图
             var it = g.Intents;
             ui.SetIntentIcon(IntentIcon(it[0]));

@@ -365,15 +365,22 @@ namespace DiceCombat
         }
         // —— 骨骰地牢 ——
         public void SetTopRight(string s) => _chips.text = s;
-        Button _autoBtn; Action _autoAct;
-        /// 顶部的「全自动」开关
-        public void SetAutoToggle(string text, bool on, Action act)
+        Button _autoBtn, _speedBtn; Action _autoAct, _speedAct;
+        /// 顶部的「全自动」开关 + 速度切换（×1 / ×2）
+        public void SetAutoToggle(string text, bool on, Action act, string speed, Action speedAct)
         {
-            _autoAct = act;
+            _autoAct = act; _speedAct = speedAct;
+            if (_speedBtn == null)
+            {
+                _speedBtn = UIKit.MakeButton("Speed", _chips.transform.parent, speed, null, Btn, Txt, () => _speedAct?.Invoke());
+                UIKit.Anchor((RectTransform)_speedBtn.transform, .5f, .875f, .59f, .995f);
+                var sl = _speedBtn.GetComponentInChildren<Text>(); sl.fontSize = 28; Stretch0(sl.rectTransform);
+            }
+            CjkWrap.Set(_speedBtn.GetComponentInChildren<Text>(), $"<b>{speed}</b>");
             if (_autoBtn == null)
             {
                 _autoBtn = UIKit.MakeButton("Auto", _chips.transform.parent, text, null, Btn, Txt, () => _autoAct?.Invoke());
-                UIKit.Anchor((RectTransform)_autoBtn.transform, .34f, .875f, .59f, .995f);
+                UIKit.Anchor((RectTransform)_autoBtn.transform, .3f, .875f, .49f, .995f);
                 var tl = _autoBtn.GetComponentInChildren<Text>(); tl.fontSize = 28; Stretch0(tl.rectTransform);
             }
             CjkWrap.Set(_autoBtn.GetComponentInChildren<Text>(), $"<b>{text}</b>");
