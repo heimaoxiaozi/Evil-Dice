@@ -1029,7 +1029,15 @@ namespace DiceCombat
         void SheetModal(EnemyDefinition e, string title, string extra, string button, System.Action act)
         {
             var (head, moves, tail) = EnemyDice.SheetParts(e);
-            ui.Modal(title, head);
+            // 开场就对你生效的特殊效果（例如腐臭）放最上面，用醒目的颜色
+            string warn = (extra ?? "").Trim('\n', ' ');
+            if (warn.Length > 0)
+            {
+                ui.Modal(title, "");
+                ui.AddModalText($"<color=#ff9a5c><b>【这一场开场就生效】</b>\n{System.Text.RegularExpressions.Regex.Replace(warn, "</?color[^>]*>", "")}</color>", 44, Color.white);
+                ui.AddModalText(head, 40, new Color(.82f, .75f, .62f));
+            }
+            else ui.Modal(title, head);
             if (moves.Count > 0)
             {
                 ui.AddModalText("<color=#e0b060><b>招式表</b></color>（掷出什么就出什么招，左边是例子）", 40, new Color(.82f, .75f, .62f));
@@ -1040,7 +1048,7 @@ namespace DiceCombat
                     else ui.AddModalText("· " + text, 40, new Color(.82f, .75f, .62f));
                 }
             }
-            if (!string.IsNullOrEmpty(tail) || !string.IsNullOrEmpty(extra)) ui.AddModalText(tail + extra, 40, new Color(.82f, .75f, .62f));
+            if (!string.IsNullOrEmpty(tail)) ui.AddModalText(tail, 40, new Color(.82f, .75f, .62f));
             ui.AddModalChoice(button, null, act);
         }
 
