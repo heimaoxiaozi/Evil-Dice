@@ -155,7 +155,7 @@ namespace DiceCombat
         }
         // —— 用途图标：当盾 → 蓝盾牌 + 点数；砸骰 → 橘锤子 + 指向目标的线 ——
         static Sprite _shieldSpr, _hammerSpr;
-        static Sprite LoadIcon(string n) { var t = Resources.Load<Texture2D>("Icons/" + n); return t ? Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f), t.width / .62f) : null; }
+        static Sprite LoadIcon(string n) { var t = Resources.Load<Texture2D>("Icons/" + n); return t ? Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f), t.width / .85f) : null; }
         GameObject _badge; SpriteRenderer _badgeIcon; TextMesh _badgeNum; LineRenderer _smashLine;
         void UpdateBadge()
         {
@@ -167,14 +167,14 @@ namespace DiceCombat
                 _badge = new GameObject("Badge");
                 _badgeIcon = _badge.AddComponent<SpriteRenderer>(); _badgeIcon.sortingOrder = 5;
                 var tgo = new GameObject("Num"); tgo.transform.SetParent(_badge.transform, false); tgo.transform.localPosition = new Vector3(0, -.02f, -.01f);
-                _badgeNum = tgo.AddComponent<TextMesh>(); _badgeNum.font = UIKit.Font; _badgeNum.fontSize = 64; _badgeNum.characterSize = .05f;
+                _badgeNum = tgo.AddComponent<TextMesh>(); _badgeNum.font = UIKit.Font; _badgeNum.fontSize = 64; _badgeNum.characterSize = .07f;
                 _badgeNum.anchor = TextAnchor.MiddleCenter; _badgeNum.color = Color.white; _badgeNum.fontStyle = FontStyle.Bold;
                 var mr = tgo.GetComponent<MeshRenderer>(); mr.sharedMaterial = LabelMaterial(); mr.sortingOrder = 6;
             }
             _badge.SetActive(true);
             var cam = Camera.main;
             var p = transform.position;
-            _badge.transform.position = new Vector3(p.x, p.y + .9f, p.z + .55f);
+            _badge.transform.position = new Vector3(p.x, p.y + 1f, p.z + .65f);
             if (cam) _badge.transform.rotation = cam.transform.rotation;
             if (blocked)
             {
