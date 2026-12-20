@@ -55,8 +55,8 @@ namespace DiceCombat
 
             // —— 上：你（左）对峙怪物（右），意图泡泡在中间 ——
             var top = UIKit.Panel("Top", root, Bg, false).rectTransform; UIKit.Anchor(top, 0, 1 - TopFrac, 1, 1);
-            _eFloor = UIKit.Label("Floor", top, "", 30, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(_eFloor.rectTransform, .03f, .88f, .55f, .99f);
-            _chips = UIKit.Label("Chips", top, "", 30, new Color(.9f, .74f, .36f), TextAnchor.MiddleRight); UIKit.Anchor(_chips.rectTransform, .45f, .88f, .85f, .99f);
+            _eFloor = UIKit.Label("Floor", top, "", 30, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(_eFloor.rectTransform, .03f, .88f, .33f, .99f);
+            _chips = UIKit.Label("Chips", top, "", 30, new Color(.9f, .74f, .36f), TextAnchor.MiddleRight); UIKit.Anchor(_chips.rectTransform, .6f, .88f, .85f, .99f); _chips.fontSize = 26;
             _chips.raycastTarget = true;   // 点一下看护符、招式、骰子
             var cbtn = _chips.gameObject.AddComponent<Button>(); cbtn.transition = Selectable.Transition.None;
             cbtn.onClick.AddListener(() => onStatus?.Invoke());
@@ -365,6 +365,20 @@ namespace DiceCombat
         }
         // —— 骨骰地牢 ——
         public void SetTopRight(string s) => _chips.text = s;
+        Button _autoBtn; Action _autoAct;
+        /// 顶部的「全自动」开关
+        public void SetAutoToggle(string text, bool on, Action act)
+        {
+            _autoAct = act;
+            if (_autoBtn == null)
+            {
+                _autoBtn = UIKit.MakeButton("Auto", _chips.transform.parent, text, null, Btn, Txt, () => _autoAct?.Invoke());
+                UIKit.Anchor((RectTransform)_autoBtn.transform, .34f, .875f, .59f, .995f);
+                var tl = _autoBtn.GetComponentInChildren<Text>(); tl.fontSize = 28; Stretch0(tl.rectTransform);
+            }
+            CjkWrap.Set(_autoBtn.GetComponentInChildren<Text>(), $"<b>{text}</b>");
+            _autoBtn.GetComponent<Image>().color = on ? new Color32(0x6A, 0x4A, 0x14, 0xFF) : Btn;
+        }
         public void SetPlayerBar(int hp, int max, string suffix) { _php = hp; _pmax = max; _pBar.Set(hp, max, 0, suffix); }
         public void SetFoe(string name, string floor, string portraitId, Color tint, int hp, int max, int armor, string tags)
         {

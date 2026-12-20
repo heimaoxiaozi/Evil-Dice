@@ -102,6 +102,7 @@ namespace DiceCombat
         void StartFight()
         {
             g.StartFight();
+            if (g.foe.Boss) StopFullAuto("Boss 战：全自动关掉了，可以用「自动」帮你放骰。");
             tray.Clear(); _views.Clear(); _sel.Clear();
             _busy = true;
             RefreshAll();
@@ -151,7 +152,8 @@ namespace DiceCombat
             _busy = false;
             RefreshAll();
             yield return tray.Arrange();
-            if (g.turn == 1 && g.stage == 0) ui.SetHint("点骰子 → 点卡片，放满马上生效。");
+            if (g.turn == 1 && g.stage == 0 && !_fullAuto) ui.SetHint("点骰子 → 点卡片，放满马上生效。");
+            if (_fullAuto) StartCoroutine(FullAutoTurn());
         }
 
         IEnumerator SpawnDie(BDie d)
@@ -213,6 +215,12 @@ namespace DiceCombat
                 else ShowCard(id);
                 return;
             }
+            DoPlace(id);
+        }
+
+        /// 把 _sel 里的骰子放进卡片（手点和自动放都走这里）。回传 true = 卡片发动了
+        bool DoPlace(string id)
+        {
             int hpBefore = g.foe.hp;
             var before = _sel.Select(x => (id: x, d: g.Die(x))).Where(x => x.d != null && !x.d.used).ToList();
             var pos = before.ToDictionary(x => x.id, x => _views.TryGetValue(x.id, out var vv) && vv ? vv.transform.position : Vector3.zero);
@@ -235,6 +243,60 @@ namespace DiceCombat
             }
             SyncDice(); RefreshAll();
             if (g.foe.hp <= 0) StartCoroutine(Killed(false));
+            return fired;
+        }
+
+        // ================= 自动放骰、全自动战斗 =================
+        bool _fullAuto;
+        void AutoOnce() { if (!_busy && g != null && !ui.ModalOpen) StartCoroutine(AutoCo(false)); }
+        IEnumerator AutoCo(bool full)
+        {
+            _busy = true; ui.SetButtons();
+            _sel.Clear(); SyncDice();
+            if (g.AutoWantsUlt(true)) { int b0 = g.foe.hp; g.Ultimate(); sfx?.Bell(); ui.SparkFx(.55f); ui.SetLog(g.log); RefreshAll(); yield return new WaitForSeconds(.4f); }
+            var plan = g.AutoPlan();
+            if (g.freeReroll > 0)   // 免费重掷：放不进好位置的小点数先重掷一次
+            {
+                var rr = g.AutoRerollPick(plan);
+                if (rr.Count > 0 && g.PayReroll())
+                {
+                    _busy = false; yield return RerollCo(rr); _busy = true; ui.SetButtons();
+                    plan = g.AutoPlan();
+                }
+            }
+            foreach (var (card, ids) in plan)
+            {
+                if (g.foe.hp <= 0) break;
+                _sel.Clear(); _sel.AddRange(ids);
+                _busy = false; DoPlace(card); _busy = true; ui.SetButtons();
+                _sel.Clear();
+                yield return new WaitForSeconds(full ? .3f : .4f);
+            }
+            if (g.foe.hp > 0 && g.AutoWantsUlt(false)) { int b0 = g.foe.hp; g.Ultimate(); sfx?.Bell(); ui.SetLog(g.log); if (g.foe.hp < b0) ui.PortraitHit(true); SyncDice(); if (g.foe.hp <= 0) StartCoroutine(Killed(false)); }
+            if (g.foe.hp > 0) { _busy = false; RefreshAll(); }
+            if (!full && plan.Count == 0) ui.SetHint("这回合没有好的放法，骰子留着烧成魂火吧。");
+        }
+        void ToggleFullAuto()
+        {
+            if (g == null) return;
+            if (!_fullAuto && g.foe != null && g.foe.Boss) { ui.SetHint("Boss 战不能全自动，可以用「自动」帮你放骰。"); return; }
+            _fullAuto = !_fullAuto;
+            Time.timeScale = _fullAuto ? 1.8f : 1f;
+            ui.SetHint(_fullAuto ? "全自动：电脑会一直打，遇到大招、你血少、选奖励时停下。" : "全自动关了。");
+            RefreshAll();
+            if (_fullAuto && !_busy && !ui.ModalOpen) StartCoroutine(FullAutoTurn());
+        }
+        void StopFullAuto(string why) { if (!_fullAuto) return; _fullAuto = false; Time.timeScale = 1f; ui.SetHint(why); RefreshAll(); }
+        IEnumerator FullAutoTurn()
+        {
+            if (!_fullAuto || g == null || g.foe == null || g.foe.hp <= 0) yield break;
+            if (g.hp < g.maxHp * .3f) { StopFullAuto("你的血少于 30%，换你来。"); yield break; }
+            if (g.Intents.Any(m => m.id == "ult")) { StopFullAuto("他要放大招了，这回合你来决定。"); yield break; }
+            yield return new WaitForSeconds(.3f);
+            yield return AutoCo(true);
+            if (!_fullAuto || g.foe.hp <= 0 || _busy) yield break;
+            yield return new WaitForSeconds(.3f);
+            EndTurn();
         }
 
         static Color DieCol(BType t) => t == BType.Atk ? new Color(.78f, .25f, .2f) : t == BType.Def ? new Color(.28f, .45f, .8f) : new Color(.55f, .33f, .8f);
@@ -335,6 +397,7 @@ namespace DiceCombat
         }
         void Lose()
         {
+            StopFullAuto("");
             SaveBest(g.stage, false);
             ui.Modal("你倒下了", $"倒在第 {g.stage + 1} 场：{g.foe.name}。", ("再来一次", null, () => { ui.CloseModal(); PickUlt(); }));
         }
@@ -393,7 +456,7 @@ namespace DiceCombat
             if (e.affix != null) tags.Add($"<color=#ffb070>{BoneData.Affixes[e.affix].name}</color>");
             if (e.phase2) tags.Add("<color=#ff8a6a>狂怒</color>");
             tags.Add($"<color=#ff9a7a>怒 {new string('▮', e.rage)}{new string('▯', e.rageMax - e.rage)}</color>");
-            string floor = $"第 {g.stage + 1} 场 / {BoneData.Foes.Count}" + (f.elite ? " · 精英" : f.boss ? " · Boss" : "") + $" · 回合 {g.turn}";
+            string floor = $"{g.stage + 1}/{BoneData.Foes.Count}" + (f.elite ? " 精英" : f.boss ? " Boss" : "") + $" · 回合 {g.turn}";
             var tint = f.boss ? new Color(.6f, .45f, .2f) : f.elite ? new Color(.3f, .5f, .35f) : new Color(.45f, .4f, .3f);
             ui.SetFoe(e.name, floor, PortraitOf(f), tint, e.hp, e.max, e.armor, "");
             var ft = new List<(string, string, Color)>();
@@ -407,6 +470,7 @@ namespace DiceCombat
             ui.SetTags(true, ft);
             ui.SetRageGlow(e.rage >= e.rageMax || it0IsUlt());
             ui.SetTopRight($"骰子 {g.bag.Count} · 护符 {g.charms.Count}");
+            ui.SetAutoToggle(_fullAuto ? "全自动：开" : "全自动：关", _fullAuto, ToggleFullAuto);
             // 意图
             var it = g.Intents;
             ui.SetIntentIcon(IntentIcon(it[0]));
@@ -459,10 +523,11 @@ namespace DiceCombat
             else
             {
                 var u = BoneData.Ults[g.ult];
-                ui.SetButtons(("重掷", g.RerollCostText, false, Reroll),
+                ui.SetButtons(("自动", "帮你放", false, AutoOnce),
+                              ("重掷", g.RerollCostText, false, Reroll),
                               (u.name, g.ultFight ? "这场用过了" : $"魂火 {g.soul}/5", false, Ult),
                               ("结束回合", left > 0 ? $"剩 {left} 颗 → 魂火 +{left}" : "他出手", true, EndTurn));
-                ui.GlowButton(g.CanUlt ? 1 : -1);
+                ui.GlowButton(g.CanUlt ? 2 : -1);
             }
         }
 

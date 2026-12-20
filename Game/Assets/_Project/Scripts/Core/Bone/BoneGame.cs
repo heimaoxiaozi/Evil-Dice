@@ -24,6 +24,7 @@ namespace DiceCombat.Bone
         public bool used, locked;
         public BagDie bag;   // 掷出来的那颗；变出来的骰子是 null
         public string Text => BoneData.TName(type) + val + rune;
+        public object MemberwiseCloneDie() => MemberwiseClone();
     }
 
     /// 格子：t = 'a' 攻、'd' 防、'm' 魔、'*' 任一
@@ -69,6 +70,7 @@ namespace DiceCombat.Bone
         public Move forceNext;
         public List<Move> cur = new List<Move>(), nxt = new List<Move>();
         public bool Boss => def.boss; public bool Elite => def.elite;
+        public object ShallowCopy() => MemberwiseClone();
     }
 
     public static class BoneData
@@ -582,6 +584,97 @@ namespace DiceCombat.Bone
             }
             opts.Add(new Reward { title = "回 12 血", sub = $"现在 {hp}/{maxHp}", take = () => hp = Math.Min(maxHp, hp + 12) });
             return opts;
+        }
+
+        // ================= 自动放骰（电脑帮你放）=================
+        public BoneGame Clone()
+        {
+            var g = (BoneGame)MemberwiseClone();
+            g.rng = new Random(rng.Next());
+            g.onFloat = null; g.onDieChanged = null; g.onNewDie = null;
+            g.cards = cards.ToList(); g.charms = charms.ToList();
+            var map = new Dictionary<BDie, BDie>();
+            BDie C(BDie d) { if (d == null) return null; if (!map.TryGetValue(d, out var c)) { c = (BDie)d.MemberwiseCloneDie(); map[d] = c; } return c; }
+            g.dice = dice.Select(C).ToList(); g.stash = C(stash);
+            g.used = new HashSet<string>(used);
+            g.fill = fill.ToDictionary(kv => kv.Key, kv => (int[])kv.Value.Clone());
+            var f = (FoeState)foe.ShallowCopy(); f.flags = new HashSet<string>(foe.flags); f.hist = foe.hist.ToList(); g.foe = f;
+            return g;
+        }
+        int Incoming()
+        {
+            if (foe.flags.Contains("stun")) return 0;
+            int n = 0;
+            for (int i = 0; i < Intents.Count; i++)
+            {
+                var m = Intents[i];
+                if (i == 0 && broken && m.brk > 0) continue;
+                if (m.k == "atk") { int v = m.n; if (foe.frozen) v = (v + 1) / 2; n += v * Math.Max(1, m.x); }
+                if (m.k == "summon" && m.big > 0) n += m.n;
+            }
+            return n;
+        }
+        /// 这个局面有多好（给电脑比较用）
+        double Score(BoneGame start)
+        {
+            if (foe.hp <= 0) return 10000 - hp;
+            double s = 0;
+            s += (start.foe.hp - foe.hp) * 1.0 + (start.foe.armor - foe.armor) * .4 + (start.foe.minion - foe.minion) * .6;
+            s += (foe.poison - start.foe.poison) * 1.6 + (foe.plague && !start.foe.plague ? 6 : 0);
+            int inc = Incoming(), blocked = Math.Min(shield, inc);
+            s += blocked * 1.2 + Math.Max(0, shield - inc) * .15 + carry * .5 + (boneWall - start.boneWall) * 2;
+            s += Math.Min(trap, Math.Max(1, inc) > 0 ? trap : 0) * .8 + reflect * Math.Min(shield, inc) * .5;
+            if (broken && !start.broken) s += 6 + Intents[0].Total * .8;
+            if (start.foe.lockNow != null && foe.lockNow == null) s += 9;
+            if (foe.frozen && !start.foe.frozen) s += Incoming() * .5;
+            s += (soul - start.soul) * .9;
+            s += LeftDice * .8;   // 没用的骰子回合结束会烧成魂火
+            if (hp - Math.Max(0, inc - shield) <= 0) s -= 500;
+            return s;
+        }
+        /// 找最好的放法：一步一步试所有能放的卡，挑分数最高的，直到再放也不会更好
+        public List<(string card, List<int> dice)> AutoPlan()
+        {
+            var plan = new List<(string, List<int>)>();
+            var cur = Clone(); var start = Clone();
+            for (int step = 0; step < 10; step++)
+            {
+                double baseScore = cur.Score(start), best = baseScore + .01; (string, List<int>)? pick = null; BoneGame bestG = null;
+                var free = cur.dice.Where(d => !d.used && !d.locked).ToList();
+                foreach (var id in cur.CardIds())
+                {
+                    var c = cur.Card(id); if (c == null || cur.used.Contains(id)) continue;
+                    IEnumerable<List<int>> combos = c.slots.Length == 1
+                        ? free.Select(d => new List<int> { d.id })
+                        : from a in free from b in free where a.id != b.id select new List<int> { a.id, b.id };
+                    foreach (var sel in combos)
+                    {
+                        var t = cur.Clone();
+                        var selCopy = sel.ToList();
+                        if (!t.Place(id, selCopy, out _)) continue;
+                        double sc = t.Score(start);
+                        if (sc > best) { best = sc; pick = (id, sel); bestG = t; }
+                    }
+                }
+                if (pick == null) break;
+                plan.Add(pick.Value); cur = bestG;
+                if (cur.foe.hp <= 0) break;
+            }
+            return plan;
+        }
+        /// 大招什么时候放：会打死、他要打很痛、或剩的骰子够多
+        public bool AutoWantsUlt(bool beforePlacing)
+        {
+            if (!CanUlt) return false;
+            if (ult == "judge") return beforePlacing && LeftDice >= 3;
+            if (ult == "wall") return beforePlacing && Incoming() >= 12;
+            return !beforePlacing && dice.Where(d => !d.used && !d.locked).Sum(Eff) * 2 >= Math.Min(12, foe.hp);
+        }
+        /// 值得重掷的骰子：放不进好位置的小点数
+        public List<int> AutoRerollPick(List<(string card, List<int> dice)> plan)
+        {
+            var usedIds = new HashSet<int>(plan.SelectMany(p => p.dice));
+            return dice.Where(d => !d.used && !d.locked && !usedIds.Contains(d.id) && d.bag != null && d.val <= 3).Select(d => d.id).ToList();
         }
     }
 }
