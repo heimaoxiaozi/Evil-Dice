@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>骨骰地牢 · 新玩法原型</title>
+<style>
+:root{--bg:#17120e;--panel:#221a14;--parch:#e8d9b5;--ink:#2a1d12;--muted:#8d7b63;--gold:#e0b45c;--atk:#c8453c;--def:#3f74c4;--mag:#8a55c9;--green:#5f9e4f;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#0c0907;color:var(--parch);font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;}
+#app{max-width:460px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);padding:8px 10px 12px;gap:8px;user-select:none}
+.row{display:flex;gap:8px;align-items:center}
+.top{font-size:13px;color:var(--muted);justify-content:space-between}
+.btnq{background:#3a2c1f;border:1px solid #5a4630;color:var(--parch);border-radius:6px;padding:2px 10px;font-size:14px}
+.enemy{background:var(--panel);border-radius:10px;padding:10px;display:flex;gap:10px;border:1px solid #3a2c1f}
+.portrait{width:92px;height:92px;border-radius:8px;background:radial-gradient(circle at 50% 40%,#4b5a35,#1d2316);display:flex;align-items:center;justify-content:center;font-size:46px;flex:none;position:relative}
+.portrait .minion{position:absolute;bottom:-6px;right:-8px;font-size:12px;background:#3d3d3d;border-radius:6px;padding:2px 5px;border:1px solid #777}
+.einfo{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
+.ename{font-weight:700;font-size:17px;display:flex;justify-content:space-between}
+.bar{height:16px;background:#3a1512;border-radius:8px;position:relative;overflow:hidden;border:1px solid #000}
+.bar>i{position:absolute;left:0;top:0;bottom:0;background:#a8322a;transition:width .3s}
+.bar.me>i{background:var(--green)}
+.bar>span{position:absolute;inset:0;text-align:center;font-size:12px;line-height:15px;font-weight:700;text-shadow:0 1px 2px #000}
+.tags{font-size:12px;display:flex;gap:6px;flex-wrap:wrap;min-height:16px}
+.tag{padding:0 6px;border-radius:4px;background:#2e251c}
+.intent{background:var(--parch);color:var(--ink);border-radius:8px;padding:6px 8px;font-weight:700;font-size:16px;position:relative}
+.intent small{display:block;font-weight:400;font-size:12px;color:#5a4630}
+.intent .brk{position:absolute;right:6px;top:6px;font-size:11px;background:#7a2a1c;color:#fff;border-radius:4px;padding:1px 5px}
+.intent.broken{opacity:.5;text-decoration:line-through}
+.next{font-size:12px;color:var(--muted)}
+.me{display:flex;flex-direction:column;gap:5px}
+.soul{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--muted)}
+.soul b{width:14px;height:14px;border-radius:50%;background:#2e251c;border:1px solid #5a4630;display:inline-block}
+.soul b.on{background:radial-gradient(circle,#ffe7a0,#e07b2a);box-shadow:0 0 6px #e0a040}
+.tray{background:#2a1f16;border-radius:10px;padding:10px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;min-height:86px;align-items:center;border:1px solid #3a2c1f;position:relative}
+.die{width:58px;height:58px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:28px;color:#fff;box-shadow:0 3px 0 rgba(0,0,0,.45),inset 0 -3px 0 rgba(0,0,0,.25);transition:transform .12s;position:relative;cursor:pointer}
+.die small{font-size:11px;font-weight:600;opacity:.9;margin-top:-4px}
+.die.atk{background:var(--atk)}.die.def{background:var(--def)}.die.mag{background:var(--mag)}
+.die.sel{transform:translateY(-7px);outline:3px solid var(--gold)}
+.die.locked{filter:grayscale(1) brightness(.6)}
+.die.locked::after{content:"🔒";position:absolute;top:-8px;right:-6px;font-size:16px}
+.die.roll{animation:roll .35s}
+@keyframes roll{0%{transform:rotate(-40deg) scale(.6)}100%{transform:none}}
+.stash{width:58px;height:58px;border-radius:12px;border:2px dashed #5a4630;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);text-align:center;cursor:pointer}
+.stash .die{width:52px;height:52px}
+.hint{font-size:13px;color:#cdbb98;text-align:center;min-height:18px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.card{border-radius:9px;padding:7px 8px;min-height:74px;display:flex;flex-direction:column;gap:4px;cursor:pointer;border:1px solid rgba(255,255,255,.08);position:relative}
+.card.basic{background:#2f2720}.card.k-atk{background:#4f1d18}.card.k-def{background:#1c2c48}.card.k-mag{background:#33204d}.card.k-any{background:#3d2c18}
+.card.used{opacity:.35}
+.card.ready{box-shadow:0 0 0 2px var(--gold)}
+.card .t{font-weight:700;font-size:14px;display:flex;justify-content:space-between}
+.card .t em{font-style:normal;font-size:10px;color:var(--muted);font-weight:400}
+.card .d{font-size:11px;color:#cdbb98;line-height:1.3}
+.slots{display:flex;gap:4px}
+.slot{min-width:34px;height:28px;border-radius:6px;border:2px solid;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 3px;background:rgba(0,0,0,.3)}
+.slot.atk{border-color:var(--atk)}.slot.def{border-color:var(--def)}.slot.mag{border-color:var(--mag)}.slot.any{border-color:#bba070}
+.slot.f{background:var(--parch);color:var(--ink);font-weight:800;font-size:15px}
+.btns{display:flex;gap:7px}
+.btn{flex:1;padding:11px 4px;border-radius:9px;border:none;font-size:15px;font-weight:700;color:var(--parch);background:#3a2c1f;font-family:inherit}
+.btn small{display:block;font-size:10px;font-weight:400;color:var(--muted)}
+.btn.main{background:#8e2a20}
+.btn.ult{background:linear-gradient(#b8641e,#7a3a10)}
+.btn:disabled{opacity:.35}
+.log{font-size:12px;color:var(--muted);min-height:32px;line-height:1.35}
+.float{position:fixed;left:50%;font-weight:800;font-size:26px;pointer-events:none;animation:fl 1s forwards;text-shadow:0 2px 3px #000;z-index:9;transform:translateX(-50%)}
+@keyframes fl{0%{opacity:0;margin-top:10px}15%{opacity:1}100%{opacity:0;margin-top:-50px}}
+.shake{animation:sh .3s}
+@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+.box{background:#2a1f16;border:1px solid #5a4630;border-radius:12px;padding:16px;max-width:430px;width:100%;max-height:88vh;overflow:auto}
+.box h2{margin:0 0 8px;font-size:19px;color:var(--gold)}
+.box p,.box li{font-size:13.5px;line-height:1.55;color:#e0d0ad}
+.opt{display:block;width:100%;text-align:left;margin-top:8px;padding:10px;border-radius:8px;border:1px solid #5a4630;background:#3a2c1f;color:var(--parch);font-family:inherit;font-size:14px}
+.opt small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.c-atk{color:#ff7a6e}.c-def{color:#7fb0ff}.c-mag{color:#c79cff}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ================= 数据 =================
+const T = {atk:'攻', def:'防', mag:'魔', any:'任'};
+const rnd = n => 1 + Math.floor(Math.random() * n);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// 卡片：slots = 格子；fire(vals, dice) 放满后马上生效；返回 false = 条件不对，骰子退回
+const CARDS = {
+  slash:  {name:'斩击', basic:true, kind:'atk', slots:[{t:'atk'}], desc:'伤害 = 点数', fire:v=>{hit(v[0]);}},
+  block:  {name:'格挡', basic:true, kind:'def', slots:[{t:'def'}], desc:'盾 = 点数', fire:v=>{shield(v[0]);}},
+  bolt:   {name:'魔弹', basic:true, kind:'mag', slots:[{t:'mag'}], desc:'伤害 = 点数 − 1，无视护甲', fire:v=>{hit(Math.max(0,v[0]-1),true);}},
+  cleave: {name:'重劈', kind:'atk', slots:[{t:'atk',min:5}], desc:'攻 ≥ 5：伤害 ×2', fire:v=>{hit(v[0]*2);}},
+  venom:  {name:'毒刃', kind:'atk', slots:[{t:'atk',max:2}], desc:'攻 ≤ 2：上 3 层中毒（每回合掉血）', fire:v=>{poisonE(3+v[0]-1);}},
+  twin:   {name:'连刺', kind:'atk', slots:[{t:'atk'},{t:'atk'}], desc:'两颗攻，点数一样：各 ×2', check:v=>v[0]===v[1]||'两颗点数要一样', fire:v=>{hit(v[0]*2);hit(v[1]*2);}},
+  riposte:{name:'盾反', kind:'def', slots:[{t:'def'}], desc:'盾 = 点数，这回合被打时反弹一半', fire:v=>{shield(v[0]);S.reflect=true;}},
+  trap:   {name:'尖刺陷阱', kind:'def', slots:[{t:'def'}], desc:'他下次攻击时，自己受到 点数×2 伤害', fire:v=>{S.trap+=v[0]*2*mult();say(`陷阱埋好了（${v[0]*2*mult()}）`);}},
+  fate:   {name:'改命', kind:'mag', slots:[{t:'mag'},{t:'any'}], desc:'魔 + 任一颗：把那颗翻到背面（2→5）', fire:(v,d)=>{const x=d[1];x.val=7-x.val;x.used=false;say(`改命：变成 ${x.val}`);}},
+  split:  {name:'劈骰', kind:'any', slots:[{t:'any',min:2}], desc:'一颗骰 ≥2：拆成两颗（5→3+2）', fire:(v,d)=>{const x=d[0];const a=Math.ceil(x.val/2),b=Math.floor(x.val/2);S.dice.push(mk(x.type,a),mk(x.type,b));say(`劈开：${a} + ${b}`);}},
+  hone:   {name:'磨刀石', kind:'any', slots:[{t:'any',max:4}], desc:'一颗骰 ≤4：+2 后退回来', fire:(v,d)=>{d[0].val+=2;d[0].used=false;say(`磨利：${d[0].val}`);}},
+  ice:    {name:'冰锥', kind:'mag', slots:[{t:'mag',min:4}], desc:'魔 ≥ 4：他这回合攻击减半，伤害 2', fire:v=>{S.e.frozen=true;hit(2,true);}},
+  fire:   {name:'火球', kind:'mag', slots:[{t:'mag'},{t:'mag'}], desc:'两颗魔，合计 ≥ 8：伤害 12，无视护甲', check:v=>v[0]+v[1]>=8||'合计要 8 以上', fire:v=>{hit(12,true);}},
+  guard:  {name:'铁壁', kind:'def', slots:[{t:'def'},{t:'def'}], desc:'两颗防：盾 = 合计 +3，留一半到下回合', fire:v=>{const s=v[0]+v[1]+3;shield(s);S.carry+=Math.floor(s*mult()/2);}},
+};
+const START_CARDS = ['cleave','riposte'];
+const POOL = ['venom','twin','trap','fate','split','hone','ice','fire','guard'];
+
+// 怪物：意图循环；brk = 破势（这回合打它这么多就打断）
+const FOES = [
+  {name:'食尸鬼', icon:'🧟', hp:24, pattern:[{k:'atk',n:6,txt:'咬 6'},{k:'heal',n:4,txt:'啃食：回 4 血'},{k:'atk',n:6,txt:'咬 6'}], intro:'墓窖里啃骨头的东西。照着规律走：咬、啃、咬。'},
+  {name:'骷髅弓手', icon:'💀', hp:16, pattern:[{k:'aim',txt:'瞄准',sub:'下回合射 12',brk:6},{k:'shoot',n:12,txt:'射击 12'},{k:'armor',n:5,txt:'后退：护甲 5'}], intro:'它瞄准的那一回合，打它 6 以上就能打断那一箭。'},
+  {name:'沼泽女巫', icon:'🧙', hp:48, elite:true, pattern:[{k:'curse',txt:'诅咒',sub:'你最大的骰子 −2（2 回合）'},{k:'poison',n:3,txt:'毒雾',sub:'你中毒 3'},{k:'atk',n:8,txt:'打 8'},{k:'atk',n:4,x:2,txt:'抓 4 × 2'}], intro:'精英。会诅咒你的骰子，还会放毒。'},
+  {name:'骨王', icon:'👑', hp:95, boss:true, pattern:[{k:'summon',txt:'召唤骷髅',sub:'骷髅 8 血，先替他挡伤害'},{k:'atk',n:12,txt:'横扫 12',brk:10},{k:'lock',txt:'骨锁',sub:'下回合锁你 1 颗骰'},{k:'atk',n:7,x:2,txt:'双斩 7 × 2'}], intro:'Boss。血剩一半后每回合做两件事。'},
+];
+
+// ================= 状态 =================
+let S;
+function newRun(){
+  S = {hp:40, max:40, bag:['atk','atk','def','mag'], cards:START_CARDS.slice(), stage:0, soul:0, uid:0};
+  startFight();
+}
+function mk(type,val){return {id:++S.uid,type,val,used:false,locked:false};}
+function startFight(){
+  const f = FOES[S.stage];
+  S.e = {name:f.name, icon:f.icon, hp:f.hp, max:f.hp, armor:0, poison:0, frozen:false, aimed:false, minion:0, pi:0, phase2:false, boss:!!f.boss, elite:!!f.elite, pattern:f.pattern};
+  S.stash=null; S.carry=0; S.trap=0; S.curse=0; S.lockNext=0; S.pPoison=0; S.turn=0;
+  overlay(`第 ${S.stage+1} 场 · ${f.name}`, `<p>${f.intro}</p><p>${f.name}：${f.hp} 血</p>`, [['开打', ()=>{closeOv(); startTurn();}]]);
+}
+function intents(){ // 这回合的意图（第二阶段两个）
+  const p=S.e.pattern, n=S.e.phase2?2:1, out=[];
+  for(let i=0;i<n;i++) out.push(p[(S.e.pi+i)%p.length]);
+  return out;
+}
+function startTurn(){
+  S.turn++;
+  S.shield=S.carry; S.carry=0; S.reflect=false; S.ult=false; S.dmgTurn=0; S.broken=false; S.e.frozen=false;
+  S.rerolls=1; S.used={}; S.fill={}; S.sel=[];
+  const kept = S.stash; S.stash=null;
+  S.dice = S.bag.map(t=>mk(t,rnd(6)));
+  if(kept){ // 留骰：替换一颗同类的
+    const i=S.dice.findIndex(d=>d.type===kept.type); if(i>=0) S.dice[i]=kept; else S.dice.push(kept); kept.used=false;
+  }
+  if(S.curse>0){ const top=S.dice.reduce((a,b)=>b.val>a.val?b:a); top.val=Math.max(1,top.val-2); S.curse--; say(`诅咒：你最大的骰子 −2（变 ${top.val}）`);}
+  if(S.lockNext>0){ const free=S.dice.filter(d=>!d.locked); for(let i=0;i<S.lockNext&&free.length;i++){ const d=free.splice(Math.floor(Math.random()*free.length),1)[0]; d.locked=true;} S.lockNext=0; say('骨锁：你有一颗骰子被锁住了');}
+  S.anim=true; render(); S.anim=false;
+}
+
+// ================= 效果 =================
+function mult(){return S.ult?2:1;}
+function hit(n,pierce){
+  n*=mult(); if(n<=0) return;
+  let left=n;
+  if(S.e.minion>0){ const a=Math.min(S.e.minion,left); S.e.minion-=a; left-=a; if(S.e.minion===0) say('骷髅碎了');}
+  if(!pierce && S.e.armor>0){ const a=Math.min(S.e.armor,left); S.e.armor-=a; left-=a;}
+  S.e.hp=Math.max(0,S.e.hp-left); S.dmgTurn+=n; S.cardDmg+=n;
+  floatTxt(`-${n}`, pierce?'#c79cff':'#ff7a6e', 120);
+  checkBreak();
+}
+function shield(n){n*=mult(); S.shield+=n; floatTxt(`盾 +${n}`,'#7fb0ff',360);}
+function poisonE(n){n*=mult(); S.e.poison+=n; floatTxt(`中毒 +${n}`,'#9ed06a',120);}
+function checkBreak(){
+  const it=intents()[0];
+  if(it.brk && !S.broken && S.dmgTurn>=it.brk){ S.broken=true; floatTxt('打断！','#ffd36a',200); say(`打断了「${it.txt}」！`); addSoul(1);}
+}
+function addSoul(n){S.soul=Math.min(5,S.soul+n);}
+function say(s){S.log=s; render();}
+
+// ================= 操作 =================
+function tapDie(id){
+  const d=S.dice.find(x=>x.id===id); if(!d||d.used) return;
+  if(d.locked){ say('这颗被骨锁锁住了，这回合用不了'); return;}
+  const i=S.sel.indexOf(id); if(i>=0) S.sel.splice(i,1); else S.sel.push(id);
+  S.hint = S.sel.length? '点一张卡放进去，或按「重掷」' : ''; render();
+}
+function slotOk(s,d){ if(s.t!=='any'&&s.t!==d.type) return false; if(s.min&&d.val<s.min) return false; if(s.max&&d.val>s.max) return false; return true;}
+function tapCard(cid){
+  const c=CARDS[cid];
+  if(!c.basic && S.used[cid]){ say(`${c.name}这回合用过了`); return;}
+  const fill = S.fill[cid] || (S.fill[cid]=c.slots.map(()=>null));
+  if(!S.sel.length){
+    if(fill.some(x=>x)){ fill.forEach(id=>{ if(id){ const d=S.dice.find(x=>x.id===id); d.used=false;}}); S.fill[cid]=c.slots.map(()=>null); say('拿回来了'); }
+    else showCard(cid);
+    return;
+  }
+  let fail=null;
+  for(const id of S.sel.slice()){
+    const d=S.dice.find(x=>x.id===id);
+    const k=c.slots.findIndex((s,i)=>!fill[i]&&slotOk(s,d));
+    if(k<0){ fail=`${c.name}放不下这颗 ${T[d.type]}${d.val}`; continue;}
+    fill[k]=id; d.used=true; S.sel.splice(S.sel.indexOf(id),1);
+  }
+  if(fill.every(x=>x)){
+    const dice=fill.map(id=>S.dice.find(x=>x.id===id)), vals=dice.map(d=>d.val);
+    const ok = c.check? c.check(vals) : true;
+    if(ok!==true){ dice.forEach(d=>d.used=false); S.fill[cid]=c.slots.map(()=>null); say(`${c.name}：${ok}，骰子退回`); return;}
+    S.cardDmg=0;
+    c.fire(vals,dice);
+    if(S.cardDmg>=10) addSoul(1);
+    S.fill[cid]=c.slots.map(()=>null);
+    if(!c.basic) S.used[cid]=true;
+    if(!S.log || !S.log.startsWith(c.name)) S.log=`${c.name}：${vals.join(' + ')}`;
+    if(S.e.hp<=0) return win();
+  } else if(fail) S.log=fail;
+  render();
+}
+function reroll(){
+  if(S.rerolls<=0) return;
+  const ds=S.sel.map(id=>S.dice.find(x=>x.id===id));
+  if(!ds.length){ say('先点选要重掷的骰子'); return;}
+  ds.forEach(d=>{d.val=rnd(6);}); S.rerolls--; S.sel=[];
+  S.anim=true; S.log=`重掷了 ${ds.length} 颗`; render(); S.anim=false;
+}
+function tapStash(){
+  if(S.stash){ return;}
+  if(S.sel.length!==1){ say('选一颗骰子，再点留骰格：它会带到下回合'); return;}
+  const d=S.dice.find(x=>x.id===S.sel[0]); d.used=true; S.stash=d; S.sel=[]; say(`留下 ${T[d.type]}${d.val} 到下回合`);
+}
+function ultimate(){
+  if(S.soul<5||S.ult) return;
+  S.soul=0; S.ult=true; floatTxt('骨之审判！','#ffb050',300); say('大招：这回合之后放的卡，效果 ×2');
+}
+
+// ================= 怪物回合 =================
+function endTurn(){
+  S.sel=[];
+  // 半填的卡退回
+  for(const k in S.fill) S.fill[k].forEach(id=>{ if(id){ const d=S.dice.find(x=>x.id===id); if(d) d.used=false; }});
+  const logs=[];
+  if(S.e.poison>0){ S.e.hp=Math.max(0,S.e.hp-S.e.poison); logs.push(`${S.e.name}中毒 −${S.e.poison}`); S.e.poison--; if(S.e.hp<=0){ S.log=logs.join('；'); return win(); } }
+  const acts=intents();
+  acts.forEach((it,i)=>{
+    if(i===0 && S.broken && it.brk){ logs.push(`「${it.txt}」被打断`); if(it.k==='aim') S.e.aimed=false; return; }
+    doIntent(it,logs);
+  });
+  S.e.pi=(S.e.pi+acts.length)%S.e.pattern.length;
+  if(S.pPoison>0){ S.hp-=S.pPoison; logs.push(`你中毒 −${S.pPoison}`); S.pPoison--; }
+  if(S.e.boss && !S.e.phase2 && S.e.hp<=S.e.max/2){ S.e.phase2=true; logs.push('骨王狂怒：之后每回合做两件事！'); }
+  S.log=logs.join('；');
+  if(S.hp<=0) return lose();
+  if(typeof document!=='undefined'){ document.getElementById('app').classList.add('shake'); setTimeout(()=>document.getElementById('app').classList.remove('shake'),300); }
+  startTurn();
+}
+function doIntent(it,logs){
+  const e=S.e;
+  switch(it.k){
+    case 'atk': case 'shoot': {
+      let n=it.n; if(it.k==='shoot'&&!e.aimed){ n=3; logs.push('没瞄好，只射 3'); } if(it.k==='shoot') e.aimed=false;
+      if(e.frozen) n=Math.ceil(n/2);
+      for(let i=0;i<(it.x||1);i++) hurtMe(n,logs);
+      break; }
+    case 'heal': e.hp=Math.min(e.max,e.hp+it.n); logs.push(`${e.name}回了 ${it.n} 血`); break;
+    case 'aim': e.aimed=true; logs.push('它拉满了弓'); break;
+    case 'armor': e.armor+=it.n; logs.push(`${e.name}护甲 +${it.n}`); break;
+    case 'curse': S.curse=2; logs.push('你被诅咒了'); break;
+    case 'poison': S.pPoison+=it.n; logs.push(`你中毒 ${it.n}`); break;
+    case 'summon': e.minion=8; logs.push('骷髅爬了出来（8 血）'); break;
+    case 'lock': S.lockNext=1; logs.push('骨锁缠上了你的骰子'); break;
+  }
+}
+function hurtMe(n,logs){
+  const e=S.e;
+  if(S.trap>0){ e.hp=Math.max(0,e.hp-S.trap); logs.push(`陷阱扎中他 −${S.trap}`); S.trap=0; }
+  const blocked=Math.min(S.shield,n); S.shield-=blocked; const dmg=n-blocked;
+  if(S.reflect && blocked>0){ const r=Math.ceil(blocked/2); e.hp=Math.max(0,e.hp-r); logs.push(`盾反 −${r}`); }
+  if(dmg>0){ S.hp-=dmg; addSoul(1); logs.push(`你挨了 ${dmg}${blocked?`（挡掉 ${blocked}）`:''}`); floatTxt(`-${dmg}`,'#ff5a4a',420); }
+  else logs.push(`全挡住了（${blocked}）`);
+}
+
+// ================= 胜负、奖励 =================
+function win(){
+  render();
+  if(S.stage>=FOES.length-1){ overlay('通关！', `<p>骨王倒下了。剩 ${S.hp} 血。</p><p>这就是新玩法的整套流程。试玩感觉如何？</p>`, [['再玩一次', ()=>{closeOv(); newRun();}]]); return;}
+  S.hp=Math.min(S.max,S.hp+8);
+  const opts=[];
+  const pool=POOL.filter(c=>!S.cards.includes(c));
+  const three=[]; while(three.length<3 && pool.length) three.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  three.forEach(c=>{ if(S.cards.length<5) opts.push([`招式卡：${CARDS[c].name}`, ()=>{S.cards.push(c); next();}, CARDS[c].desc]); });
+  const dt=pick(['atk','def','mag']);
+  if(S.bag.length<6) opts.push([`新骰子：${T[dt]}骰`, ()=>{S.bag.push(dt); next();}, `你的骰子 ${S.bag.length} → ${S.bag.length+1} 颗`]);
+  opts.push(['回 12 血', ()=>{S.hp=Math.min(S.max,S.hp+12); next();}, `现在 ${S.hp}/${S.max}`]);
+  overlay('赢了！挑一样', `<p>回了 8 血（${S.hp}/${S.max}）。</p>`, opts);
+  function next(){ closeOv(); S.stage++; startFight(); }
+}
+function lose(){ render(); overlay('你倒下了', `<p>倒在第 ${S.stage+1} 场：${S.e.name}。</p>`, [['重来', ()=>{closeOv(); newRun();}]]); }
+
+// ================= 画面 =================
+function intentHtml(it, broken){
+  return `<div class="intent ${broken?'broken':''}">${it.txt}${it.brk?`<span class="brk">破势 ${it.brk}</span>`:''}<small>${it.sub||''}${it.brk?`${it.sub?' · ':''}这回合打它 ${it.brk} 以上就打断（已打 ${S.dmgTurn}）`:''}</small></div>`;
+}
+function render(){
+  if(typeof document==='undefined'||!S||!S.dice) return;
+  const e=S.e, acts=intents(), nextIt=e.pattern[(e.pi+acts.length)%e.pattern.length];
+  const etags=[]; if(e.armor) etags.push(`<span class="tag c-def">护甲 ${e.armor}</span>`); if(e.poison) etags.push(`<span class="tag" style="color:#9ed06a">中毒 ${e.poison}</span>`); if(e.frozen) etags.push(`<span class="tag" style="color:#9cd4ff">冰冻：攻击减半</span>`); if(e.phase2) etags.push(`<span class="tag" style="color:#ff8a6a">狂怒</span>`);
+  const mtags=[]; if(S.shield) mtags.push(`<span class="tag c-def">盾 ${S.shield}</span>`); if(S.trap) mtags.push(`<span class="tag">陷阱 ${S.trap}</span>`); if(S.reflect) mtags.push(`<span class="tag">盾反</span>`); if(S.pPoison) mtags.push(`<span class="tag" style="color:#9ed06a">中毒 ${S.pPoison}</span>`); if(S.curse) mtags.push(`<span class="tag" style="color:#c79cff">诅咒 ${S.curse}</span>`); if(S.ult) mtags.push(`<span class="tag" style="color:#ffb050">骨之审判 ×2</span>`);
+  const dieHtml=(d,cls='')=>`<div class="die ${d.type} ${S.sel.includes(d.id)?'sel':''} ${d.locked?'locked':''} ${S.anim?'roll':''} ${cls}" onclick="tapDie(${d.id})">${d.val}<small>${T[d.type]}</small></div>`;
+  const free=S.dice.filter(d=>!d.used || (S.stash===d));
+  const all=['slash','block','bolt'].concat(S.cards);
+  const cards=all.map(cid=>{
+    const c=CARDS[cid], fill=S.fill[cid]||[];
+    const slots=c.slots.map((s,i)=>{ const d=fill[i]&&S.dice.find(x=>x.id===fill[i]);
+      const lab=T[s.t]+(s.min?`≥${s.min}`:'')+(s.max?`≤${s.max}`:'');
+      return `<div class="slot ${s.t} ${d?'f':''}">${d?d.val:lab}</div>`;}).join('');
+    const canUse = S.sel.length && S.sel.some(id=>{const d=S.dice.find(x=>x.id===id); return c.slots.some((s,i)=>!fill[i]&&slotOk(s,d));});
+    return `<div class="card ${c.basic?'basic':'k-'+c.kind} ${(!c.basic&&S.used[cid])?'used':''} ${canUse&&!(!c.basic&&S.used[cid])?'ready':''}" onclick="tapCard('${cid}')">
+      <div class="t">${c.name}<em>${c.basic?'基本 · 可重复':'每回合一次'}</em></div><div class="slots">${slots}</div><div class="d">${c.desc}</div></div>`;
+  }).join('');
+  document.getElementById('app').innerHTML=`
+  <div class="row top"><span>第 ${S.stage+1} 场 / ${FOES.length} · 回合 ${S.turn}</span><span>骰子 ${S.bag.map(t=>`<b class="c-${t}">${T[t]}</b>`).join('')}　<button class="btnq" onclick="help()">怎么玩</button></span></div>
+  <div class="enemy"><div class="portrait">${e.icon}${e.minion?`<span class="minion">💀 ${e.minion}</span>`:''}</div>
+    <div class="einfo"><div class="ename"><span>${e.name}${e.boss?' · Boss':e.elite?' · 精英':''}</span></div>
+      <div class="bar"><i style="width:${e.hp/e.max*100}%"></i><span>${e.hp} / ${e.max}</span></div>
+      <div class="tags">${etags.join('')}</div>
+      ${acts.map((it,i)=>intentHtml(it,i===0&&S.broken&&it.brk)).join('')}
+      <div class="next">下回合：${nextIt.txt}</div></div></div>
+  <div class="me"><div class="bar me"><i style="width:${Math.max(0,S.hp)/S.max*100}%"></i><span>你 ${Math.max(0,S.hp)} / ${S.max}</span></div>
+    <div class="row" style="justify-content:space-between"><div class="tags">${mtags.join('')}</div>
+    <div class="soul">魂火 ${[0,1,2,3,4].map(i=>`<b class="${i<S.soul?'on':''}"></b>`).join('')}</div></div></div>
+  <div class="tray">${S.dice.filter(d=>!d.used).map(d=>dieHtml(d)).join('') || '<span style="color:#8d7b63;font-size:13px">骰子都用完了，按「结束回合」</span>'}
+    <div class="stash" onclick="tapStash()">${S.stash?dieHtml(S.stash):'留骰格<br>带到下回合'}</div></div>
+  <div class="hint">${S.hint||'点骰子 → 点卡片。放满马上生效。'}</div>
+  <div class="cards">${cards}</div>
+  <div class="log">${S.log||''}</div>
+  <div class="btns">
+    <button class="btn" onclick="reroll()" ${S.rerolls?'':'disabled'}>重掷<small>选中的 · 剩 ${S.rerolls}</small></button>
+    <button class="btn ult" onclick="ultimate()" ${S.soul>=5&&!S.ult?'':'disabled'}>大招<small>魂火 5 · ×2</small></button>
+    <button class="btn main" onclick="endTurn()">结束回合<small>他出手</small></button></div>`;
+  S.hint='';
+}
+function floatTxt(t,col,y){ if(typeof document==='undefined') return; const f=document.createElement('div'); f.className='float'; f.textContent=t; f.style.color=col; f.style.top=y+'px'; document.body.appendChild(f); setTimeout(()=>f.remove(),1000);}
+let ovActs=[];
+function overlay(title,html,opts){
+  if(typeof document==='undefined'){ S.lastOv={title,opts}; return; }
+  ovActs=opts.map(o=>o[1]);
+  const d=document.createElement('div'); d.className='ov'; d.id='ov';
+  d.innerHTML=`<div class="box"><h2>${title}</h2>${html}${opts.map((o,i)=>`<button class="opt" onclick="ovActs[${i}]()">${o[0]}${o[2]?`<small>${o[2]}</small>`:''}</button>`).join('')}</div>`;
+  closeOv(); document.body.appendChild(d);
+}
+function closeOv(){ if(typeof document==='undefined') return; const o=document.getElementById('ov'); if(o) o.remove(); }
+function showCard(cid){ const c=CARDS[cid]; overlay(c.name, `<p>${c.desc}</p><p>格子：${c.slots.map(s=>T[s.t]+(s.min?'≥'+s.min:'')+(s.max?'≤'+s.max:'')).join('、')}</p><p>${c.basic?'基本卡：一回合可以用很多次。':'招式卡：每回合用一次。'}</p>`, [['知道了', closeOv]]); }
+function help(){ overlay('怎么玩', `
+<p><b>怪物不掷骰</b>：它要做什么，上面一直亮着（还会预告下回合）。</p>
+<p><b>你掷骰</b>：开局 4 颗——<span class="c-atk">攻</span>、<span class="c-atk">攻</span>、<span class="c-def">防</span>、<span class="c-mag">魔</span>，每颗 1–6。有 1 次免费重掷（选骰子按「重掷」）。</p>
+<p><b>放进卡片</b>：点骰子，再点卡片。卡片放满<b>马上生效</b>。基本卡（斩击、格挡、魔弹）一回合可以用很多次；招式卡一回合一次。格子上写着条件，例如「攻≥5」。</p>
+<p><span class="c-atk">攻</span>伤害高，但会被护甲挡；<span class="c-def">防</span>挡伤害、反弹、陷阱；<span class="c-mag">魔</span>穿甲，还能改骰子。</p>
+<p><b>破势</b>：意图上写「破势 6」，这回合打它 6 以上就打断。</p>
+<p><b>留骰格</b>：用不到的骰子放进去，下回合留着。</p>
+<p><b>魂火</b>：你挨打、一张卡打出 10 以上、打断它，都积 1 点。满 5 点放大招「骨之审判」：之后放的卡效果 ×2。</p>
+<p>盾每回合清零（铁壁例外）。打完一场挑奖励：新招式卡、新骰子或回血。4 场：食尸鬼 → 骷髅弓手 → 沼泽女巫（精英）→ 骨王（Boss）。</p>`, [['开始', closeOv]]); }
+
+if(typeof document!=='undefined'){ newRun(); help(); }
+if(typeof module!=='undefined') module.exports={get S(){return S;},newRun,startTurn,tapDie,tapCard,reroll,endTurn,ultimate,tapStash,CARDS,FOES,startFight,intents};
+</script>
+</body>
+</html>
