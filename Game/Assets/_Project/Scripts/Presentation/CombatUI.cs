@@ -52,20 +52,28 @@ namespace DiceCombat
 
             // —— 上：敌人 ——
             var top = UIKit.Panel("Top", root, Bg, false).rectTransform; UIKit.Anchor(top, 0, 1 - TopFrac, 1, 1);
-            _eName = UIKit.Label("Name", top, "", L1, Txt, TextAnchor.MiddleLeft); UIKit.Anchor(_eName.rectTransform, .05f, .84f, .55f, .98f);
-            _eFloor = UIKit.Label("Floor", top, "", 36, Muted, TextAnchor.MiddleRight); UIKit.Anchor(_eFloor.rectTransform, .45f, .85f, .82f, .97f);
+            // 最上面一条：恶魔庄家（小）+ 他说的话 + 第几幕
+            var dealerTex = Resources.Load<Texture2D>("Portraits/gambler");
+            var dealer = UIKit.Panel("Dealer", top, Color.white, false); dealer.raycastTarget = false; dealer.preserveAspect = true;
+            if (dealerTex != null) dealer.sprite = Sprite.Create(dealerTex, new Rect(0, 0, dealerTex.width, dealerTex.height), new Vector2(.5f, .5f), 100);
+            UIKit.Anchor(dealer.rectTransform, .01f, .855f, .12f, 1f);
+            _dealer = UIKit.Label("DealerLine", top, "", 32, new Color32(0xC9, 0xA4, 0x6A, 0xFF), TextAnchor.MiddleLeft); UIKit.Anchor(_dealer.rectTransform, .12f, .86f, .62f, .99f);
+            _dealer.fontStyle = FontStyle.Italic;
+            _eFloor = UIKit.Label("Floor", top, "", 30, Muted, TextAnchor.MiddleRight); UIKit.Anchor(_eFloor.rectTransform, .6f, .86f, .845f, .99f);
+            // 右边一栏：名字、血条、意图泡泡
+            _eName = UIKit.Label("Name", top, "", L1, Txt, TextAnchor.MiddleLeft); UIKit.Anchor(_eName.rectTransform, .46f, .73f, .97f, .85f);
             var rules = UIKit.MakeButton("Rules", top, "?", null, Btn, Parch, () => onRules?.Invoke()); UIKit.Anchor((RectTransform)rules.transform, .855f, .845f, .95f, .975f);
             rules.GetComponentInChildren<Text>().fontSize = 48; rules.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleCenter;
             Stretch0(rules.GetComponentInChildren<Text>().rectTransform);
-            _eBar = HpBar.Build(top, .07f, .715f, .93f, .8f, new Color32(0x9E, 0x2B, 0x25, 0xFF), false, UIKit.Font);
-            _eArmor = UIKit.Label("Armor", top, "", L3, new Color(.62f, .74f, .9f), TextAnchor.MiddleLeft); UIKit.Anchor(_eArmor.rectTransform, .05f, .645f, .5f, .71f);
-            _chips = UIKit.Label("Chips", top, "", L3, new Color(.9f, .74f, .36f), TextAnchor.MiddleRight); UIKit.Anchor(_chips.rectTransform, .45f, .645f, .95f, .71f);
+            _eBar = HpBar.Build(top, .5f, .625f, .93f, .715f, new Color32(0x9E, 0x2B, 0x25, 0xFF), false, UIKit.Font);
+            _eArmor = UIKit.Label("Armor", top, "", 28, new Color(.62f, .74f, .9f), TextAnchor.MiddleLeft); UIKit.Anchor(_eArmor.rectTransform, .46f, .56f, .6f, .62f);
+            _chips = UIKit.Label("Chips", top, "", 32, new Color(.9f, .74f, .36f), TextAnchor.MiddleRight); UIKit.Anchor(_chips.rectTransform, .46f, .555f, .97f, .62f);
             _chips.raycastTarget = true;   // 点一下看护符和筹码用法
             var cbtn = _chips.gameObject.AddComponent<Button>(); cbtn.transition = Selectable.Transition.None;
             cbtn.onClick.AddListener(() => onStatus?.Invoke());
 
             // 立绘在左，意图卡在右（羊皮纸：大字招式 + 小字算式）
-            _portraitBg = UIKit.InkPanel("PortraitBg", top, new Color(.23f, .18f, .13f, 1f)); UIKit.Anchor(_portraitBg.rectTransform, .05f, .1f, .36f, .63f);
+            _portraitBg = UIKit.InkPanel("PortraitBg", top, new Color(.23f, .18f, .13f, 1f)); UIKit.Anchor(_portraitBg.rectTransform, .03f, .06f, .43f, .85f);   // 打手：大立绘
             _portrait = UIKit.Panel("Portrait", _portraitBg.transform, new Color(1, 1, 1, 0), false); UIKit.Stretch(_portrait.rectTransform, 12, 0, 12, 12);
             _portrait.preserveAspect = true;
             _portraitHolder = UIKit.Label("Holder", _portraitBg.transform, "", L3, Muted); UIKit.Stretch(_portraitHolder.rectTransform);
@@ -73,16 +81,16 @@ namespace DiceCombat
             _portraitBg.raycastTarget = true;   // 点立绘 → 看招式表
             var pbtn = _portraitBg.gameObject.AddComponent<Button>(); pbtn.transition = Selectable.Transition.None;
             pbtn.onClick.AddListener(() => onPortrait?.Invoke());
-            _trait = UIKit.Label("Trait", top, "", 28, Muted); UIKit.Anchor(_trait.rectTransform, .03f, .0f, .38f, .09f);
+            _trait = UIKit.Label("Trait", top, "", 24, Muted); UIKit.Anchor(_trait.rectTransform, .03f, .0f, .43f, .06f);
 
             var intentCard = UIKit.Panel("IntentCard", top, Parch, false);
-            var cardRt = intentCard.rectTransform; UIKit.Anchor(cardRt, .39f, .1f, .95f, .63f);
+            var cardRt = intentCard.rectTransform; UIKit.Anchor(cardRt, .46f, .07f, .97f, .54f);
             intentCard.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .8f);
             _intentHead = UIKit.Label("IntentHead", cardRt, "", 64, new Color(.48f, .1f, .08f), TextAnchor.MiddleLeft); UIKit.Anchor(_intentHead.rectTransform, .08f, .55f, .94f, .92f);
             _intent = UIKit.Label("Intent", cardRt, "", 36, new Color(.3f, .22f, .14f), TextAnchor.UpperLeft); UIKit.Anchor(_intent.rectTransform, .08f, .08f, .94f, .53f);
             _intent.lineSpacing = 1.15f;
             _intent.verticalOverflow = VerticalWrapMode.Overflow;   // 不用 Best Fit：中文字体 + Best Fit 会让字体贴图无限重建（网页版爆栈）
-            _next = UIKit.Label("Next", top, "", 28, Muted); UIKit.Anchor(_next.rectTransform, .39f, .0f, .95f, .09f);
+            _next = UIKit.Label("Next", top, "", 24, Muted); UIKit.Anchor(_next.rectTransform, .46f, .0f, .97f, .06f);
 
             // —— 下：你 ——
             var bot = UIKit.Panel("Bottom", root, Bg, false).rectTransform; UIKit.Anchor(bot, 0, 0, 1, BottomFrac);
@@ -94,6 +102,7 @@ namespace DiceCombat
             _buttons = UIKit.Rect("Buttons", bot); UIKit.Anchor(_buttons, .05f, .27f, .95f, .47f);
             var hl = _buttons.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 24; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
             _core = UIKit.Label("Core", bot, "", L3, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(_core.rectTransform, .04f, .03f, .96f, .17f);
+            _cards = UIKit.Rect("Cards", bot); UIKit.Anchor(_cards, .03f, .165f, .97f, .262f);   // 装备的招式牌
 
             // 战斗记录：不再常驻一大段，改成骰盘下方浮出的一张羊皮纸条，几秒后淡掉
             _log = UIKit.Label("Log", bot, "", L3, Txt, TextAnchor.UpperLeft);
@@ -221,6 +230,28 @@ namespace DiceCombat
             card.localScale = Vector3.one;
         }
         public void SetNext(string s) => _next.text = s;
+        // —— 恶魔庄家说的话 ——
+        Text _dealer;
+        public void SetDealer(string s) { if (_dealer) CjkWrap.Set(_dealer, string.IsNullOrEmpty(s) ? "" : $"庄家：「{s}」"); }
+        // —— 招式牌：装备的招式一排；这回合用得上的亮起来 ——
+        RectTransform _cards;
+        public Action<string> onCard;
+        public void SetMoveCards(IList<(string id, string name, string tag, Color col, bool lit)> cards)
+        {
+            if (_cards == null) return;
+            for (int i = _cards.childCount - 1; i >= 0; i--) Destroy(_cards.GetChild(i).gameObject);
+            int n = Mathf.Max(cards.Count, 1);
+            float w = 1f / Mathf.Max(n, 4);
+            for (int i = 0; i < cards.Count; i++)
+            {
+                var c = cards[i]; string id = c.id;
+                var bg = c.lit ? c.col : Color.Lerp(c.col, Bg, .6f);
+                var b = UIKit.MakeButton("Card", _cards, c.name, c.tag, bg, c.lit ? Parch : Muted, () => onCard?.Invoke(id));
+                var rt = (RectTransform)b.transform; rt.anchorMin = new Vector2(i * w + .005f, 0); rt.anchorMax = new Vector2((i + 1) * w - .005f, 1); rt.offsetMin = rt.offsetMax = Vector2.zero;
+                foreach (var t in b.GetComponentsInChildren<Text>()) { t.fontSize = t.text == c.name ? 30 : 22; t.alignment = TextAnchor.MiddleCenter; }
+                if (c.lit) b.gameObject.AddComponent<Outline>().effectColor = new Color(1f, .82f, .4f, .9f);
+            }
+        }
         public void SetHint(string s) => CjkWrap.Set(_hint, s);
 
         // —— 战报条：出招后一行一件事，留在血条和按钮之间，按「下一回合」才收起来 ——
@@ -446,7 +477,7 @@ namespace DiceCombat
             _core.text = "";
             if (_coreRow != null) Destroy(_coreRow.gameObject);
             _coreRow = UIKit.Rect("CoreFaces", _core.transform.parent);
-            UIKit.Anchor(_coreRow, .05f, .02f, .95f, .23f);   // 底部这一块放大：字和小骰面都大一点
+            UIKit.Anchor(_coreRow, .05f, .005f, .95f, .16f);   // 底部这一块放大：字和小骰面都大一点
             float s1 = core.Count > 8 ? 34f : 40f;
             var l1 = UIKit.Label("L", _coreRow, "你的骰", 34, Txt, TextAnchor.MiddleLeft); UIKit.Anchor(l1.rectTransform, 0, .5f, .22f, 1);
             DiceFaceUI.Strip(_coreRow, core, DieLook.Core, s1, new Vector2(.22f, .5f), new Vector2(1, 1), TextAnchor.MiddleLeft, true);
@@ -594,7 +625,7 @@ namespace DiceCombat
             _flash.color = new Color(1, 1, 1, 0);
         }
         // —— 特效（Kenney Particle Pack）——
-        const float PortraitY = .855f; // 立绘中心在屏幕上的高度（0 底 1 顶）
+        const float PortraitY = .835f; // 立绘中心在屏幕上的高度（0 底 1 顶）
 
         /// 你打中敌人：两道交叉刀光（大招再加一颗爆闪）。
         public void SlashFx(bool big)

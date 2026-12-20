@@ -108,6 +108,7 @@ namespace DiceCombat
             if (!boot.enemies.Any(x => x.id == "witch")) boot.enemies.AddRange(EnemyDice.ExtraFloors());   // 第三到第六层
             if (!boot.specialDice.Any(x => x.displayName == "双子骰")) boot.specialDice.AddRange(SpecialDice.Extra());   // 新的 8 种特殊骰
             ui.onStatus = ShowCharms;
+            ui.onCard = ShowCard;
             BuildPlan(null);
             _events.Clear(); _events.AddRange(Enumerable.Range(0, 6).OrderBy(_ => Random.value));
             ui.SetChips(_chips);
@@ -250,6 +251,8 @@ namespace DiceCombat
             ui.SetLog(""); ui.SetPreview(""); ui.HideReport();
             tray.Clear();
             _phase = Phase.Intro;
+            ui.SetDealer(DealerIntro(e));
+            RefreshCards(null);
             SheetModal(e, $"{e.floorName}：{e.displayName}", extra, "战斗", () => { ui.CloseModal(); sfx.Enemy(EnemyDice.SoundId(e), "roar"); NextTurn(); });
         }
 
@@ -756,6 +759,7 @@ namespace DiceCombat
             var best = plans.FirstOrDefault();
             string s = best == null || best.parts.Count == 0 ? "没有出招" : $"{best.Title}  <size=32>{best.Sub}</size>";
             ui.SetPreview(s);   // 只留一行：现在最好的方案
+            RefreshCards(plans);
             for (int i = 0; i < tray.Dice.Count; i++) { tray.Dice[i].dimmed = false; tray.Dice[i].Refresh(); }
         }
 
@@ -889,6 +893,10 @@ namespace DiceCombat
             if (_m.hp <= 0) { yield return new WaitForSeconds(.6f); Lose(); yield break; }
             if (_m.enemyHp <= 0) { sfx.Enemy(EnemyDice.SoundId(_m.enemy), "die"); sfx.Play("kill", .8f); ui.Narrate(Pick(NarrKill)); yield return new WaitForSeconds(.8f); Win(); yield break; }
             if (r.taken >= 8 && !r.perfect) ui.Narrate(_m.hp <= _maxHp * .3f ? Pick(NarrLow) : Pick(NarrHurt));
+            if (r.phase2Now) ui.SetDealer(Pick(new[] { "有意思。让它认真点。", "别以为赢定了。", "加注！" }));
+            else if (r.dealt >= 15) ui.SetDealer(Pick(new[] { "漂亮的一手。", "哦？运气不错嘛。", "再来啊。" }));
+            else if (_m.hp <= _maxHp * .3f) ui.SetDealer(Pick(new[] { "你的血快不够押了。", "要不要考虑……认输？", "我闻到了恐惧。" }));
+            RefreshCards(null);
             _phase = Phase.Result;
             ui.SetButtons(("下一回合", null, true, NextTurn));
         }
@@ -896,6 +904,7 @@ namespace DiceCombat
         // —— 一场结束 ——
         void Lose()
         {
+            ui.SetDealer(Pick(new[] { "庄家通吃。", "这一局，归我了。" }));
             System.Action restart = () => { RunSave.Clear(); UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex); };
             // 恶魔的交易：用筹码复活，回一半血，这一场继续（一局最多 2 次：20、40 筹码）
             if (_revives < 2)
@@ -951,7 +960,7 @@ namespace DiceCombat
             System.Action toNext = () => StartFight(_enemyIdx + 1);
             System.Action after = boss ? (System.Action)(() => ActIntro(nextAct, toNext)) : () => Door(Pos, toNext);
             string healText = boss ? $"这一幕打完了，血回满（{_hp}/{_maxHp}）" : $"你回了 10 点血（现在 {_hp}/{_maxHp}，血会带到下一场）";
-            System.Action loot = () => PickSpecialDie("战利品", lifted + $"{healText}，拿到 {gain} 筹码。\n从它身上找到一颗骰子，可以换掉一颗普通骰：", after, 2);
+            System.Action loot = () => PickSpecialDie("战利品", lifted + $"{healText}，庄家付了你 {gain} 筹码。\n从它身上找到一颗骰子，可以换掉一颗普通骰：", after, 2);
             if (boss && _slots < Moves.MaxSlots) _slots++;   // 打赢 Boss：招式槽多 1 格
             System.Action lootMove = (boss || elite) ? (System.Action)(() => PickMove(boss ? $"Boss 掉了招式书（招式槽变成 {_slots} 格）" : "精英掉了招式书", 3, loot)) : loot;
             System.Action loot2 = (boss || elite) ? (System.Action)(() => PickCharm(boss ? "Boss 掉了护符" : "精英掉了护符", 3, lootMove)) : loot;   // 精英、Boss 一定掉护符（三选一）和招式书
@@ -1435,6 +1444,40 @@ namespace DiceCombat
         {
             if (_m == null || ui.ModalOpen) return;
             SheetModal(_m.enemy, _m.enemy.displayName, "", "知道了", () => ui.CloseModal());
+            ui.SetDismissable(true);
+        }
+
+        // —— 庄家的台词 ——
+        string DealerIntro(EnemyDefinition e)
+        {
+            if (Pos == 4) return Pick(new[] { "这一只是我的王牌。", "Boss 上桌了。押上你的命吧。", $"{e.displayName}……它从来没输过。" });
+            if (Pos == 3) return Pick(new[] { "精英上桌，赌注加倍。", "这只不好对付，我很期待。" });
+            return Pick(new[] { $"下一位：{e.displayName}。", "坐好，开局了。", "押什么？命吗？", "这只饿了三天，你小心。", "掷吧，我在看。" });
+        }
+
+        // —— 招式牌：底部一排，这回合用得上的亮起来；点一下看说明 ——
+        void RefreshCards(List<Plan> plans)
+        {
+            var used = new HashSet<string>();
+            if (plans != null) foreach (var p in plans) foreach (var v in p.use.Values) used.Add(v);
+            bool live = _phase == Phase.Keep || _phase == Phase.Assign;
+            var cards = _moves.Select(id =>
+            {
+                var m = Moves.Get(id);
+                Color col = m.kind switch { MoveKind.Atk => new Color(.55f, .18f, .14f), MoveKind.Def => new Color(.2f, .3f, .5f), MoveKind.Link => new Color(.42f, .26f, .12f), MoveKind.Spell => new Color(.36f, .2f, .5f), _ => new Color(.3f, .3f, .3f) };
+                bool lit = live && (m.kind == MoveKind.Spell ? _m != null && _m.mana - SpellCost() >= Cost(id) : m.kind == MoveKind.Passive ? used.Contains("格挡") || used.Contains("铁壁") : used.Contains(m.name));
+                string tag = m.kind == MoveKind.Spell ? $"{Cost(id)} 魔力" : m.KindName;
+                return (id, m.name, tag, col, lit);
+            }).ToList();
+            for (int k = _moves.Count; k < _slots; k++) cards.Add(("", "空槽", "", new Color(.18f, .15f, .12f), false));
+            ui.SetMoveCards(cards);
+        }
+        void ShowCard(string id)
+        {
+            if (ui.ModalOpen) return;
+            if (string.IsNullOrEmpty(id)) { ui.Modal("空的招式槽", "精英、Boss 会掉招式书，黑市也有卖（30 筹码）。", ("知道了", null, () => ui.CloseModal())); ui.SetDismissable(true); return; }
+            var m = Moves.Get(id);
+            ui.Modal($"{m.name}　{m.KindName}", m.kind == MoveKind.Spell ? $"{Cost(id)} 魔力：{m.desc}\n\n在「出招」画面勾选。" : m.desc + "\n\n掷出对的符号，出招方案里就会出现它。", ("知道了", null, () => ui.CloseModal()));
             ui.SetDismissable(true);
         }
 
