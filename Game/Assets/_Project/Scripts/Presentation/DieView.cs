@@ -111,7 +111,8 @@ namespace DiceCombat
             vis.transform.localPosition = -_artMesh.bounds.center * k;
             _rend.enabled = false;
             _rend = r;
-            if (tex != null) { _tex = tex; _baseColor = typed ? LookColor(look) : Color.white; }
+            if (typed) { _tex = Texture2D.whiteTexture; _baseColor = LookColor(look); }   // 攻防魔骰：鲜艳实色，不用贴图（贴图会把颜色弄灰）
+            else if (tex != null) { _tex = tex; _baseColor = Color.white; }
 
             // 墨线描边（Resources/Shaders/DiceInk）
             // 墨线描边已拿掉（2026-12-20）：从斜上方看只露出一半，像坏掉。改成脚下的光圈 + 你的骰整圈金边贴图
@@ -236,9 +237,9 @@ namespace DiceCombat
             DieLook.Wood => new Color(.3f, .2f, .13f),
             DieLook.Rot => new Color(.3f, .32f, .2f),
             DieLook.Iron => new Color(.32f, .32f, .34f),
-            DieLook.Atk => new Color(.95f, .33f, .27f),
-            DieLook.Def => new Color(.36f, .6f, 1f),
-            DieLook.Mag => new Color(.7f, .45f, 1f),
+            DieLook.Atk => new Color(1f, .2f, .15f),
+            DieLook.Def => new Color(.15f, .48f, 1f),
+            DieLook.Mag => new Color(.62f, .25f, 1f),
             _ => new Color(.93f, .84f, .64f),
         };
 
@@ -413,6 +414,7 @@ namespace DiceCombat
                 DieLook.Blood => (0f, .35f),   // 反光调弱，不再有白色光斑
                 DieLook.Bone => (0f, .25f),
                 DieLook.Rot => (0f, .08f),
+                DieLook.Atk or DieLook.Def or DieLook.Mag => (0f, .5f),
                 DieLook.Wood => (0f, .2f),
                 _ => (.15f, .4f),
             };
@@ -440,7 +442,7 @@ namespace DiceCombat
                 DieLook.Bone => new Color(0.22f, 0.15f, 0.1f),     // 骨骰：深褐墨字
                 DieLook.Rot => new Color(0.78f, 0.84f, 0.55f),     // 腐骨骰：病绿字
                 DieLook.Iron => new Color(0.95f, 0.55f, 0.25f),    // 铁骰：炭火橙字
-                DieLook.Atk or DieLook.Def or DieLook.Mag => new Color(1f, 0.95f, 0.85f),   // 攻防魔骰：骨白字
+                DieLook.Atk or DieLook.Def or DieLook.Mag => Color.white,   // 攻防魔骰：白字
                 _ => new Color(0.02f, 0.015f, 0.01f),              // 你的骰（金色）：黑字
             };
         }

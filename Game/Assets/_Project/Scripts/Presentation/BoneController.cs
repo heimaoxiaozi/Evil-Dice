@@ -128,7 +128,7 @@ namespace DiceCombat
         DieView MakeView(DieDefinition def)
         {
             var v = tray.Add(def, false, boot.Mat(def.look));
-            v.showSym = false; v.onClick = OnDieClicked; v.Refresh();
+            v.showSym = true; v.onClick = OnDieClicked; v.Refresh();   // 数字下面写 攻 / 防 / 魔
             return v;
         }
 
