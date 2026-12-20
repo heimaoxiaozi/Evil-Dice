@@ -261,7 +261,15 @@ namespace DiceCombat
                 var t = UIKit.Label("T", row, r.text, fs, new Color(.2f, .14f, .09f), TextAnchor.MiddleLeft);
                 t.rectTransform.anchorMin = Vector2.zero; t.rectTransform.anchorMax = Vector2.one;
                 t.rectTransform.offsetMin = new Vector2(bs + 26, 0); t.rectTransform.offsetMax = new Vector2(-150, 0);
-                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
+                // 一行放不下就把字缩小，不让它折成两行压到别的条
+                t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
+                {
+                    float avail = Mathf.Max(100f, row.rect.width - (bs + 26) - (string.IsNullOrEmpty(r.num) ? 16 : 150));
+                    string plain = System.Text.RegularExpressions.Regex.Replace(r.text ?? "", "<[^>]+>", "");
+                    float units = 0; foreach (char ch in plain) units += ch < 0x2E80 ? .55f : 1f;
+                    if (units * t.fontSize > avail) t.fontSize = Mathf.Max(22, Mathf.FloorToInt(avail / Mathf.Max(1f, units)));
+                    CjkWrap.Set(t, r.text);
+                }
                 if (!string.IsNullOrEmpty(r.num))
                 {
                     var num = UIKit.Label("N", row, $"<b>{r.num}</b>", ns, numC, TextAnchor.MiddleRight);

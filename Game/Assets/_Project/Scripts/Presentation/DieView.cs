@@ -112,8 +112,9 @@ namespace DiceCombat
             if (tex != null) { _tex = tex; _baseColor = Color.white; }
 
             // 墨线描边（Resources/Shaders/DiceInk）
-            if (_inkMat == null) { var sh = Shader.Find("DiceCombat/DiceInk"); if (sh != null) { _inkMat = new Material(sh); _inkMat.SetFloat("_Width", 0.022f); } }
-            if (_inkMat != null)
+            // 墨线描边已拿掉（2026-12-20）：从斜上方看只露出一半，像坏掉。改成脚下的光圈 + 你的骰整圈金边贴图
+            if (UseInk && _inkMat == null) { var sh = Shader.Find("DiceCombat/DiceInk"); if (sh != null) { _inkMat = new Material(sh); _inkMat.SetFloat("_Width", 0.022f); } }
+            if (UseInk && _inkMat != null)
             {
                 var ink = new GameObject("Ink");
                 ink.transform.SetParent(vis.transform, false);
@@ -129,6 +130,47 @@ namespace DiceCombat
         }
         Texture2D _tex;
         static Material _inkMat, _goldInk;
+        const bool UseInk = false;
+
+        // —— 脚下的光圈：你的骰金色、敌人的骰子暗红色 ——
+        static Sprite _haloSprite;
+        SpriteRenderer _halo;
+        static Sprite HaloSprite()
+        {
+            if (_haloSprite) return _haloSprite;
+            const int N = 128; var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[N * N];
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+            {
+                float dx = (x + .5f) / N * 2 - 1, dy = (y + .5f) / N * 2 - 1, r = Mathf.Sqrt(dx * dx + dy * dy);
+                // 中间淡、边缘一圈亮、外面柔柔散开
+                float ring = Mathf.Exp(-Mathf.Pow((r - .72f) / .12f, 2));
+                float fill = Mathf.Clamp01(1 - r / .8f) * .35f;
+                float a = Mathf.Clamp01(Mathf.Max(ring, fill)) * Mathf.Clamp01((1 - r) * 6f);
+                px[y * N + x] = new Color32(255, 255, 255, (byte)(a * 255));
+            }
+            tex.SetPixels32(px); tex.Apply();
+            _haloSprite = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(.5f, .5f), N / 2f);   // 直径 2 个单位
+            return _haloSprite;
+        }
+        void LateUpdate()
+        {
+            if (!isCore && !isEnemy) return;
+            if (_halo == null)
+            {
+                var go = new GameObject("Halo");
+                _halo = go.AddComponent<SpriteRenderer>();
+                _halo.sprite = HaloSprite();
+                _halo.color = isCore ? new Color(1f, .78f, .3f, .55f) : new Color(.75f, .12f, .1f, .45f);
+                go.transform.rotation = Quaternion.Euler(90, 0, 0);
+                go.transform.localScale = Vector3.one * .95f;
+            }
+            var p = transform.position;
+            _halo.transform.position = new Vector3(p.x, .03f, p.z);
+            _halo.enabled = gameObject.activeInHierarchy && !sealedDie;
+        }
+        void OnDestroy() { if (_halo) Destroy(_halo.gameObject); }
+        void OnDisable() { if (_halo) _halo.enabled = false; }
 
         // —— d8 / d10 / d12（D:\GameResources\full_dice_set，CC0）——
         static readonly Dictionary<int, (Mesh vis, Mesh col)> _poly = new Dictionary<int, (Mesh, Mesh)>();
@@ -173,9 +215,9 @@ namespace DiceCombat
             var mc = cgo.AddComponent<MeshCollider>(); mc.sharedMesh = pm.col; mc.convex = true;
             _col = mc;
 
-            // 墨线描边
-            if (_inkMat == null) { var sh = Shader.Find("DiceCombat/DiceInk"); if (sh != null) { _inkMat = new Material(sh); _inkMat.SetFloat("_Width", 0.022f); } }
-            if (_inkMat != null)
+            // 墨线描边（已关掉，见上面）
+            if (UseInk && _inkMat == null) { var sh = Shader.Find("DiceCombat/DiceInk"); if (sh != null) { _inkMat = new Material(sh); _inkMat.SetFloat("_Width", 0.022f); } }
+            if (UseInk && _inkMat != null)
             {
                 var ink = new GameObject("Ink"); ink.transform.SetParent(vis.transform, false);
                 ink.AddComponent<MeshFilter>().sharedMesh = pm.vis;

@@ -341,7 +341,7 @@ namespace DiceCombat
                 _jokerNext = false;
                 tray.Dice[0].SetOverride(Face.Of(FaceKind.Wild));
                 ui.Float("连胜！Joker", new Color(1f, .85f, .4f), .5f, 64);
-                Note("连", "连胜：你的骰这次当 Joker（重掷它就没了）");
+                Note("连", "连胜：你的骰当 Joker（别重掷它）");
             }
             if (!first && _rerolls == 1 && _charms.Contains("lead"))   // 灌铅：第一次重掷后，点数最小那颗 +1
             {
