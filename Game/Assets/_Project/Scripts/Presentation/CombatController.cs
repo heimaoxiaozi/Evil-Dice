@@ -41,7 +41,13 @@ namespace DiceCombat
         bool _tuned, _tuning;           // 这回合用过筹码改点了吗 / 正在选要改的骰子
         int _streak; bool _jokerNext;
         bool _dazeNext;                 // 震慑：你的大骰掷到最大面，他下回合先手骰 -3
-        int _revives;                   // 恶魔的交易：这一局复活过几次（最多 2 次，20 / 40 筹码）   // 连胜：连两回合招式打中 → 下回合你的骰第一次掷当 Joker
+        int _revives;
+        int _poison; bool _dragNext;    // 中毒（剩几回合）、拖下水（下回合锁一颗普通骰）
+        readonly List<EnemyDefinition> _plan = new List<EnemyDefinition>();   // 这一局的 20 场
+        static readonly string[] ActNames = { "墓窖", "沼泽", "血祭坛", "王座" };
+        static readonly int[] ActTheme = { 0, 2, 4, 5 };   // 每一幕用哪个地板颜色
+        int Act => _enemyIdx / 5;
+        int Pos => _enemyIdx % 5;   // 0～2 普通、3 精英、4 Boss                   // 恶魔的交易：这一局复活过几次（最多 2 次，20 / 40 筹码）   // 连胜：连两回合招式打中 → 下回合你的骰第一次掷当 Joker
         const int TuneCost = 5;
         readonly List<CombatModel.Result.Row> _notes = new List<CombatModel.Result.Row>();   // 这回合发生的事（先手骰、骷髅、暴食……），显示成纸条
         readonly HashSet<string> _tips = new HashSet<string>();   // 教学弹窗：每种只弹一次
@@ -93,6 +99,7 @@ namespace DiceCombat
             if (!boot.enemies.Any(x => x.id == "witch")) boot.enemies.AddRange(EnemyDice.ExtraFloors());   // 第三到第六层
             if (!boot.specialDice.Any(x => x.displayName == "双子骰")) boot.specialDice.AddRange(SpecialDice.Extra());   // 新的 8 种特殊骰
             ui.onStatus = ShowCharms;
+            BuildPlan(null);
             _events.Clear(); _events.AddRange(Enumerable.Range(0, 6).OrderBy(_ => Random.value));
             ui.SetChips(_chips);
             // ?test=shop / ?test=event 直接看商店、事件
@@ -106,15 +113,26 @@ namespace DiceCombat
             // 测试用：网址加 ?test=boss 直接打第二层 Boss（你的骰先升到 d8）；?test=d12 你的骰直接是 d12
             string url = Application.absoluteURL ?? "";
             // ?test=floor3 … ?test=floor6 直接打第几层（你的骰按那时候大概的大小）
+            // ?test=floor1 … ?test=floor20 直接打第几场（你的骰按那时候大概的大小）；?test=boss 第一个 Boss
             int tf = 0;
-            for (int k = 1; k <= 6; k++) if (url.Contains("test=floor" + k)) tf = k;
-            if (url.Contains("test=boss")) tf = 2;
+            for (int k = 20; k >= 1; k--) if (url.Contains("test=floor" + k)) { tf = k; break; }
+            if (url.Contains("test=boss")) tf = 5;
             if (tf > 0 || url.Contains("test=d12"))
             {
-                if (tf == 0) tf = 2;
-                int to = url.Contains("test=d12") ? 12 : tf switch { 1 => 6, 2 => 8, 3 => 8, 4 => 10, 5 => 10, _ => 12 };
+                if (tf == 0) tf = 5;
+                int a = (tf - 1) / 5;
+                int to = url.Contains("test=d12") ? 12 : tf == 1 ? 6 : new[] { 8, 10, 12, 12 }[a];
                 for (int v = _core.faces.Count + 1; v <= to; v++) _core.faces.Add(Face.Num(v));
-                ShowCore(); StartFight(Mathf.Min(tf - 1, boot.enemies.Count - 1));
+                ShowCore(); StartFight(Mathf.Min(tf - 1, _plan.Count - 1));
+                return;
+            }
+            // 有存档：问要不要接着打
+            var sv = RunSave.Load();
+            if (sv != null)
+            {
+                ui.Modal("继续上一局？", $"上次打到 <b>第 {sv.idx / 5 + 1} 幕 · {ActNames[Mathf.Clamp(sv.idx / 5, 0, 3)]} 第 {sv.idx % 5 + 1}/5 场</b>\n血 {sv.hp}/{sv.maxHp} · 筹码 {sv.chips} · 护符 {sv.charms.Length} 个",
+                    ("继续", null, () => { ui.CloseModal(); Restore(sv); }),
+                    ("新的一局", "上一局的存档会删掉", () => { RunSave.Clear(); IntroPage1(); }));
                 return;
             }
             IntroPage1();
@@ -151,14 +169,16 @@ namespace DiceCombat
         void StartFight(int i)
         {
             _enemyIdx = i;
-            var e = boot.enemies[i];
+            var e = _plan[i];
+            Save();   // 每一场开打前自动存档（关掉游戏下次从这一场开始）
+            _poison = 0; _dragNext = false;
             // 背景音乐已拿掉（2026-12-20）
             _m = new CombatModel(_hp, _maxHp, e);
             _m.charms = new HashSet<string>(_charms); _m.coreSides = _core.faces.Count;
             _streak = 0; _jokerNext = false;
             _pubSnap = _pub.Select(p => p.Clone()).ToList();
             _curses = 0; _cheatPending = false;
-            var th = Themes[Mathf.Clamp(i, 0, Themes.Length - 1)];
+            var th = Themes[ActTheme[Mathf.Clamp(i / 5, 0, 3)]];
             tray.SetTheme(th.foe, th.mine);
             string extra = "";
             if (e.id == "corpse")   // 腐臭：一颗普通骰变成腐骨骰（这一场）
@@ -175,7 +195,7 @@ namespace DiceCombat
             ui.SetLog(""); ui.SetPreview(""); ui.HideReport();
             tray.Clear();
             _phase = Phase.Intro;
-            SheetModal(e, $"{e.floorName}：{e.displayName}", extra, "战斗", () => { ui.CloseModal(); sfx.Enemy(e.id, "roar"); NextTurn(); });
+            SheetModal(e, $"{e.floorName}：{e.displayName}", extra, "战斗", () => { ui.CloseModal(); sfx.Enemy(EnemyDice.SoundId(e), "roar"); NextTurn(); });
         }
 
         void NextTurn()
@@ -187,6 +207,14 @@ namespace DiceCombat
             tray.Clear();
             _phase = Phase.Busy;
             ui.SetLog(""); ui.SetPreview(""); ui.SetButtons(); ui.HideReport(); _notes.Clear(); _tuned = false; _tuning = false;
+            if (_poison > 0)   // 中毒：每回合开始扣 2 血
+            {
+                _poison--; _m.hp -= 2; _hp = _m.hp;
+                ui.Float("中毒 -2", new Color(.6f, 1f, .4f), .27f, 70); sfx.Hurt();
+                Note("毒", $"中毒：扣 2 血（还剩 {_poison} 回合）", "-2", CombatModel.Result.Kind.Take);
+                RefreshTop();
+                if (_m.hp <= 0) { Lose(); return; }
+            }
             StartCoroutine(Initiative());
         }
 
@@ -276,7 +304,7 @@ namespace DiceCombat
             RecalcEnemy();
             RefreshTop();
             var it = _m.Current;
-            if (it.kind == IntentKind.Attack && it.rank >= 1) sfx.Enemy(e.id, "roar", .6f);
+            if (it.kind == IntentKind.Attack && it.rank >= 1) sfx.Enemy(EnemyDice.SoundId(e), "roar", .6f);
         }
 
         List<int> EnemyVals(bool skipSmashed = true) => tray.Foes.Where(f => !skipSmashed || !_smash.ContainsValue(f.index)).Select(f => f.TopFace.value).ToList();
@@ -387,14 +415,16 @@ namespace DiceCombat
                     }
                 }
                 // 暴食：第 2、4 回合封印一颗普通骰
-                if (_m.enemy.trait == EnemyTrait.Gluttony && (_m.turn == 2 || _m.turn == 4) && !_m.enemyStunned)
+                bool glut = _m.enemy.trait == EnemyTrait.Gluttony && (_m.turn == 2 || _m.turn == 4) && !_m.enemyStunned;
+                bool drag = _dragNext; _dragNext = false;   // 水鬼：拖下水
+                if (glut || drag)
                 {
                     var cand = Enumerable.Range(1, tray.Dice.Count - 1).ToList();
                     int si = cand[Random.Range(0, cand.Count)];
                     _sealed.Add(si); tray.Dice[si].sealedDie = true; tray.Dice[si].Refresh();
-                    SealFx.Seal(tray.Dice[si], bite: true);   // 獠牙咬住 → 铁链锁住（咬声在特效里播）
+                    SealFx.Seal(tray.Dice[si], bite: glut);   // 獠牙咬住 → 铁链锁住（咬声在特效里播）
                     yield return new WaitForSeconds(.9f);
-                    Note("锁", $"暴食：咬住你的{tray.Dice[si].def.displayName}，这回合不能用", "", CombatModel.Result.Kind.Take);
+                    Note("锁", glut ? $"暴食：咬住你的{tray.Dice[si].def.displayName}，这回合不能用" : $"拖下水：你的{tray.Dice[si].def.displayName}被拖住，这回合不能用", "", CombatModel.Result.Kind.Take);
                 }
             }
             RefreshTop();
@@ -620,7 +650,7 @@ namespace DiceCombat
                 if (r.dealt > 0)
                 {
                     sfx.Hit(r.bigHit);
-                    if (_m.enemyHp > 0) sfx.Enemy(_m.enemy.id, "hurt", .8f);
+                    if (_m.enemyHp > 0) sfx.Enemy(EnemyDice.SoundId(_m.enemy), "hurt", .8f);
                     ui.Float($"-{r.dealt}", r.bigHit ? new Color(1f, .7f, .28f) : new Color(1f, .87f, .54f), .9f, r.bigHit ? 110 : 86);   // 砸在他的血条上
                     ui.HitPortrait();
                     ui.SlashFx(r.bigHit);
@@ -632,8 +662,8 @@ namespace DiceCombat
             {
                 if (!enemyActs || r.enemyCancelled) yield break;
                 if (intent.kind == IntentKind.Attack && !r.clashWon && foeDice.Count > 0) yield return tray.Punch(foeDice);
-                if (intent.kind == IntentKind.Attack) sfx.Enemy(_m.enemy.id, "attack");
-                else if (intent.kind == IntentKind.Buff && intent.heal > 0) sfx.Enemy(_m.enemy.id, "eat");
+                if (intent.kind == IntentKind.Attack) sfx.Enemy(EnemyDice.SoundId(_m.enemy), "attack");
+                else if (intent.kind == IntentKind.Buff && intent.heal > 0) sfx.Enemy(EnemyDice.SoundId(_m.enemy), "eat");
                 else if (intent.kind == IntentKind.Defend) sfx.Block();
                 if (r.blocked > 0) { sfx.Block(); ui.Float($"格挡 {r.blocked}", new Color(.6f, .77f, 1f), .5f, 54); }
                 if (r.taken > 0) { sfx.Hurt(); ui.ClawFx(); ui.Float($"-{r.taken}", new Color(1f, .4f, .35f), .27f, r.taken >= 10 ? 104 : 86); ui.Flash(new Color(.8f, .1f, .1f)); if (r.taken >= 10) { ui.Shake(24); UIKit.Vibrate(); } }
@@ -661,6 +691,14 @@ namespace DiceCombat
                     r.Add("咒", $"诅咒：你的{_pub[c.die].displayName}上的 {old} 变成骷髅", "", CombatModel.Result.Kind.Take, $"<b>诅咒</b>：你的{_pub[c.die].displayName}上的 {old} 变成了骷髅（她死了就解除）");
                 }
             }
+            if (enemyActs && !r.enemyCancelled && r.enemyLanded && intent.special == "poison")
+            { _poison = 3; r.Add("毒", "中毒：接下来 3 回合，每回合开始扣 2 血", "", CombatModel.Result.Kind.Take, "中毒"); }
+            if (enemyActs && !r.enemyCancelled && intent.special == "drain" && r.taken > 0)
+            { _m.enemyHp = Mathf.Min(_m.enemy.maxHp, _m.enemyHp + r.taken); r.Add("吸", $"吸血：它回了 {r.taken} 血", $"+{r.taken}", CombatModel.Result.Kind.Buff, "吸血"); }
+            if (enemyActs && !r.enemyCancelled && r.enemyLanded && intent.special == "drag")
+            { _dragNext = true; r.Add("拖", "拖下水：下回合锁住你一颗普通骰", "", CombatModel.Result.Kind.Take, "拖下水"); }
+            if (enemyActs && !r.enemyCancelled && r.enemyLanded && intent.special == "chips" && _chips > 0)
+            { int lost = Mathf.Min(5, _chips); Chips(-lost); r.Add("金", "吞金：它偷走你的筹码", $"-{lost}", CombatModel.Result.Kind.Take, "吞金"); }
             if (enemyActs && !r.enemyCancelled && r.enemyLanded && intent.special == "cheat")
             {
                 _cheatPending = true;
@@ -678,7 +716,7 @@ namespace DiceCombat
             RefreshTop();
             _hp = _m.hp;
             if (_m.hp <= 0) { yield return new WaitForSeconds(.6f); Lose(); yield break; }
-            if (_m.enemyHp <= 0) { sfx.Enemy(_m.enemy.id, "die"); sfx.Play("kill", .8f); ui.Narrate(Pick(NarrKill)); yield return new WaitForSeconds(.8f); Win(); yield break; }
+            if (_m.enemyHp <= 0) { sfx.Enemy(EnemyDice.SoundId(_m.enemy), "die"); sfx.Play("kill", .8f); ui.Narrate(Pick(NarrKill)); yield return new WaitForSeconds(.8f); Win(); yield break; }
             if (r.taken >= 8 && !r.perfect) ui.Narrate(_m.hp <= _maxHp * .3f ? Pick(NarrLow) : Pick(NarrHurt));
             _phase = Phase.Result;
             ui.SetButtons(("下一回合", null, true, NextTurn));
@@ -687,7 +725,7 @@ namespace DiceCombat
         // —— 一场结束 ——
         void Lose()
         {
-            System.Action restart = () => UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+            System.Action restart = () => { RunSave.Clear(); UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex); };
             // 恶魔的交易：用筹码复活，回一半血，这一场继续（一局最多 2 次：20、40 筹码）
             if (_revives < 2)
             {
@@ -727,20 +765,113 @@ namespace DiceCombat
             RestorePub();
             _hp = Mathf.Min(_maxHp, _m.hp + 10);
             ui.SetPlayer(_hp, _maxHp);
-            if (_enemyIdx >= boot.enemies.Count - 1)
+            if (_enemyIdx >= _plan.Count - 1)
             {
-                ui.Modal("你赢了整场赌局", "恶魔赌徒的金骰滚下王座，碎成粉末。\n六层都打穿了。\n\n请告诉 Claude：哪一层太难、哪一层太简单、哪个怪的招最讨厌。",
+                RunSave.Clear();
+                ui.Modal("你赢了整场赌局", "恶魔赌徒的金骰滚下王座，碎成粉末。\n四幕、二十场，全部打穿了。\n\n请告诉 Claude：哪一场太难、哪一场太简单、哪个怪的招最讨厌。",
                     ("再玩一次", null, () => UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex)));
                 return;
             }
-            bool boss = _enemyIdx == 1 || _enemyIdx == 3;   // 第 2、4 层是 Boss：你的骰升阶 + 营火 + 商店
-            int gain = (boss ? 25 : 12) + (_charms.Contains("miser") ? 6 : 0);
+            bool boss = Pos == 4, elite = Pos == 3;
+            if (boss) { _hp = _maxHp; ui.SetPlayer(_hp, _maxHp); }   // 打完一幕回满血
+            int gain = (boss ? 30 : elite ? 20 : 12) + (_charms.Contains("miser") ? 6 : 0);
             _chips += gain; ui.SetChips(_chips);
+            int nextAct = Act + 1;
             System.Action toNext = () => StartFight(_enemyIdx + 1);
-            System.Action after = boss ? (System.Action)(() => Camp(() => Shop(toNext))) : () => NextEvent(toNext);
-            System.Action loot = () => PickSpecialDie("战利品", lifted + $"你回了 10 点血（现在 {_hp}/{_maxHp}，血会带到下一层），拿到 {gain} 筹码。\n从它身上找到一颗骰子，可以换掉一颗普通骰：", after);
-            System.Action loot2 = boss ? (System.Action)(() => PickCharm("Boss 掉了护符", 3, loot)) : loot;   // Boss 一定掉护符（三选一）
-            if (boss || _enemyIdx == 0) UpgradeCore(loot2); else loot2();   // 打赢第 1 层也升一阶：打第一个王时是 d8，不是 d6
+            System.Action after = boss ? (System.Action)(() => ActIntro(nextAct, toNext)) : () => Door(Pos, toNext);
+            string healText = boss ? $"这一幕打完了，血回满（{_hp}/{_maxHp}）" : $"你回了 10 点血（现在 {_hp}/{_maxHp}，血会带到下一场）";
+            System.Action loot = () => PickSpecialDie("战利品", lifted + $"{healText}，拿到 {gain} 筹码。\n从它身上找到一颗骰子，可以换掉一颗普通骰：", after, 2);
+            System.Action loot2 = (boss || elite) ? (System.Action)(() => PickCharm(boss ? "Boss 掉了护符" : "精英掉了护符", 3, loot)) : loot;   // 精英、Boss 一定掉护符（三选一）
+            if (boss || _enemyIdx == 0) UpgradeCore(loot2); else loot2();   // 打赢第 1 场和每个 Boss：你的骰可以升阶
+        }
+
+        // —— 二选一的门：每场普通战、精英战之后 ——
+        void Door(int pos, System.Action next)
+        {
+            (string, string, System.Action) ev = ("事件", "随机遇到一件事（可能好、可能坏）", () => NextEvent(next));
+            (string, string, System.Action) shop = ("黑市", $"用筹码买东西（你有 {_chips}）", () => Shop(next));
+            (string, string, System.Action) camp = ("营火", $"回血、升阶、刻面或换面（现在 {_hp}/{_maxHp}）", () => Camp(next));
+            var pair = pos switch { 0 => (ev, shop), 1 => (camp, ev), 2 => (shop, ev), _ => (camp, shop) };
+            ui.Modal("前面有两扇门", pos == 3 ? "下一场是这一幕的 Boss。先选一扇门：" : "选一扇走进去：", pair.Item1, pair.Item2);
+        }
+
+        // —— 新的一幕 ——
+        void ActIntro(int act, System.Action next)
+        {
+            string[] lines =
+            {
+                "",
+                "墓窖的尽头是一片沼泽。空气里都是腐烂的味道，水里有东西在动。\n这一幕的怪会<b>诅咒</b>你的骰子、让你<b>中毒</b>。",
+                "沼泽后面是一座血祭坛。这里的东西靠吸血活着。\n这一幕的怪会<b>吸你的血</b>，打它们也要付出代价。",
+                "最后是恶魔的赌场。骰子是他们的，规则也是他们的。\n这一幕的怪会<b>出千</b>、偷你的<b>筹码</b>。",
+            };
+            ui.Modal($"第 {act + 1} 幕 · {ActNames[Mathf.Clamp(act, 0, 3)]}", lines[Mathf.Clamp(act, 0, 3)], ("前进", null, () => { ui.CloseModal(); next(); }));
+        }
+
+        // —— 这一局的 20 场 ——
+        EnemyDefinition EnemyFor(string id)
+        {
+            if (EnemySpecs.All.TryGetValue(id, out var sp)) return EnemySpecs.Make(sp);
+            return boot.enemies.First(x => x.id == id);
+        }
+        void BuildPlan(string[] ids)
+        {
+            if (ids == null)
+            {
+                var acts = new[]
+                {
+                    (new[] { "archer", "rats" }, "keeper", "exec"),
+                    (new[] { "witch", "toad", "drowned" }, "priest", "corpse"),
+                    (new[] { "bats", "acolyte", "flagellant" }, "nun", "knight"),
+                    (new[] { "golem", "bouncer", "fiend" }, "dealer", "gambler"),
+                };
+                var list = new List<string>();
+                for (int a = 0; a < 4; a++)
+                {
+                    var normals = acts[a].Item1.OrderBy(_ => Random.value).ToList();
+                    if (a == 0) normals.Insert(0, "ghoul");   // 第一场固定是食尸鬼（教学）
+                    list.AddRange(normals.Take(3)); list.Add(acts[a].Item2); list.Add(acts[a].Item3);
+                }
+                ids = list.ToArray();
+            }
+            _plan.Clear();
+            for (int k = 0; k < ids.Length; k++)
+            {
+                var e = EnemyFor(ids[k]);
+                int a = k / 5, p = k % 5;
+                e.floorName = $"第{a + 1}幕 · {ActNames[a]} " + (p == 4 ? "Boss" : p == 3 ? "精英" : $"{p + 1}/5");
+                _plan.Add(e);
+            }
+        }
+
+        // —— 自动存档 ——
+        void Save()
+        {
+            if ((Application.absoluteURL ?? "").Contains("test=")) return;   // 测试网址不存档，免得盖掉真正的进度
+            var sv = new RunSave
+            {
+                plan = _plan.Select(e => e.id).ToArray(), idx = _enemyIdx, hp = _hp, maxHp = _maxHp, chips = _chips, revives = _revives,
+                core = RunSave.Enc(_core.faces), charms = _charms.ToArray(), events = _events.ToArray(),
+                pubName = _pub.Select(d => d.displayName).ToArray(), pubLook = _pub.Select(d => (int)d.look).ToArray(), pubFaces = _pub.Select(d => RunSave.Enc(d.faces)).ToArray(),
+            };
+            sv.Write();
+        }
+        void Restore(RunSave sv)
+        {
+            BuildPlan(sv.plan);
+            _hp = sv.hp; _maxHp = sv.maxHp; _chips = sv.chips; _revives = sv.revives;
+            _core.faces = RunSave.Dec(sv.core);
+            _charms.Clear(); _charms.AddRange(sv.charms);
+            _events.Clear(); _events.AddRange(sv.events);
+            _pub.Clear();
+            for (int k = 0; k < sv.pubName.Length; k++)
+            {
+                var src = boot.specialDice.FirstOrDefault(d => d.displayName == sv.pubName[k]) ?? boot.publicDie;
+                var d = src.Clone(); d.displayName = sv.pubName[k]; d.look = (DieLook)sv.pubLook[k]; d.faces = RunSave.Dec(sv.pubFaces[k]);
+                _pub.Add(d);
+            }
+            ui.SetPlayer(_hp, _maxHp); RefreshStatus(); ShowCore();
+            StartFight(Mathf.Clamp(sv.idx, 0, _plan.Count - 1));
         }
 
         /// 营火：三选一
@@ -895,7 +1026,7 @@ namespace DiceCombat
 
         void NextEvent(System.Action next)
         {
-            if (_events.Count == 0) { next(); return; }
+            if (_events.Count == 0) _events.AddRange(Enumerable.Range(0, 6).OrderBy(_ => Random.value));   // 6 个都碰过了就重新洗牌
             int ev = _events[0]; _events.RemoveAt(0);
             tray.Clear();
             System.Action leave = () => { ui.CloseModal(); next(); };
@@ -1090,7 +1221,7 @@ namespace DiceCombat
         void ShowRules()
         {
             ui.Modal("规则", "一回合：掷先手骰（大的赢，平手算你；赢的人选抢攻或观望）→ 后手的人看着对方的骰子再掷 → 掷 3 颗（你的骰 + 2 普通骰）→ 选骰重掷（最多 2 次，第 2 次掉 2 血）→ 点骰子分成「盾」「砸骰」和「招式」→ 出招\n\n" +
-                "抢攻（先手）：伤害 +2，先打出去；先手打死或击倒他，他这回合就出不了手，但看不到他的招。\n观望：让对方先掷。\n后手：看得到他掷了什么，还能<b>砸骰</b>——用一颗点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。小骰子砸不碎大骰子（d6 砸不动 d12）。\n\n血量：会带到下一层，每打赢一层回 10 血。「血」面出招时朝上回 3 血。\n筹码：普通层赢了 12、Boss 25。第 1、3、5 层之后有随机事件，营火之后有黑市骰贩。\n你的骰：打赢第 1 层和 Boss（第 2、4 层）升一阶 d6 → d8 → d10 → d12，点数更大，但比较难凑招式。\n营火（第 2、4 层之后）：回 15 血 / 你的骰升一阶 / 刻一面，三选一。\n\n" +
+                "抢攻（先手）：伤害 +2，先打出去；先手打死或击倒他，他这回合就出不了手，但看不到他的招。\n观望：让对方先掷。\n后手：看得到他掷了什么，还能<b>砸骰</b>——用一颗点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。小骰子砸不碎大骰子（d6 砸不动 d12）。\n\n一局：4 幕 × 5 场（3 场普通 → 精英 → Boss），一共 20 场。每打完一场自动存档。\n血量：会带到下一场，每打赢一场回 10 血；打完一幕（打赢 Boss）回满血。「血」面出招时朝上回 3 血。\n筹码：普通 12、精英 20、Boss 30。每场普通战和精英战之后有两扇门二选一：事件、黑市、营火。\n精英和 Boss 一定掉护符。\n你的骰：打赢第 1 场和每个 Boss 可以升一阶（也可以不升，最大血 +5） d6 → d8 → d10 → d12，点数更大，但比较难凑招式。\n营火：回 15 血 / 你的骰升一阶 / 刻一面 / 换面，四选一。\n大骰子（d8 以上）：凑招式时 7 以上可以减 6 来算（10 当 4）；掷到最大面会震慑他，下回合他先手骰 -3。\n\n" +
                 "他的招式表和特质：点上面的立绘查看。\n护符和筹码：点右上角「护符 · 筹码」那一行。\n改点：出招前花 5 筹码把一颗骰子 ±1（一回合一次）。\n连胜：连续两回合招式打中，下回合你的骰第一次掷当 Joker。\n倒下时：恶魔的交易，付 20 筹码复活（第二次 40），回一半血继续打，一局最多两次。\n大骰专属（你的骰 7 点以上）：重锤＝你的骰 + 普通骰对子 ×2；巨人一击＝掷到最大面，散点 ×2。\n\n" +
                 "散点：普通攻击，伤害 = 最大一颗（怪物的 +2、+1 是它们自己的特质）\n对子：重击，对子点数 ×2，无视护甲\n顺子：连续的点数，连击 3 下（7-8-9 也算）\n豹子：处决，总点数 ×1.5，击倒一回合\n\n" +
                 "盾：点数 = 挡掉的伤害，但不能组招式\n完美格挡：盾刚好等于他的伤害 → 下回合你的骰 +1\n拼招：只有你<b>后手</b>（看得到他的骰子）、又不拿盾时才会拼招：等级高的赢，同级比伤害，输的被打断。你先手时不拼招，你的招式先打出去\n\n" +

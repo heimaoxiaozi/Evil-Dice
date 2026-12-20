@@ -8,21 +8,21 @@ namespace DiceCombat
     public static class EnemyDice
     {
         /// 每回合掷几颗。恶魔赌徒血量低于一半时「加注」多掷一颗。
-        public static int Count(EnemyDefinition e, int hp = int.MaxValue) => e.id switch
+        public static int Count(EnemyDefinition e, int hp = int.MaxValue) => EnemySpecs.TryGet(e, out var sp) ? sp.count : e.id switch
         {
             "exec" => 2, "witch" => 3, "corpse" => 2, "knight" => 3,
             "gambler" => hp * 2 < e.maxHp ? 3 : 2,
             _ => e.diceCount > 0 ? e.diceCount : 2,
         };
-        public static DieLook Look(EnemyDefinition e) => e.id switch
+        public static DieLook Look(EnemyDefinition e) => EnemySpecs.TryGet(e, out var sp) ? sp.look : e.id switch
         {
             "exec" => DieLook.Iron, "ghoul" => DieLook.Rot, "witch" => DieLook.Bone, "corpse" => DieLook.Rot,
             "knight" => DieLook.Blood, "gambler" => DieLook.Core, _ => e.diceLook,
         };
-        public static int InitBonus(EnemyDefinition e) => e.id == "gambler" ? 2 : e.initiativeBonus != 0 ? e.initiativeBonus : (e.id == "exec" ? 1 : 0);
+        public static int InitBonus(EnemyDefinition e) => EnemySpecs.TryGet(e, out var sp) ? sp.init : e.id == "gambler" ? 2 : e.initiativeBonus != 0 ? e.initiativeBonus : (e.id == "exec" ? 1 : 0);
 
         /// 敌人骰子是几面骰（越后面越大）。
-        public static int Sides(EnemyDefinition e) => e.id switch { "exec" => 12, "witch" => 8, "corpse" => 10, "knight" => 10, "gambler" => 20, _ => 6 };
+        public static int Sides(EnemyDefinition e) => EnemySpecs.TryGet(e, out var sp) ? sp.sides : e.id switch { "exec" => 12, "witch" => 8, "corpse" => 10, "knight" => 10, "gambler" => 20, _ => 6 };
 
         static readonly Dictionary<string, string> DieNames = new Dictionary<string, string>
         { { "exec", "铁骰 d12" }, { "witch", "骨骰 d8" }, { "corpse", "腐骨骰 d10" }, { "knight", "血骰 d10" }, { "gambler", "金骰 d20" } };
@@ -40,9 +40,9 @@ namespace DiceCombat
             return new List<EnemyDefinition>
             {
                 E("witch", "尸巫", "第三层 · 沼泽", 40, 0, new Color(.35f, .55f, .35f)),
-                E("corpse", "巨型腐尸", "第四层 · 地牢", 55, 2, new Color(.5f, .52f, .4f)),
-                E("knight", "堕落骑士", "第五层 · 血祭坛", 60, 3, new Color(.7f, .2f, .2f)),
-                E("gambler", "恶魔赌徒", "第六层 · 王座", 90, 0, new Color(.75f, .6f, .25f)),
+                E("corpse", "巨型腐尸", "第四层 · 地牢", 70, 2, new Color(.5f, .52f, .4f)),
+                E("knight", "堕落骑士", "第五层 · 血祭坛", 85, 3, new Color(.7f, .2f, .2f)),
+                E("gambler", "恶魔赌徒", "第六层 · 王座", 120, 0, new Color(.75f, .6f, .25f)),
             };
         }
 
@@ -55,12 +55,14 @@ namespace DiceCombat
             var nums = new int[Sides(e)]; for (int i = 0; i < nums.Length; i++) nums[i] = i + 1;
             d.faces = Face.Numbers(nums);
             if (DieNames.TryGetValue(e.id, out var dn)) d.displayName = dn;
+            if (EnemySpecs.TryGet(e, out var sp)) d.displayName = sp.dieName;
             return d;
         }
 
         /// 用剩下（没被砸碎）的点数决定招式。
         public static IntentDef Decide(EnemyDefinition e, IList<int> vals)
         {
+            if (EnemySpecs.TryGet(e, out var spec)) return EnemySpecs.Decide(spec, vals);
             if (vals == null || vals.Count == 0)
                 return new IntentDef { name = "手足无措", kind = IntentKind.Buff, armor = 0, heal = 0 };
             var v = vals.OrderBy(x => x).ToList();
@@ -122,6 +124,7 @@ namespace DiceCombat
         /// 顶部一行：特质名字 + 提示可以点立绘。
         public static string TraitShort(EnemyDefinition e)
         {
+            if (EnemySpecs.TryGet(e, out var spec)) return "点立绘看招式表";
             if (e.id == "ghoul") return "特质：利爪 · 暴食　（点立绘看它的招式表）";
             if (e.id == "exec") return "特质：铁律 · 老练　（点立绘看他的招式表）";
             if (e.id == "witch") return "特质：死灵契约　（点立绘看她的招式表）";
@@ -132,7 +135,7 @@ namespace DiceCombat
         }
 
         /// 开战弹窗 / 点立绘时看到的完整资料：介绍 + 招式表 + 特质。
-        public static string Sheet(EnemyDefinition e) => SheetBody(e) + "\n·\u00A0" + Stance(e);
+        public static string Sheet(EnemyDefinition e) => EnemySpecs.TryGet(e, out var sp) ? EnemySpecs.Sheet(sp) : SheetBody(e) + "\n·\u00A0" + Stance(e);
         static string SheetBody(EnemyDefinition e)
         {
             const string H = "<color=#e0b060><b>", E = "</b></color>";
@@ -147,7 +150,7 @@ namespace DiceCombat
                 "·\u00A0<b>利爪</b>：散点攻击 +2（这是它的能力，你的散点没有）\n" +
                 "·\u00A0<b>暴食</b>：第 2、4 回合开始时咬住你一颗普通骰，那一回合不能用";
             if (e.id == "exec") return
-                "戴铁面的刽子手，第二层的Boss。他只掷两颗骰子，但每颗都是 12 面的大铁骰。\n\n" +
+                "戴铁面的刽子手，第一幕的 Boss。他只掷两颗骰子，但每颗都是 12 面的大铁骰。\n\n" +
                 H + "他的骰子" + E + "：铁骰 d12 × 2（1～12）\n" +
                 "你的骰子比 d12 小的话，砸不碎他的骰子。\n\n" +
                 H + "招式表" + E + "（掷出什么就出什么招）\n" +
@@ -168,7 +171,7 @@ namespace DiceCombat
                 H + "特质" + E + "\n" +
                 "·\u00A0<b>死灵契约</b>：诅咒只在这一场有效，她倒下时解除（最多诅咒 2 面）";
             if (e.id == "corpse") return
-                "被铁链拴在地牢里的巨大腐尸，第四层的Boss。\n\n" +
+                "被铁链拴在地牢里的巨大腐尸，第二幕的 Boss。\n\n" +
                 H + "它的骰子" + E + "：腐骨骰 d10 × 2（1～10）\n\n" +
                 H + "招式表" + E + "（掷出什么就出什么招）\n" +
                 "·\u00A0对子 → <b>压碎</b>：对子点数 ×3\n" +
@@ -178,7 +181,7 @@ namespace DiceCombat
                 "·\u00A0<b>腐臭</b>：开场把你一颗普通骰变成「腐骨骰 1 1 2 2 3 3」，这一场有效\n" +
                 "·\u00A0护甲 2";
             if (e.id == "knight") return
-                "在血祭坛前跪了一百年的骑士。你越贪心，他越强。\n\n" +
+                "在血祭坛前跪了一百年的骑士，第三幕的 Boss。你越贪心，他越强。\n\n" +
                 H + "他的骰子" + E + "：血骰 d10 × 3（1～10）\n\n" +
                 H + "招式表" + E + "（掷出什么就出什么招）\n" +
                 "·\u00A0对子 → <b>斩首</b>：对子点数 ×2 + 3\n" +
@@ -203,6 +206,8 @@ namespace DiceCombat
 
         /// 旧接口：一行招式表。
         public static string Table(EnemyDefinition e) => Sheet(e);
+        /// 音效用哪一只的（新怪借用旧怪的叫声）
+        public static string SoundId(EnemyDefinition e) => EnemySpecs.TryGet(e, out var sp) ? sp.soundAs : e.id;
 
         // 招式表每一行配一个例子：掷出这几个点数就是这一招（玩家一看骰面就懂）
         static readonly Dictionary<string, int[][]> Examples = new Dictionary<string, int[][]>
@@ -225,6 +230,7 @@ namespace DiceCombat
             string head = s.Substring(0, a).TrimEnd('\n'), tail = s.Substring(b);
             var lines = s.Substring(a, b - a).Split('\n');
             Examples.TryGetValue(e.id, out var ex);
+            if (EnemySpecs.TryGet(e, out var spx)) ex = EnemySpecs.Examples(spx);
             int k = 0;
             foreach (var l in lines)
             {
@@ -237,7 +243,9 @@ namespace DiceCombat
         }
 
         /// 他赢了先手骰时：抢攻（先出手，伤害 +2，你看得到他的招）还是观望（你先出招，看不到他的招）
-        public static bool Rushes(EnemyDefinition e, int hp) => e.id switch
+        public static bool Rushes(EnemyDefinition e, int hp) => EnemySpecs.TryGet(e, out var sp)
+            ? (sp.stance == 0 || (sp.stance == 2 && hp * 2 >= e.maxHp))
+            : e.id switch
         {
             "exec" => false, "knight" => false,
             "gambler" => hp * 2 >= e.maxHp,

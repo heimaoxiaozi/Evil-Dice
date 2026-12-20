@@ -185,7 +185,7 @@ namespace DiceCombat
             var pic = e.portrait;
             if (pic == null)   // 还没有正式立绘：用 Resources/Portraits/<id> 的剪影
             {
-                var tex = Resources.Load<Texture2D>("Portraits/" + e.id);
+                var tex = Resources.Load<Texture2D>("Portraits/" + e.id);   // 每只怪都有自己的剪影
                 if (tex != null) pic = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), 100);
             }
             if (pic) { _portrait.sprite = pic; _portrait.type = Image.Type.Simple; _portrait.preserveAspect = true; _portrait.color = Color.white; _portraitHolder.text = ""; _portraitBg.color = new Color(e.tint.r * .3f + .12f, e.tint.g * .3f + .1f, e.tint.b * .3f + .07f, 1f); }
