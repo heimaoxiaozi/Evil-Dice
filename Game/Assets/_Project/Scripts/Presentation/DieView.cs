@@ -260,7 +260,7 @@ namespace DiceCombat
         public static Sprite Icon(FaceKind k)
         {
             if (_iconCache.TryGetValue(k, out var s)) return s;
-            string n = k switch { FaceKind.Skull => "skull", FaceKind.Boom => "boom", FaceKind.Eye => "eye", FaceKind.Wild => "wild", FaceKind.Thorn => "thorn", _ => null };
+            string n = k switch { FaceKind.Skull => "skull", FaceKind.Boom => "boom", FaceKind.Eye => "eye", FaceKind.Wild => "wild", FaceKind.Thorn => "thorn", FaceKind.Blood => "blood", _ => null };
             var tex = n == null ? null : Resources.Load<Texture2D>("Icons/" + n);
             s = tex == null ? null : Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), tex.width / 0.72f);
             _iconCache[k] = s;

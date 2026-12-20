@@ -477,7 +477,18 @@ namespace DiceCombat
             var faces = Faces();
             var intent = _m.Current;
             bool enemyActs = !_m.enemyStunned;
+            // 「血」面：出招时朝上（没被锁住），每面回 3 血
+            int bloods = Enumerable.Range(0, faces.Count).Count(i => faces[i].kind == FaceKind.Blood && !Unusable().Contains(i));
+            if (bloods > 0)
+            {
+                int heal = Mathf.Min(_maxHp - _m.hp, 3 * bloods);
+                _m.hp += heal;
+                ui.Float($"+{heal}", new Color(.5f, 1f, .55f), .27f, 80);
+                sfx.Perfect();
+                RefreshTop();
+            }
             var r = _m.Resolve(faces, _block, Unusable());
+            if (bloods > 0) r.rows.Insert(0, new CombatModel.Result.Row { icon = "血", text = $"血面 × {bloods}：回血", num = $"+{3 * bloods}", kind = CombatModel.Result.Kind.Note });
 
             var atkDice = AttackIdx().Select(i => tray.Dice[i]).ToList();
             var foeDice = tray.Foes.Where(f => f && f.gameObject.activeSelf).ToList();
@@ -567,7 +578,7 @@ namespace DiceCombat
             sfx.Win();
             string lifted = _curses > 0 ? "她倒下了，诅咒跟着解除，你的骰子变回原样。\n" : _m.enemy.id == "corpse" ? "腐臭散了，你的骰子变回原样。\n" : "";
             RestorePub();
-            _hp = Mathf.Min(_maxHp, _m.hp + 6);
+            _hp = Mathf.Min(_maxHp, _m.hp + 10);
             ui.SetPlayer(_hp, _maxHp);
             if (_enemyIdx >= boot.enemies.Count - 1)
             {
@@ -580,8 +591,8 @@ namespace DiceCombat
             _chips += gain; ui.SetChips(_chips);
             System.Action toNext = () => StartFight(_enemyIdx + 1);
             System.Action after = boss ? (System.Action)(() => Camp(() => Shop(toNext))) : () => NextEvent(toNext);
-            System.Action loot = () => PickSpecialDie("战利品", lifted + $"你回了 6 点血（现在 {_hp}/{_maxHp}，血会带到下一层），拿到 {gain} 筹码。\n从它身上找到一颗骰子，可以换掉一颗普通骰：", after);
-            if (boss) UpgradeCore(loot); else loot();
+            System.Action loot = () => PickSpecialDie("战利品", lifted + $"你回了 10 点血（现在 {_hp}/{_maxHp}，血会带到下一层），拿到 {gain} 筹码。\n从它身上找到一颗骰子，可以换掉一颗普通骰：", after);
+            if (boss || _enemyIdx == 0) UpgradeCore(loot); else loot();   // 打赢第 1 层也升一阶：打第一个王时是 d8，不是 d6
         }
 
         /// 营火：三选一
@@ -760,7 +771,7 @@ namespace DiceCombat
             ui.Modal("骰匠的遗骸", "一具握着刻刀的骸骨。刀还很利。\n\n让它在你的骰上随便刻一刀：随机一面变成随机特殊面（可能是好东西，也可能是骷髅）。",
                 ("让它刻", "免费，但完全随机", () =>
                 {
-                    var pool = new[] { FaceKind.Boom, FaceKind.Eye, FaceKind.Wild, FaceKind.Thorn, FaceKind.Skull };
+                    var pool = new[] { FaceKind.Boom, FaceKind.Eye, FaceKind.Wild, FaceKind.Thorn, FaceKind.Blood, FaceKind.Skull };
                     var k = pool[Random.Range(0, pool.Length)];
                     int i = Random.Range(0, _core.faces.Count);
                     var before = new List<Face>(_core.faces);
@@ -793,7 +804,7 @@ namespace DiceCombat
         void Engrave(System.Action next, System.Action onEngraved = null)
         {
             _onEngraved = onEngraved;
-            var pool = new List<FaceKind> { FaceKind.Boom, FaceKind.Eye, FaceKind.Wild, FaceKind.Thorn, FaceKind.Skull };
+            var pool = new List<FaceKind> { FaceKind.Boom, FaceKind.Eye, FaceKind.Wild, FaceKind.Thorn, FaceKind.Blood, FaceKind.Skull };
             var picks = pool.OrderBy(_ => Random.value).Take(3).ToList();
             var choices = picks.Select(k => ($"「{Face.Of(k).Label}」{Face.Name(k)}", Face.Desc(k), (System.Action)(() => ChooseSlot(k, next)))).ToList();
             choices.Add(("刻成数字", "把一面改成你想要的点数（例如多刻一个 6，更容易凑 6-6）", () => ChooseNumber(next)));
@@ -840,12 +851,12 @@ namespace DiceCombat
         void ShowRules()
         {
             ui.Modal("规则", "一回合：掷先手骰（大的先出手，平手算你）→ 后手的人看着对方的骰子再掷 → 掷 3 颗（你的骰 + 2 普通骰）→ 选骰重掷（最多 2 次，第 2 次掉 2 血）→ 点骰子分成「盾」「砸骰」和「招式」→ 出招\n\n" +
-                "先手：伤害先打出去；先手打死或击倒他，他这回合就出不了手。\n后手：看得到他掷了什么，还能<b>砸骰</b>——用一颗点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。小骰子砸不碎大骰子（d6 砸不动 d12）。\n\n血量：会带到下一层，每打赢一层回 6 血。\n筹码：普通层赢了 12、Boss 25。第 1、3、5 层之后有随机事件，营火之后有黑市骰贩。\n你的骰：打赢 Boss（第 2、4 层）升一阶 d6 → d8 → d10 → d12，点数更大，但比较难凑招式。\n营火（第 2、4 层之后）：回 15 血 / 你的骰升一阶 / 刻一面，三选一。\n\n" +
+                "先手：伤害先打出去；先手打死或击倒他，他这回合就出不了手。\n后手：看得到他掷了什么，还能<b>砸骰</b>——用一颗点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。小骰子砸不碎大骰子（d6 砸不动 d12）。\n\n血量：会带到下一层，每打赢一层回 10 血。「血」面出招时朝上回 3 血。\n筹码：普通层赢了 12、Boss 25。第 1、3、5 层之后有随机事件，营火之后有黑市骰贩。\n你的骰：打赢第 1 层和 Boss（第 2、4 层）升一阶 d6 → d8 → d10 → d12，点数更大，但比较难凑招式。\n营火（第 2、4 层之后）：回 15 血 / 你的骰升一阶 / 刻一面，三选一。\n\n" +
                 "他的招式表和特质：点上面的立绘查看。\n\n" +
                 "散点：普通攻击，伤害 = 最大一颗（怪物的 +2、+1 是它们自己的特质）\n对子：重击，对子点数 ×2，无视护甲\n顺子：连续的点数，连击 3 下（7-8-9 也算）\n豹子：处决，总点数 ×1.5，击倒一回合\n\n" +
                 "盾：点数 = 挡掉的伤害，但不能组招式\n完美格挡：盾刚好等于他的伤害 → 下回合你的骰 +1\n拼招：只有你<b>后手</b>（看得到他的骰子）、又不拿盾时才会拼招：等级高的赢，同级比伤害，输的被打断。你先手时不拼招，你的招式先打出去\n\n" +
                 "特殊招式：1-2-3 起手式（下回合多一颗）· 4-5-6 天顺（4+5+12）· 1-1-1 蛇眼（挡下并反弹 10）· 6-6-6 魔王（54，不会被打断）· 两颗骷髅 献祭（自伤 6，敌人 12 真伤）\n\n" +
-                "特殊面：" + string.Join("；", new[] { FaceKind.Skull, FaceKind.Boom, FaceKind.Eye, FaceKind.Wild, FaceKind.Thorn }.Select(k => $"「{Face.Of(k).Label}」{Face.Name(k)}：{Face.Desc(k)}")),
+                "特殊面：" + string.Join("；", new[] { FaceKind.Skull, FaceKind.Boom, FaceKind.Eye, FaceKind.Wild, FaceKind.Thorn, FaceKind.Blood }.Select(k => $"「{Face.Of(k).Label}」{Face.Name(k)}：{Face.Desc(k)}")),
                 ("知道了", null, () => ui.CloseModal()));
         }
     }

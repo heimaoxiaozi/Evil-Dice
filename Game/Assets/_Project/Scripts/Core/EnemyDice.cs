@@ -75,10 +75,10 @@ namespace DiceCombat
             if (e.id == "exec")   // 2 颗 d12：点数大、骰子少
             {
                 bool adj = v.Count == 2 && v[1] - v[0] == 1;
-                if (pair) return new IntentDef { name = "处刑", kind = IntentKind.Attack, rank = 3, damage = pairVal * 2 + 4, hits = 1, fixedValue = true, formula = P(pairVal, 4) };
+                if (pair) return new IntentDef { name = "处刑", kind = IntentKind.Attack, rank = 3, damage = pairVal * 2 + 2, hits = 1, fixedValue = true, formula = P(pairVal, 2) };
                 if (adj) return new IntentDef { name = "横扫", kind = IntentKind.Attack, rank = 2, damage = 4, hits = 3, formula = $"相邻 {v[0]}-{v[1]} → 4 × 3 下" };
                 if (sum <= 8) return new IntentDef { name = "举盾", kind = IntentKind.Defend, armor = 8, formula = $"点数和 {sum} ≤ 8 → 护甲 +8" };
-                return new IntentDef { name = "劈砍", kind = IntentKind.Attack, rank = 0, damage = max + 1, hits = 1, formula = $"最大 {max} + 1（巨斧）= {max + 1}" };
+                return new IntentDef { name = "劈砍", kind = IntentKind.Attack, rank = 0, damage = max, hits = 1, formula = $"最大 {max}" };
             }
             bool adjacent = false; for (int i = 1; i < v.Count; i++) if (v[i] - v[i - 1] == 1) adjacent = true;
             bool close = false; for (int i = 1; i < v.Count; i++) if (v[i] - v[i - 1] <= 2) close = true;
@@ -123,7 +123,7 @@ namespace DiceCombat
         public static string TraitShort(EnemyDefinition e)
         {
             if (e.id == "ghoul") return "特质：利爪 · 暴食　（点立绘看它的招式表）";
-            if (e.id == "exec") return "特质：巨斧 · 铁律 · 老练　（点立绘看他的招式表）";
+            if (e.id == "exec") return "特质：铁律 · 老练　（点立绘看他的招式表）";
             if (e.id == "witch") return "特质：死灵契约　（点立绘看她的招式表）";
             if (e.id == "corpse") return "特质：腐臭　（点立绘看它的招式表）";
             if (e.id == "knight") return "特质：嗜血　（点立绘看他的招式表）";
@@ -150,12 +150,11 @@ namespace DiceCombat
                 H + "他的骰子" + E + "：铁骰 d12 × 2（1～12）\n" +
                 "你的骰子比 d12 小的话，砸不碎他的骰子。\n\n" +
                 H + "招式表" + E + "（掷出什么就出什么招）\n" +
-                "·\u00A0对子 → <b>处刑</b>：对子点数 ×2 + 4\n" +
+                "·\u00A0对子 → <b>处刑</b>：对子点数 ×2 + 2\n" +
                 "·\u00A0两颗相邻（例如 7-8）→ <b>横扫</b>：4 × 3 下\n" +
                 "·\u00A0点数和 ≤ 8 → <b>举盾</b>：护甲 +8\n" +
-                "·\u00A0其他 → <b>劈砍</b>：最大 + 1（巨斧）\n\n" +
+                "·\u00A0其他 → <b>劈砍</b>：最大那颗\n\n" +
                 H + "特质" + E + "\n" +
-                "·\u00A0<b>巨斧</b>：劈砍 +1\n"  +
                 "·\u00A0<b>铁律</b>：他举盾的回合，盾先生效，你的对子不能无视护甲\n" +
                 "·\u00A0<b>老练</b>：先手骰 +1";
             if (e.id == "witch") return
