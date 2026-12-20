@@ -79,25 +79,25 @@ namespace DiceCombat
             var pbtn = _portraitBg.gameObject.AddComponent<Button>(); pbtn.transition = Selectable.Transition.None;
             pbtn.onClick.AddListener(() => onPortrait?.Invoke());
             _eBar = HpBar.Build(top, .56f, .2f, .95f, .29f, new Color32(0x9E, 0x2B, 0x25, 0xFF), false, UIKit.Font);
-            _eName = UIKit.Label("Name", top, "", 40, Txt, TextAnchor.MiddleRight); UIKit.Anchor(_eName.rectTransform, .5f, .03f, .97f, .18f);
+            _eName = UIKit.Label("Name", top, "", 40, Txt, TextAnchor.MiddleRight); UIKit.Anchor(_eName.rectTransform, .5f, .1f, .97f, .195f);
             _eArmor = UIKit.Label("Armor", top, "", 24, new Color(.62f, .74f, .9f), TextAnchor.MiddleLeft); UIKit.Anchor(_eArmor.rectTransform, .5f, .0f, .6f, .03f);
             _trait = UIKit.Label("Trait", top, "", 22, Muted); UIKit.Anchor(_trait.rectTransform, .62f, .86f, .97f, .875f); _trait.enabled = false;
             // 意图泡泡（中间）
             var intentCard = UIKit.Panel("IntentCard", top, Parch, false);
             var parchSp = UIKit.Sliced("parch", new Vector4(20, 20, 20, 20)); if (parchSp) { intentCard.sprite = parchSp; intentCard.type = Image.Type.Sliced; intentCard.color = Color.white; }
-            var cardRt = intentCard.rectTransform; UIKit.Anchor(cardRt, .315f, .34f, .605f, .84f);
+            var cardRt = intentCard.rectTransform; UIKit.Anchor(cardRt, .315f, .41f, .605f, .86f);
             intentCard.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .8f);
             _intentHead = UIKit.Label("IntentHead", cardRt, "", 46, new Color(.48f, .1f, .08f), TextAnchor.MiddleCenter); UIKit.Anchor(_intentHead.rectTransform, .05f, .55f, .95f, .95f);
             _intent = UIKit.Label("Intent", cardRt, "", 24, new Color(.3f, .22f, .14f), TextAnchor.UpperCenter); UIKit.Anchor(_intent.rectTransform, .05f, .04f, .95f, .55f);
             _intent.lineSpacing = 1.1f;
             _intentIcon = UIKit.Panel("IntentIcon", cardRt, new Color(.48f, .1f, .08f), false); _intentIcon.raycastTarget = false;
-            { var irt = _intentIcon.rectTransform; irt.anchorMin = irt.anchorMax = new Vector2(.5f, .93f); irt.sizeDelta = new Vector2(44, 44); }
+            { var irt = _intentIcon.rectTransform; irt.anchorMin = irt.anchorMax = new Vector2(.5f, .86f); irt.sizeDelta = new Vector2(58, 58); }
             _intentIcon.enabled = false;
             _brkBg = UIKit.Panel("BrkBg", cardRt, new Color(.55f, .45f, .3f), false); UIKit.Anchor(_brkBg.rectTransform, .08f, .02f, .92f, .06f);
             _brkFill = UIKit.Panel("BrkFill", _brkBg.transform, new Color(.66f, .2f, .16f), false); _brkFill.type = Image.Type.Filled; _brkFill.fillMethod = Image.FillMethod.Horizontal; _brkFill.sprite = null; UIKit.Stretch(_brkFill.rectTransform);
             _brkBg.gameObject.SetActive(false);
             _intent.verticalOverflow = VerticalWrapMode.Overflow;
-            _next = UIKit.Label("Next", top, "", 22, Muted); UIKit.Anchor(_next.rectTransform, .315f, .24f, .605f, .33f);
+            _next = UIKit.Label("Next", top, "", 22, Muted); UIKit.Anchor(_next.rectTransform, .315f, .31f, .605f, .405f);
 
             // —— 下：招式卡 + 按钮 ——
             var bot = UIKit.Panel("Bottom", root, Bg, false).rectTransform; UIKit.Anchor(bot, 0, 0, 1, BottomFrac);
@@ -225,7 +225,7 @@ namespace DiceCombat
         {
             var sp = Icon(icon); _intentIcon.enabled = sp != null; if (sp) _intentIcon.sprite = sp;
             _intentIcon.preserveAspect = true;
-            var hr = _intentHead.rectTransform; UIKit.Anchor(hr, .05f, .52f, .95f, sp != null ? .84f : .95f);
+            var hr = _intentHead.rectTransform; UIKit.Anchor(hr, .05f, .5f, .95f, sp != null ? .8f : .95f);
         }
         /// 破势进度条：p 0~1；p < 0 = 不显示
         public void SetBreak(float p, bool broken)
