@@ -526,7 +526,7 @@ namespace DiceCombat
                 ui.SetButtons(("自动", "帮你放", false, AutoOnce),
                               ("重掷", g.RerollCostText, false, Reroll),
                               (u.name, g.ultFight ? "这场用过了" : $"魂火 {g.soul}/5", false, Ult),
-                              ("结束回合", left > 0 ? $"剩 {left} 颗 → 魂火 +{left}" : "他出手", true, EndTurn));
+                              ("结束回合", left > 0 ? $"魂火 +{left}" : "他出手", true, EndTurn));
                 ui.GlowButton(g.CanUlt ? 2 : -1);
             }
         }
