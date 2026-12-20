@@ -136,45 +136,45 @@ const CHARMS = {
 const ULTS = {
   judge:  {name:'骨之审判', desc:'这回合之后放的卡，效果 ×2'},
   wall:   {name:'亡者之墙', desc:'盾 +25，这回合挡住的全部反弹'},
-  harvest:{name:'灵魂收割', desc:'盘上剩下的骰子点数合计 ×3，魔法伤害（用掉它们）'},
+  harvest:{name:'灵魂收割', desc:'盘上剩下的骰子点数合计 ×2，魔法伤害（用掉它们）'},
 };
 
 // 怪物：招式池（w 权重，when 什么时候会用），同一招不连用 3 次；怒气满放大招；血 < 30% 拼命
 const FOES = [
-  {name:'食尸鬼', icon:'🧟', hp:24, rageMax:4, lock:{n:6,eff:'noHeal',txt:'它再也啃不动了：不能回血'}, moves:[
-    {id:'bite', k:'atk', n:6, txt:'咬 6', sub:'你留了骰子的话：吃掉它，回 3 血', eat:true, w:3},
-    {id:'tear', k:'atk', n:3, x:2, txt:'撕咬 3 × 2', w:2},
-    {id:'gnaw', k:'heal', n:5, txt:'啃食：回 5 血', w:2, when:e=>e.hp<e.max*.7},
+  {name:'食尸鬼', icon:'🧟', hp:32, rageMax:4, lock:{n:6,eff:'noHeal',txt:'它再也啃不动了：不能回血'}, moves:[
+    {id:'bite', k:'atk', n:7, txt:'咬 7', sub:'你留了骰子的话：吃掉它，回 3 血', eat:true, w:3},
+    {id:'tear', k:'atk', n:4, x:2, txt:'撕咬 4 × 2', w:2},
+    {id:'gnaw', k:'heal', n:6, txt:'啃食：回 6 血', w:2, when:e=>e.hp<e.max*.7},
     {id:'guard', k:'armor', n:5, txt:'缩起来：护甲 5', sub:'你上回合打得太狠', w:6, when:e=>e.lastTaken>=12},
-  ], desperate:{id:'frenzy', k:'atk', n:9, txt:'拼命狂咬 9'},
-  ult:{id:'ult', k:'atk', n:10, txt:'尸毒狂啃 10', sub:'还让你中毒 3', poison:3, brk:7},
+  ], desperate:{id:'frenzy', k:'atk', n:10, txt:'拼命狂咬 10'},
+  ult:{id:'ult', k:'atk', n:12, txt:'尸毒狂啃 12', sub:'还让你中毒 3', poison:3, brk:7},
   intro:'墓窖里啃骨头的东西。它的招会随机抽，但上面一直亮着。<br>它身上有一把<b>骨锁 6</b>：放两颗骰子，合计正好 6 就能打开，它以后不能回血。'},
-  {name:'骷髅弓手', icon:'💀', hp:18, rageMax:5, lock:{n:8,eff:'weakShoot',txt:'弓弦断了：射箭伤害减半'}, moves:[
+  {name:'骷髅弓手', icon:'💀', hp:30, rageMax:5, lock:{n:8,eff:'weakShoot',txt:'弓弦断了：射箭伤害减半'}, moves:[
     {id:'shot', k:'atk', n:10, txt:'射击 10', sub:'你的盾 ≥ 8 时改用穿甲箭 8（无视盾）', bow:true, pierceIf:8, w:3},
     {id:'volley', k:'atk', n:4, x:3, txt:'连射 4 × 3', bow:true, w:2},
-    {id:'aim', k:'aim', txt:'瞄准', sub:'下回合射 16', brk:7, w:2},
+    {id:'aim', k:'aim', txt:'瞄准', sub:'下回合射 18', brk:7, w:2},
     {id:'back', k:'armor', n:6, txt:'后退：护甲 6', w:2},
     {id:'back2', k:'armor', n:8, txt:'后退：护甲 8', sub:'你上回合打得太狠', w:6, when:e=>e.lastTaken>=12},
-  ], afterAim:{id:'snipe', k:'atk', n:16, txt:'狙击 16', bow:true},
-  desperate:{id:'last', k:'atk', n:7, x:2, bow:true, txt:'最后两箭 7 × 2'},
-  ult:{id:'ult', k:'atk', n:6, x:3, bow:true, txt:'箭雨 6 × 3', brk:8},
+  ], afterAim:{id:'snipe', k:'atk', n:18, txt:'狙击 18', bow:true},
+  desperate:{id:'last', k:'atk', n:8, x:2, bow:true, txt:'最后两箭 8 × 2'},
+  ult:{id:'ult', k:'atk', n:7, x:3, bow:true, txt:'箭雨 7 × 3', brk:8},
   intro:'它瞄准的那一回合，打它 7 以上就能打断。护甲挡普通伤害，魔法伤害穿过去。<br>你盾太厚的话，它会改用穿甲箭。'},
-  {name:'沼泽女巫', icon:'🧙', hp:48, elite:true, rageMax:5, lock:{n:9,eff:'noHex',txt:'法杖裂了：诅咒、毒雾、偷魂失效'}, moves:[
+  {name:'沼泽女巫', icon:'🧙', hp:60, elite:true, rageMax:5, lock:{n:9,eff:'noHex',txt:'法杖裂了：诅咒、毒雾、偷魂失效'}, moves:[
     {id:'curse', k:'curse', txt:'诅咒', sub:'你最大的骰子 −2（2 回合）', w:2, when:()=>S.curse<=0},
-    {id:'fog', k:'poison', n:3, txt:'毒雾', sub:'你中毒 3', w:2},
-    {id:'hit', k:'atk', n:8, txt:'杖击 8', w:3},
-    {id:'claw', k:'atk', n:4, x:2, txt:'抓 4 × 2', w:2},
+    {id:'fog', k:'poison', n:4, txt:'毒雾', sub:'你中毒 4', w:2},
+    {id:'hit', k:'atk', n:10, txt:'杖击 10', w:3},
+    {id:'claw', k:'atk', n:5, x:2, txt:'抓 5 × 2', w:2},
     {id:'soul', k:'soulsteal', n:2, txt:'偷魂', sub:'你的魂火 −2，她回 6 血', w:5, when:()=>S.soul>=3},
   ], desperate:{id:'dsp', k:'atk', n:6, x:2, txt:'垂死尖啸 6 × 2'},
-  ult:{id:'ult', k:'atk', n:12, txt:'沼泽吞噬 12', sub:'还锁住你 1 颗骰子', lockDie:true, brk:9},
+  ult:{id:'ult', k:'atk', n:14, txt:'沼泽吞噬 14', sub:'还锁住你 1 颗骰子', lockDie:true, brk:9},
   intro:'精英。会诅咒你的骰子、放毒；你魂火攒多了，她会来偷。'},
-  {name:'骨王', icon:'👑', hp:80, boss:true, rageMax:6, lock:{n:11,eff:'noSummon',txt:'召唤阵碎了：不能再叫骷髅，现有的也碎掉'}, lock2:{n:10,eff:'stun',txt:'锁链缠住他：下回合什么都做不了'}, moves:[
+  {name:'骨王', icon:'👑', hp:100, boss:true, rageMax:6, lock:{n:11,eff:'noSummon',txt:'召唤阵碎了：不能再叫骷髅，现有的也碎掉'}, lock2:{n:10,eff:'stun',txt:'锁链缠住他：下回合什么都做不了'}, moves:[
     {id:'summon', k:'summon', txt:'召唤骷髅', sub:'骷髅 8 血，先替他挡伤害', w:4, when:e=>e.minion<=0&&!e.flags.noSummon},
-    {id:'sweep', k:'atk', n:12, txt:'横扫 12', brk:10, w:3},
+    {id:'sweep', k:'atk', n:14, txt:'横扫 14', brk:10, w:3},
     {id:'bind', k:'lock', txt:'骨锁', sub:'下回合锁你 1 颗骰', w:2},
-    {id:'twin', k:'atk', n:7, x:2, txt:'双斩 7 × 2', w:3},
-    {id:'spear', k:'atk', n:9, txt:'骨矛 9', sub:'你的盾 ≥ 10 时无视盾', pierceIf:10, w:2},
-  ], desperate:{id:'end', k:'atk', n:16, txt:'灭世一击 16', brk:12},
+    {id:'twin', k:'atk', n:8, x:2, txt:'双斩 8 × 2', w:3},
+    {id:'spear', k:'atk', n:10, txt:'骨矛 10', sub:'你的盾 ≥ 10 时无视盾', pierceIf:10, w:2},
+  ], desperate:{id:'end', k:'atk', n:18, txt:'灭世一击 18', brk:12},
   ult:{id:'ult', k:'summon', big:12, n:8, txt:'亡灵大军', sub:'召唤 12 血骷髅，再横扫 8', brk:12},
   intro:'Boss。血剩一半后每回合做两件事。'},
 ];
@@ -191,7 +191,7 @@ function rollDie(b){ const faces=KINDS[b.k].faces; const i=Math.floor(Math.rando
 function startFight(){
   const f = FOES[S.stage];
   S.e = {name:f.name, icon:f.icon, hp:f.hp, max:f.hp, armor:0, poison:0, plague:false, frozen:false, aimed:false, minion:0, pi:0, phase2:false, boss:!!f.boss, elite:!!f.elite, def:f, rage:0, rageMax:f.rageMax, hist:[], lastTaken:0, dspUsed:false, affix:f.elite?pick(Object.keys(AFFIX)):f.boss?pick(['armored','frenzy','leech']):null, lock:f.lock?Object.assign({},f.lock):null, lock2:f.lock2||null, flags:{}};
-  S.stash=null; S.carry=0; S.trap=0; S.curse=0; S.lockNext=0; S.pPoison=0; S.boneWall=0; S.turn=0; S.dice=null; S.log='';
+  S.stash=null; S.carry=0; S.trap=0; S.curse=0; S.lockNext=0; S.pPoison=0; S.boneWall=0; S.turn=0; S.soul=0; S.ultFight=false; S.dice=null; S.log='';
   S.e.cur=pickTurn(); S.e.nxt=pickTurn();
   const af=S.e.affix?`<p>词缀「${AFFIX[S.e.affix].name}」：${AFFIX[S.e.affix].desc}</p>`:'';
   overlay(`第 ${S.stage+1} 场 · ${f.name}`, `<p>${f.intro}</p>${af}<p>${f.name}：${f.hp} 血</p>`, [['开打', ()=>{closeOv(); startTurn();}]]);
@@ -304,12 +304,12 @@ function tapStash(){
   const d=S.dice.find(x=>x.id===S.sel[0]); d.used=true; S.stash=d; S.sel=[]; say(`留下 ${T[d.type]}${d.val} 到下回合`);
 }
 function ultimate(){
-  if(S.soul<5||S.ultUsed) return;
-  S.soul=0; S.ultUsed=true; const u=ULTS[S.ult];
+  if(S.soul<5||S.ultFight) return;
+  S.soul=0; S.ultUsed=true; S.ultFight=true; const u=ULTS[S.ult];
   floatTxt(u.name+'！','#ffb050',300);
   if(S.ult==='judge'){ S.ultOn=true; say('骨之审判：之后放的卡效果 ×2'); }
   else if(S.ult==='wall'){ S.shield+=25; S.reflect=Math.max(S.reflect,1); say('亡者之墙：盾 +25，挡住的全部反弹'); }
-  else { const left=S.dice.filter(d=>!d.used&&!d.locked); const sum=left.reduce((a,d)=>a+eff(d),0); left.forEach(d=>d.used=true); S.cardDmg=0; hit(sum*3,true); S.log=`灵魂收割：${sum} × 3`; if(S.e.hp<=0) return win(); render(); }
+  else { const left=S.dice.filter(d=>!d.used&&!d.locked); const sum=left.reduce((a,d)=>a+eff(d),0); left.forEach(d=>d.used=true); S.cardDmg=0; hit(sum*2,true); S.log=`灵魂收割：${sum} × 2`; if(S.e.hp<=0) return win(); render(); }
 }
 
 // ================= 怪物回合 =================
@@ -401,7 +401,7 @@ function win(){
   function next(){ closeOv(); S.stage++; startFight(); }
 }
 function lose(){ render(); overlay('你倒下了', `<p>倒在第 ${S.stage+1} 场：${S.e.name}。</p>`, [['重来', ()=>{closeOv(); pickUlt();}]]); }
-function pickUlt(){ overlay('选一个大招', '<p>魂火满 5 点可以放。魂火来源：挨打、一张卡打出 10 以上、打断、回合结束时没用的骰子（每颗 +1）。重掷第 1 次免费，之后每次花 1 魂火。</p>', Object.keys(ULTS).map(k=>[ULTS[k].name, ()=>{closeOv(); newRun(k);}, ULTS[k].desc])); }
+function pickUlt(){ overlay('选一个大招', '<p>魂火满 5 点可以放，一场一次，每场魂火从 0 开始。魂火来源：挨打、一张卡打出 10 以上、打断、回合结束时没用的骰子（每颗 +1）。重掷第 1 次免费，之后每次花 1 魂火。</p>', Object.keys(ULTS).map(k=>[ULTS[k].name, ()=>{closeOv(); newRun(k);}, ULTS[k].desc])); }
 
 // ================= 画面 =================
 function intentHtml(it, broken){
@@ -451,7 +451,7 @@ function render(){
   <div class="log">${S.log||''}</div>
   <div class="btns">
     <button class="btn" data-a="reroll">重掷<small>${S.freeReroll?'这次免费':'花 1 魂火'}</small></button>
-    <button class="btn ult" data-a="ultimate" ${S.soul>=5&&!S.ultUsed?'':'disabled'}>${ULTS[S.ult].name}<small>魂火 5</small></button>
+    <button class="btn ult" data-a="ultimate" ${S.soul>=5&&!S.ultFight?'':'disabled'}>${ULTS[S.ult].name}<small>${S.ultFight?'这场用过了':'魂火 5 · 一场一次'}</small></button>
     <button class="btn main" data-a="endTurn">结束回合<small>${left?`剩 ${left} 颗 → 魂火 +${left}`:'他出手'}</small></button></div>`;
   S.hint='';
 }
@@ -471,7 +471,7 @@ function help(first){ overlay('怎么玩', `
 <p><b>你掷骰</b>：开局 4 颗——<span class="c-atk">攻</span>、<span class="c-atk">攻</span>、<span class="c-def">防</span>、<span class="c-mag">魔</span>。以后会拿到<b>重骰</b>（3 4 5 5 6 6）、<b>轻骰</b>（1 1 2 2 3 4），还能刻<b>符文面</b>（★暴击 ☠毒 ◆盾 ✦万能）。</p>
 <p><b>放进卡片</b>：点骰子，再点卡片，放满马上生效。<b>每张卡一回合只能放一次</b>（基本卡也是）。格子上写着条件，例如「攻≥5」。</p>
 <p><span class="c-atk">攻</span>伤害高但会被护甲挡；<span class="c-def">防</span>挡伤害、反弹、陷阱；<span class="c-mag">魔</span>是魔法伤害（穿甲），还能改骰子、上毒。</p>
-<p><b>魂火</b>：挨打、一张卡打出 10 以上、打断它、<b>回合结束时没用的骰子（每颗 +1）</b>。满 5 点放大招。重掷第 1 次免费，之后每次花 1 魂火。</p>
+<p><b>魂火</b>：挨打、一张卡打出 10 以上、打断它、<b>回合结束时没用的骰子（每颗 +1）</b>。满 5 点放大招（一场一次，每场魂火归零）。重掷第 1 次免费，之后每次花 1 魂火。</p>
 <p><b>怪物</b>：招式随机抽（同一招不会连用 3 次），会看你的状态出招（盾太厚用穿甲、你留骰它来吃、你打太狠它举盾），血少会拼命。你每张卡打到它，怒气 +1，满了放大招（会提前一回合预告，可以破势打断）。精英、Boss 有随机词缀。</p>
 <p><b>骨锁</b>：怪物身上的数字锁，放两颗骰子，合计<b>正好</b>等于那个数字就打开（不算卡片次数）。</p>
 <p><b>破势</b>：意图写「破势 6」，这回合打它 6 以上就打断。<b>留骰格</b>：一颗骰子带到下回合。</p>
