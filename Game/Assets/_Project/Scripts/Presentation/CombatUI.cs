@@ -28,7 +28,8 @@ namespace DiceCombat
         public RectTransform root;
         Text _chips;
         Text _eName, _eFloor, _eHp, _eArmor, _intent, _trait, _next, _pHp, _hint, _preview, _log, _core;
-        Image _eBar, _pBar, _portrait, _portraitBg, _flash;
+        HpBar _eBar, _pBar;
+        Image _portrait, _portraitBg, _flash;
         Text _portraitHolder, _narr, _intentHead, _logText;
         Image _logTag;
         RectTransform _buttons, _modal, _modalBody, _floatLayer;
@@ -56,7 +57,7 @@ namespace DiceCombat
             var rules = UIKit.MakeButton("Rules", top, "?", null, Btn, Parch, () => onRules?.Invoke()); UIKit.Anchor((RectTransform)rules.transform, .855f, .845f, .95f, .975f);
             rules.GetComponentInChildren<Text>().fontSize = 48; rules.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleCenter;
             Stretch0(rules.GetComponentInChildren<Text>().rectTransform);
-            (_eBar, _eHp) = ThickBar(top, .05f, .715f, .95f, .8f, Blood);
+            _eBar = HpBar.Build(top, .07f, .715f, .93f, .8f, new Color32(0x9E, 0x2B, 0x25, 0xFF), false, UIKit.Font);
             _eArmor = UIKit.Label("Armor", top, "", L3, new Color(.62f, .74f, .9f), TextAnchor.MiddleLeft); UIKit.Anchor(_eArmor.rectTransform, .05f, .645f, .5f, .71f);
             _chips = UIKit.Label("Chips", top, "", L3, new Color(.9f, .74f, .36f), TextAnchor.MiddleRight); UIKit.Anchor(_chips.rectTransform, .45f, .645f, .95f, .71f);
             _chips.raycastTarget = true;   // 点一下看护符和筹码用法
@@ -87,7 +88,7 @@ namespace DiceCombat
             var bot = UIKit.Panel("Bottom", root, Bg, false).rectTransform; UIKit.Anchor(bot, 0, 0, 1, BottomFrac);
             _preview = UIKit.Label("Preview", bot, "", 44, Parch); UIKit.Anchor(_preview.rectTransform, .05f, .87f, .95f, .985f);
             _preview.horizontalOverflow = HorizontalWrapMode.Overflow; _preview.verticalOverflow = VerticalWrapMode.Truncate;   // 一行，不会往上压到骰盘
-            (_pBar, _pHp) = ThickBar(bot, .05f, .77f, .95f, .85f, Green);
+            _pBar = HpBar.Build(bot, .07f, .77f, .93f, .85f, Green, true, UIKit.Font);
             _hint = UIKit.Label("Hint", bot, "", L3, new Color(.78f, .71f, .58f), TextAnchor.MiddleCenter); UIKit.Anchor(_hint.rectTransform, .03f, .485f, .97f, .565f);
             _hint.horizontalOverflow = HorizontalWrapMode.Overflow; _hint.verticalOverflow = VerticalWrapMode.Overflow;   // 提示只有一行，不会压到血条和按钮
             _buttons = UIKit.Rect("Buttons", bot); UIKit.Anchor(_buttons, .05f, .27f, .95f, .47f);
@@ -179,8 +180,8 @@ namespace DiceCombat
         public void SetEnemy(EnemyDefinition e, int hp, int armor)
         {
             _eName.text = $"<b>{e.displayName}</b>"; _eFloor.text = e.floorName;
-            _eBar.fillAmount = Mathf.Clamp01(hp / (float)e.maxHp); _eHp.text = $"{Mathf.Max(0, hp)} / {e.maxHp}";
-            _eArmor.text = armor > 0 ? $"护甲 {armor}" : "";
+            _eBar.Set(hp, e.maxHp, armor);
+            _eArmor.text = "";   // 护甲改成血条上的蓝色一段
             _trait.text = "点立绘看招式表";
             var pic = e.portrait;
             if (pic == null)   // 还没有正式立绘：用 Resources/Portraits/<id> 的剪影
@@ -194,7 +195,7 @@ namespace DiceCombat
         public void SetChips(int n) { _chipN = n; RefreshStatus(); }
         public void SetCharmCount(int n) { _charmN = n; RefreshStatus(); }
         void RefreshStatus() => _chips.text = $"护符 {_charmN}/3 · 筹码 {_chipN}";
-        public void SetPlayer(int hp, int max) { _pBar.fillAmount = Mathf.Clamp01(hp / (float)max); _pHp.text = $"{Mathf.Max(0, hp)} / {max}"; }
+        public void SetPlayer(int hp, int max) => _pBar.Set(hp, max);
         public void SetIntent(string s) { _intent.fontSize = 36; CjkWrap.Set(_intentHead, ""); CjkWrap.Set(_intent, s); }
         /// 意图卡：大字（招式 + 伤害）+ 小字（谁先手、掷出什么、算式）。
         public void SetIntent(string head, string sub)
@@ -461,34 +462,104 @@ namespace DiceCombat
 
         public void CloseModal() => _modal.gameObject.SetActive(false);
 
-        // —— 首页：上面标题、下面按钮，中间留给骰盘（真的 3D 骰子在滚） ——
+        // —— 首页（恶魔坐庄）：恶魔剪影坐在赌桌后面，骰盘在中间，台词和按钮在下面 ——
+        public const float HomeTableY0 = .2f, HomeTableY1 = .62f;   // 首页时骰盘占的范围（镜头也照这个）
         RectTransform _home;
+        Image _eyeL, _eyeR;
+        readonly List<GameObject> _hidden = new List<GameObject>();
+        Coroutine _blink;
         public bool HomeOpen => _home != null;
-        public void HideHome() { if (_home) Destroy(_home.gameObject); _home = null; }
+        public void HideHome()
+        {
+            if (_blink != null) StopCoroutine(_blink); _blink = null;
+            if (_home) Destroy(_home.gameObject); _home = null;
+            foreach (var g in _hidden) if (g) g.SetActive(true);
+            _hidden.Clear();
+        }
         public void ShowHome(string contSub, Action onCont, Action onNew, Action onRules, Func<string> soundLabel, Action onSound)
         {
             HideHome();
+            // 战斗画面的上下面板先收起来，首页完全换一个样子
+            foreach (Transform c in root)
+                if (c != _modal && c != _floatLayer && c != _flash.transform && c.gameObject.activeSelf) { _hidden.Add(c.gameObject); c.gameObject.SetActive(false); }
             _home = UIKit.Rect("Home", root); UIKit.Stretch(_home);
-            _home.SetSiblingIndex(_floatLayer.GetSiblingIndex());   // 在弹窗下面：规则、确认框盖得过首页
+            _home.SetSiblingIndex(_floatLayer.GetSiblingIndex());
             var gold = new Color32(0xE9, 0xC2, 0x7A, 0xFF);
-            var top = UIKit.Panel("HomeTop", _home, Bg, false).rectTransform; UIKit.Anchor(top, 0, 1 - TopFrac, 1, 1);
-            var title = UIKit.Label("Title", top, "恶魔赌局", 150, gold); UIKit.Anchor(title.rectTransform, .03f, .36f, .97f, .84f);
-            var en = UIKit.Label("En", top, "E V I L   D I C E", 40, Muted); UIKit.Anchor(en.rectTransform, .05f, .2f, .95f, .34f);
-            var bot = UIKit.Panel("HomeBot", _home, Bg, false).rectTransform; UIKit.Anchor(bot, 0, 0, 1, BottomFrac);
-            Button b;
-            if (onCont != null)
+            var night = new Color32(0x0D, 0x0A, 0x08, 0xFF);
+            var top = UIKit.Panel("HomeTop", _home, night, false).rectTransform; UIKit.Anchor(top, 0, HomeTableY1, 1, 1);
+            var bot = UIKit.Panel("HomeBot", _home, night, false).rectTransform; UIKit.Anchor(bot, 0, 0, 1, HomeTableY0);
+            // 他背后一团暗红的烛光
+            var glow = UIKit.Panel("Glow", _home, new Color(.62f, .2f, .1f, .55f), false); glow.sprite = Radial(); glow.raycastTarget = false;
+            UIKit.Anchor(glow.rectTransform, .02f, HomeTableY1 - .03f, .98f, .93f);
+            // 恶魔剪影（下半身被桌子挡住）
+            var tex = Resources.Load<Texture2D>("Portraits/gambler");
+            var dev = UIKit.Panel("Devil", _home, Color.white, false); dev.raycastTarget = false; dev.preserveAspect = true;
+            if (tex != null) dev.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), 100);
+            UIKit.Anchor(dev.rectTransform, .2f, HomeTableY1 - .005f, .8f, .9f);
+            Image Eye(float x)
             {
-                b = UIKit.MakeButton("Cont", bot, "继续", contSub, Blood, Parch, onCont); UIKit.Anchor((RectTransform)b.transform, .08f, .62f, .92f, .92f);
-                b = UIKit.MakeButton("New", bot, "新的一局", null, Btn, Txt, onNew); UIKit.Anchor((RectTransform)b.transform, .08f, .38f, .92f, .56f);
+                var e = UIKit.Panel("Eye", dev.transform, new Color(1f, .8f, .35f), false); e.sprite = UIKit.Circle; e.raycastTarget = false;
+                var rt = e.rectTransform; rt.anchorMin = rt.anchorMax = new Vector2(x, .619f); rt.sizeDelta = new Vector2(26, 26);
+                return e;
             }
-            else
-            {
-                b = UIKit.MakeButton("New", bot, "开始新的一局", null, Blood, Parch, onNew); UIKit.Anchor((RectTransform)b.transform, .08f, .5f, .92f, .86f);
-            }
-            b = UIKit.MakeButton("HRules", bot, "规则", null, Btn, Txt, onRules); UIKit.Anchor((RectTransform)b.transform, .08f, .1f, .49f, .3f);
+            _eyeL = Eye(.461f); _eyeR = Eye(.539f);
+            // 桌缘：一条金线，像他坐在桌子后面
+            var edge = UIKit.Panel("Edge", _home, new Color32(0x7A, 0x4A, 0x1E, 0xFF), false); UIKit.Anchor(edge.rectTransform, 0, HomeTableY1 - .004f, 1, HomeTableY1 + .002f);
+            var title = UIKit.Label("Title", _home, "恶魔赌局", 128, gold); UIKit.Anchor(title.rectTransform, .03f, .905f, .97f, .985f);
+            title.gameObject.AddComponent<Outline>().effectColor = new Color(.35f, .05f, .03f, .9f);
+            var en = UIKit.Label("En", _home, "E V I L   D I C E", 34, Muted); UIKit.Anchor(en.rectTransform, .05f, .882f, .95f, .91f);
+            var quote = UIKit.Label("Quote", bot, "「坐下吧，该你了。」", 44, new Color32(0xC9, 0xA4, 0x6A, 0xFF)); UIKit.Anchor(quote.rectTransform, .05f, .74f, .95f, .97f);
+            var sit = UIKit.MakeButton("Sit", bot, "坐下", contSub, Blood, Parch, onCont ?? onNew); UIKit.Anchor((RectTransform)sit.transform, .16f, .34f, .84f, .7f);
+            // 最下面一排小字按钮
+            var row = UIKit.Rect("Row", bot); UIKit.Anchor(row, .04f, .03f, .96f, .27f);
+            var hl = row.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 12; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
+            var clear = new Color(0, 0, 0, 0);
+            if (onCont != null) UIKit.MakeButton("New", row, "新的一局", null, clear, Muted, onNew);
+            UIKit.MakeButton("HRules", row, "规则", null, clear, Muted, onRules);
             Button snd = null;
-            snd = UIKit.MakeButton("Sound", bot, soundLabel(), null, Btn, Txt, () => { onSound(); CjkWrap.Set(snd.GetComponentInChildren<Text>(), soundLabel()); });
-            UIKit.Anchor((RectTransform)snd.transform, .51f, .1f, .92f, .3f);
+            snd = UIKit.MakeButton("Sound", row, soundLabel(), null, clear, Muted, () => { onSound(); CjkWrap.Set(snd.GetComponentInChildren<Text>(), soundLabel()); });
+            _blink = StartCoroutine(Blink());
+        }
+        IEnumerator Blink()
+        {
+            while (true)
+            {
+                yield return new WaitForSeconds(UnityEngine.Random.Range(2.5f, 5f));
+                for (float t = 0; t < .16f; t += Time.deltaTime) { float k = 1 - Mathf.Sin(t / .16f * Mathf.PI) * .9f; SetEyes(1f, k); yield return null; }
+                SetEyes(1f, 1f);
+            }
+        }
+        void SetEyes(float size, float squash)
+        {
+            foreach (var e in new[] { _eyeL, _eyeR }) if (e) e.rectTransform.localScale = new Vector3(size, size * squash, 1);
+        }
+        /// 骰子翻成 666 时，他的眼睛亮一下
+        public void HomeEyesFlash() { if (_home) StartCoroutine(EyesFlash()); }
+        IEnumerator EyesFlash()
+        {
+            for (float t = 0; t < .7f && _home; t += Time.deltaTime)
+            {
+                float k = Mathf.Sin(t / .7f * Mathf.PI);
+                SetEyes(1f + k * 1.2f, 1f);
+                foreach (var e in new[] { _eyeL, _eyeR }) if (e) e.color = Color.Lerp(new Color(1f, .8f, .35f), new Color(1f, .35f, .2f), k);
+                yield return null;
+            }
+            SetEyes(1f, 1f);
+            foreach (var e in new[] { _eyeL, _eyeR }) if (e) e.color = new Color(1f, .8f, .35f);
+        }
+        static Sprite _radial;
+        static Sprite Radial()
+        {
+            if (_radial) return _radial;
+            const int n = 128; var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+            {
+                float dx = (x - n / 2f) / (n / 2f), dy = (y - n / 2f) / (n / 2f);
+                float a = Mathf.Clamp01(1 - Mathf.Sqrt(dx * dx + dy * dy)); a = a * a;
+                tex.SetPixel(x, y, new Color(1, 1, 1, a));
+            }
+            tex.Apply();
+            return _radial = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(.5f, .5f), 100);
         }
         public bool ModalOpen => _modal.gameObject.activeSelf;
 

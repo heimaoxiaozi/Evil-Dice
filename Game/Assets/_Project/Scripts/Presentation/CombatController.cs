@@ -132,6 +132,7 @@ namespace DiceCombat
 
         // —— 首页：骰盘上三颗骰子一直掷，每次都翻成 6 6 6 ——
         Coroutine _homeLoop;
+        bool _camSaved; Rect _camRect; Vector3 _camPos; Quaternion _camRot;
         readonly List<DieView> _homeDice = new List<DieView>();
         const string SoundKey = "evildice_sound";
         static bool SoundOn => PlayerPrefs.GetInt(SoundKey, 1) == 1;
@@ -152,6 +153,14 @@ namespace DiceCombat
             () => SoundOn ? "音效：开" : "音效：关",
             () => { PlayerPrefs.SetInt(SoundKey, SoundOn ? 0 : 1); PlayerPrefs.Save(); AudioListener.volume = SoundOn ? 1f : 0f; sfx?.Click(); });
             var th = Themes[0]; tray.SetTheme(th.foe, th.mine);
+            // 镜头：放低、斜着看过去，只照桌子那一段
+            var cam = Camera.main;
+            if (cam != null && !_camSaved) { _camRect = cam.rect; _camPos = cam.transform.position; _camRot = cam.transform.rotation; _camSaved = true; }
+            if (cam != null)
+            {
+                cam.rect = new Rect(0, CombatUI.HomeTableY0, 1, CombatUI.HomeTableY1 - CombatUI.HomeTableY0);
+                cam.transform.SetPositionAndRotation(new Vector3(0, 12.7f, -9.4f), Quaternion.Euler(55f, 0, 0));
+            }
             tray.Clear(); _homeDice.Clear();   // 用一般的骰子（排成一排、没有「你」的名牌）
             foreach (var look in new[] { DieLook.Core, DieLook.Blood, DieLook.Rot })
                 _homeDice.Add(tray.Add(D6(look), look == DieLook.Core, boot.Mat(look)));
@@ -166,7 +175,7 @@ namespace DiceCombat
                 yield return tray.Throw(_homeDice, null);
                 yield return new WaitForSeconds(.7f);
                 foreach (var d in _homeDice) if (d) d.SetOverride(Face.Num(6));   // 恶魔出千：全部变成 6
-                sfx?.Bell();
+                sfx?.Bell(); ui.HomeEyesFlash();
                 yield return new WaitForSeconds(3.5f);
             }
         }
@@ -176,6 +185,8 @@ namespace DiceCombat
             _homeLoop = null;
             tray.Clear(); _homeDice.Clear();
             ui.HideHome();
+            var cam = Camera.main;
+            if (cam != null && _camSaved) { cam.rect = _camRect; cam.transform.SetPositionAndRotation(_camPos, _camRot); }
         }
 
         // —— 开场说明：分页，一页只讲一件事 ——

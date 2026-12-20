@@ -101,6 +101,18 @@ namespace DiceCombat
         public void Skull() => Play("skull");
         public void Win() => Play("win");
         public void Perfect() => Play("perfect");
+        // 低血心跳：咚-咚（程序合成，不用外部音档）
+        AudioClip _heart;
+        public void Heartbeat()
+        {
+            if (_heart == null) _heart = Make("heartbeat", .55f, t =>
+            {
+                float a = t < .2f ? Mathf.Sin(2 * Mathf.PI * 55f * t) * Mathf.Exp(-t * 28f) : 0;
+                float t2 = t - .22f; float b = t2 > 0 ? Mathf.Sin(2 * Mathf.PI * 48f * t2) * Mathf.Exp(-t2 * 22f) * .8f : 0;
+                return (a + b) * .9f;
+            });
+            _src.PlayOneShot(_heart, .7f);
+        }
 
         /// 敌人的声音：id 是 EnemyDefinition.id（ghoul / exec），what 是 attack / hurt / die / eat / roar。
         public void Enemy(string id, string what, float vol = 1f) => Play($"{id}_{what}", vol);
