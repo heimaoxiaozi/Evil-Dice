@@ -129,7 +129,9 @@ namespace DiceCombat
                 int a = (tf - 1) / 5;
                 int to = url.Contains("test=d12") ? 12 : tf == 1 ? 6 : new[] { 8, 10, 12, 12 }[a];
                 for (int v = _core.faces.Count + 1; v <= to; v++) _core.faces.Add(Face.Num(v));
-                ShowCore(); StartFight(Mathf.Min(tf - 1, _plan.Count - 1));
+                // 测试：直接装好几个招式（含法术），魔力先给 10
+                _moves.Clear(); _moves.AddRange(new[] { "enchant", "dual", "riposte", "fire", "curse" }); _slots = 5;
+                ShowCore(); StartFight(Mathf.Min(tf - 1, _plan.Count - 1)); _m.mana = 10;
                 return;
             }
             ShowHome();
