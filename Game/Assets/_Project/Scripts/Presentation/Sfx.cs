@@ -30,7 +30,7 @@ namespace DiceCombat
             Load("bell", Tone("bell", 220, .8f, .3f, true), "bell_1");                       // 先手揭晓：低沉钟声
             Load("click", null, "click_1", "click_2");                                        // 木牌按钮
             Load("page", null, "page_1", "page_2");                                           // 翻开弹窗
-            Load("hurt", Tone("hurt", 140, .3f, .35f, false), "hurt_1", "hurt_2");
+            LoadPref("hurt", Tone("hurt", 140, .3f, .35f, false), new[] { "hurt_3", "hurt_4" }, "hurt_1", "hurt_2");   // 你受伤：男声痛哼（Pixabay）
             LoadPref("skull", null, new[] { "skull_1" }, "hurt_1", "hurt_2");   // 掷到骷髅头：骨头裂开（Pixabay）
             // 封锁：铁链缠上 / 挂锁扣上 / 铁链断开 / 点被锁的骰子（Pixabay，没有就用格挡、拼招声）
             LoadPref("chain_lock", null, new[] { "chain_lock_1" }, "block_1", "block_2");
@@ -40,19 +40,19 @@ namespace DiceCombat
             Load("win", Tone("win", 660, .35f, .25f, false));
             Load("perfect", Tone("perfect", 990, .3f, .25f, false), "perfect_1");
             // 敌人
-            Load("ghoul_attack", null, "ghoul_attack_1", "ghoul_attack_2", "ghoul_attack_3");
-            Load("ghoul_eat", null, "ghoul_eat_1", "ghoul_eat_2", "ghoul_eat_3");
-            Load("ghoul_hurt", null, "ghoul_hurt_1", "ghoul_hurt_2");
-            Load("ghoul_die", null, "ghoul_die_1");
+            LoadPref("ghoul_attack", null, new[] { "ghoul_attack_3", "ghoul_attack_4" }, "ghoul_attack_1", "ghoul_attack_2");
+            LoadPref("ghoul_eat", null, new[] { "ghoul_eat_3", "ghoul_eat_4" }, "ghoul_eat_1", "ghoul_eat_2");
+            LoadPref("ghoul_hurt", null, new[] { "ghoul_hurt_3", "ghoul_hurt_4" }, "ghoul_hurt_1", "ghoul_hurt_2");   // 食尸鬼受伤：丧尸痛叫（Pixabay）
+            LoadPref("ghoul_die", null, new[] { "ghoul_die_2" }, "ghoul_die_1");
             // 第三到第六层的怪（Pixabay，打包时下载）
             foreach (var id in new[] { "witch", "corpse", "knight", "gambler" })
                 foreach (var w in new[] { "roar", "attack", "hurt", "die", "eat" })
                     Load($"{id}_{w}", null, $"{id}_{w}_1");
             LoadPref("ghoul_roar", null, new[] { "ghoul_roar_2", "ghoul_roar_3" }, "ghoul_roar_1");
             LoadPref("exec_attack", null, new[] { "exec_attack_4", "exec_attack_5" }, "exec_attack_1", "exec_attack_2", "exec_attack_3");
-            Load("exec_hurt", null, "exec_hurt_1");
-            Load("exec_die", null, "exec_die_1");
-            Load("exec_roar", null, "exec_roar_1");
+            LoadPref("exec_hurt", null, new[] { "exec_hurt_2", "exec_hurt_3" }, "exec_hurt_1");   // 刽子手受伤：男声痛哼（Pixabay）
+            LoadPref("exec_die", null, new[] { "exec_die_2" }, "exec_die_1");
+            LoadPref("exec_roar", null, new[] { "exec_roar_2" }, "exec_roar_1");
         }
 
         /// 先找 primary（通常是 Pixabay 的，没推上 GitHub），一个都没有才用 others。
