@@ -78,7 +78,8 @@ namespace DiceCombat
 
             // —— 下：你 ——
             var bot = UIKit.Panel("Bottom", root, Bg, false).rectTransform; UIKit.Anchor(bot, 0, 0, 1, BottomFrac);
-            _preview = UIKit.Label("Preview", bot, "", 46, Parch); UIKit.Anchor(_preview.rectTransform, .05f, .87f, .95f, .99f);
+            _preview = UIKit.Label("Preview", bot, "", 44, Parch); UIKit.Anchor(_preview.rectTransform, .05f, .87f, .95f, .985f);
+            _preview.horizontalOverflow = HorizontalWrapMode.Overflow; _preview.verticalOverflow = VerticalWrapMode.Truncate;   // 一行，不会往上压到骰盘
             (_pBar, _pHp) = ThickBar(bot, .05f, .77f, .95f, .85f, Green);
             _hint = UIKit.Label("Hint", bot, "", L3, new Color(.68f, .62f, .52f), TextAnchor.MiddleLeft); UIKit.Anchor(_hint.rectTransform, .05f, .5f, .95f, .75f);
             _hint.lineSpacing = 1.15f;

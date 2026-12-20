@@ -366,14 +366,12 @@ namespace DiceCombat
             var mv = MoveEval.Best(faces, AttackIdx());
             int blk = _block.Sum(i => faces[i].IsNumber ? faces[i].value : faces[i].kind == FaceKind.Wild ? 6 : 0);
             var it = _m.Current;
-            string s = mv == null ? "没有出招" : $"{(mv.special ? "★ " : "")}{mv.name} {mv.DamageText}  <size=26>{mv.RankLabel}{(mv.pierce ? "·无视护甲" : "")}{(mv.stun ? "·击倒" : "")}</size>";
+            string s = mv == null ? "没有出招" : $"{(mv.special ? "★ " : "")}{mv.name} {mv.DamageText}  <size=32>{mv.RankLabel}{(mv.pierce ? "·无视护甲" : "")}{(mv.stun ? "·击倒" : "")}</size>";
             if (blk > 0) s += $"   <color=#9cc4ff>盾 {blk}{(it.kind == IntentKind.Attack && !_m.enemyStunned && blk == _m.TotalIncoming(it) ? " ★完美" : "")}</color>";
             if (_smash.Count > 0) s += $"   <color=#f08a5a>砸碎 {_smash.Count} 颗</color>";
-            if (_phase == Phase.Assign && !_enemyRolled && !_m.enemyStunned)
-                s += "\n<size=24><color=#9a8f86>你先手：不拼招，招式先打出去；盾先替你挡他之后的攻击</color></size>";
-            else if (_phase == Phase.Assign && it.kind == IntentKind.Attack && !_m.enemyStunned)
-                s += _block.Count > 0 ? "\n<size=24><color=#9a8f86>有拿盾：不拼招，两边都打中</color></size>" : "\n<size=24><color=#9a8f86>没拿盾：会和他拼招</color></size>";
-            ui.SetPreview(s);
+            ui.SetPreview(s);   // 只留一行；先手 / 拼招的说明放在下面的提示文字里，不再挤在这里压到血条
+            if (_phase == Phase.Assign && _enemyRolled && it.kind == IntentKind.Attack && !_m.enemyStunned && !_m.playerFirst)
+                ui.SetHint(_block.Count > 0 ? "有拿盾：不拼招，两边都打中。\n再点一下骰子可以改成砸骰。" : "没拿盾：会和他拼招，强的打断弱的。\n点骰子可以拿去当盾或砸骰。");
             // 没用到的骰子变暗
             var used = mv?.used ?? new List<int>();
             for (int i = 0; i < tray.Dice.Count; i++)
