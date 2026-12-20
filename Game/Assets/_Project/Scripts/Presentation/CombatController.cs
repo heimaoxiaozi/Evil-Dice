@@ -37,6 +37,21 @@ namespace DiceCombat
         int _curses;                    // 尸巫这一场诅咒了几面（最多 3）
         bool _cheatPending;
         int _chips;                     // 筹码：打赢得，商店和事件用
+        readonly List<CombatModel.Result.Row> _notes = new List<CombatModel.Result.Row>();   // 这回合发生的事（先手骰、骷髅、暴食……），显示成纸条
+        readonly HashSet<string> _tips = new HashSet<string>();   // 教学弹窗：每种只弹一次
+
+        void Note(string icon, string text, string num = "", CombatModel.Result.Kind kind = CombatModel.Result.Kind.Note)
+        {
+            _notes.Add(new CombatModel.Result.Row { icon = icon, text = text, num = num, kind = kind });
+            ui.ShowNotes(_notes);
+        }
+        /// 教学：第一场才弹，每种只弹一次，按「知道了」关
+        void Tip(string key, string title, string body)
+        {
+            if (!Tutorial || _tips.Contains(key) || ui.ModalOpen) return;
+            _tips.Add(key);
+            ui.Modal(title, body, ("知道了", null, () => ui.CloseModal()));
+        }
         readonly List<int> _events = new List<int>();   // 这一局还没碰过的事件（打乱顺序）             // 恶魔赌徒出千：下回合把你一颗骰子翻成最小
 
         // 每一层的地板颜色：他的地盘、你的地盘
@@ -161,7 +176,7 @@ namespace DiceCombat
             _m.rolled = null; _enemyRolled = false;
             tray.Clear();
             _phase = Phase.Busy;
-            ui.SetLog(""); ui.SetPreview(""); ui.SetButtons(); ui.HideReport();
+            ui.SetLog(""); ui.SetPreview(""); ui.SetButtons(); ui.HideReport(); _notes.Clear();
             StartCoroutine(Initiative());
         }
 
@@ -173,7 +188,7 @@ namespace DiceCombat
             {
                 _m.playerFirst = true;
                 RefreshTop();
-                ui.SetHint("他还倒在地上，这回合你先手、他不会出手。");
+                ui.SetHint("他倒在地上：这回合他不会出手。");
                 ui.SetButtons(("掷骰", null, true, Roll));
                 _phase = Phase.Intent;
                 yield break;
@@ -197,12 +212,16 @@ namespace DiceCombat
             if (!_m.playerFirst)
             {
                 yield return EnemyRoll();
-                ui.SetHint(detail + "\n" + (Tutorial ? "他先手，已经掷出招式了。你是后手：看清楚再掷，还能拿骰子去<b>砸碎</b>他的骰子。" : "他先手。看清楚他的骰子，再掷骰。"));
+                Note("先", detail);
+                ui.SetHint("他先手：看清他的骰子，再掷骰。");
+                Tip("second", "你是后手", "他先掷，招式已经摆在上面了。\n\n后手的好处：你看得到他要出什么招，可以拿骰子当<b>盾</b>挡，或拿去<b>砸碎</b>他的骰子，拆掉他的招式。");
             }
             else
             {
                 RefreshTop();
-                ui.SetHint(detail + "\n" + (Tutorial ? "你先手！他还没掷骰。你先出招，伤害先打出去——击倒或打死他，他这回合就出不了手。" : "你先手：他还没掷骰，先出招。"));
+                Note("先", detail);
+                ui.SetHint("你先手：他还没掷骰，先出招。");
+                Tip("first", "你是先手", "他还没掷骰。你的伤害先打出去：\n\n先手<b>打死</b>或<b>击倒</b>他，他这回合就出不了手。");
             }
             _phase = Phase.Intent;
             ui.SetButtons(("掷骰", null, true, Roll));
@@ -265,15 +284,15 @@ namespace DiceCombat
             if (tray.Dice.Count < 4 && thrown.Any(d => d.TopFace.kind == FaceKind.Boom))
             {
                 var extra = tray.Add(boot.publicDie, false, boot.Mat(DieLook.Wood)); extra.onClick = OnDieClicked;
-                msg.Add("<b>爆</b>：多掷一颗！");
+                Note("爆", "爆：多掷一颗！");
                 bool done = false; yield return tray.Throw(new List<DieView> { extra }, () => done = true);
                 while (!done) yield return null;
                 thrown.Add(extra);
             }
             // 骷髅自伤
             int sk = thrown.Count(d => d.TopFace.kind == FaceKind.Skull);
-            if (sk > 0) { _m.hp -= 2 * sk; msg.Add($"掷到骷髅，你自伤 {2 * sk}"); ui.Float($"-{2 * sk}", new Color(1f, .4f, .35f), .36f); sfx.Skull(); }
-            if (thrown.Any(d => d.TopFace.kind == FaceKind.Eye)) { _m.seeNext = true; msg.Add("<b>窥视</b>：下回合你的先手骰 +3"); }
+            if (sk > 0) { _m.hp -= 2 * sk; Note("骷", "掷到骷髅：自伤", $"-{2 * sk}", CombatModel.Result.Kind.Take); ui.Float($"-{2 * sk}", new Color(1f, .4f, .35f), .36f); sfx.Skull(); }
+            if (thrown.Any(d => d.TopFace.kind == FaceKind.Eye)) { _m.seeNext = true; Note("窥", "窥视：下回合先手骰 +3"); }
 
             if (first)
             {
@@ -285,7 +304,7 @@ namespace DiceCombat
                     if (f.IsNumber && f.value < 6)
                     {
                         int target = _core.faces.FindIndex(x => x.IsNumber && x.value == f.value + 1);
-                        if (target >= 0) { tray.ShowFace(c, target); msg.Add("<b>完美格挡</b>：你的骰 +1"); ui.Float("+1", new Color(1f, .85f, .4f), .5f); }
+                        if (target >= 0) { tray.ShowFace(c, target); Note("盾", "完美格挡：你的骰 +1"); ui.Float("+1", new Color(1f, .85f, .4f), .5f); }
                     }
                 }
                 // 出千：上回合恶魔赌徒出千，把你点数最大的那颗翻成最小
@@ -304,7 +323,7 @@ namespace DiceCombat
                             tray.ShowFace(best, lo); best.Refresh();
                             sfx.Play("padlock", .6f);
                             ui.Float("出千！", new Color(1f, .8f, .3f), .5f, 70);
-                            msg.Add($"<b>出千</b>：他伸手把你的{best.def.displayName}从 {bv} 翻成 {lv}");
+                            Note("千", $"出千：你的{best.def.displayName} {bv} 被翻成 {lv}", "", CombatModel.Result.Kind.Take);
                         }
                     }
                 }
@@ -316,18 +335,18 @@ namespace DiceCombat
                     _sealed.Add(si); tray.Dice[si].sealedDie = true; tray.Dice[si].Refresh();
                     SealFx.Seal(tray.Dice[si], bite: true);   // 獠牙咬住 → 铁链锁住（咬声在特效里播）
                     yield return new WaitForSeconds(.9f);
-                    msg.Add($"<b>暴食</b>：{_m.enemy.displayName}咬住了你一颗{tray.Dice[si].def.displayName}，这回合不能用");
+                    Note("锁", $"暴食：咬住你的{tray.Dice[si].def.displayName}，这回合不能用", "", CombatModel.Result.Kind.Take);
                 }
             }
             RefreshTop();
             if (_m.hp <= 0) { Lose(); yield break; }
 
             int maxR = 2;
-            if (_rerolls >= maxR) { ToAssign(string.Join("\n", msg)); yield break; }
+            if (_rerolls >= maxR) { ToAssign(""); yield break; }
             _phase = Phase.Keep;
             UpdatePreview();
-            ui.SetHint(string.Join("\n", msg) + (msg.Count > 0 ? "\n" : "") +
-                       (Tutorial && first ? "点选不满意的骰子，按<b>重掷所选</b>（最多 2 次），去凑对子、顺子、豹子。" : "选要重掷的骰子，或按<b>就这样</b>。"));
+            ui.SetHint("点不满意的骰子重掷，或按「就这样」。");
+            if (first) Tip("reroll", "重掷", "点选不满意的骰子，按<b>重掷所选</b>：\n·\u00A0第 1 次免费\n·\u00A0第 2 次掉 2 血\n\n去凑对子、顺子、豹子。");
             ui.SetButtons(("就这样", null, false, () => ToAssign("")),
                           ("重掷所选", _rerolls == 0 ? "免费" : "掉 2 点血", true, Reroll));
         }
@@ -361,9 +380,8 @@ namespace DiceCombat
             StartCoroutine(tray.Arrange());
             UpdatePreview();
             bool canSmash = _enemyRolled && !_m.playerFirst;
-            ui.SetHint((string.IsNullOrEmpty(pre) ? "" : pre + "\n") + (Tutorial
-                ? "点骰子把它变成<b>盾</b>（点数 = 格挡）" + (canSmash ? "，再点一次变成<b>砸骰</b>（砸碎他一颗点数不比它大的骰子，拆掉他的招式）" : "") + "，剩下的组成招式。" + (canSmash ? "\n<b>一颗盾都不拿</b>：和他<b>拼招</b>，强的打断弱的。" : "\n你先手：不拼招，你的招式先打出去。")
-                : "点骰子切换：<b>盾</b>" + (canSmash ? " → <b>砸骰</b>" : "") + " → 招式。再按<b>出招</b>。"));
+            ui.SetHint(canSmash ? "点骰子：盾 → 砸骰 → 招式，再按出招。" : "点骰子当盾或招式，再按出招。");
+            Tip("assign", "分配骰子", "点一下骰子 → 变成<b>盾</b>（点数 = 挡掉的伤害）。" + (canSmash ? "\n再点一下 → 变成<b>砸骰</b>：砸碎他一颗点数不比它大的骰子，拆掉他的招式。" : "") + "\n剩下的骰子组成你的<b>招式</b>。\n\n" + (canSmash ? "<b>一颗盾都不拿</b>：和他<b>拼招</b>，强的打断弱的。" : "你先手：不拼招，你的招式先打出去。"));
             ui.SetButtons(("出招", null, true, () => StartCoroutine(Fight())));
         }
 
@@ -382,7 +400,7 @@ namespace DiceCombat
                     _block.Remove(i); d.blocked = false;
                     int target = BestSmashTarget(i);
                     if (target < 0 && _enemyRolled && !_m.playerFirst && tray.Foes.Any(f => f.Sides > d.Sides))
-                        ui.SetHint($"你这颗是 d{d.Sides}，砸不碎他的 d{tray.Foes.Max(f => f.Sides)}：小骰子砸不碎大骰子。");
+                        ui.SetHint($"d{d.Sides} 砸不碎他的 d{tray.Foes.Max(f => f.Sides)}：小骰砸不碎大骰。");
                     if (target >= 0)
                     {
                         _smash[i] = target; d.smashing = true; d.smashTarget = tray.Foes[target];
@@ -441,7 +459,7 @@ namespace DiceCombat
             if (_smash.Count > 0) s += $"   <color=#f08a5a>砸碎 {_smash.Count} 颗</color>";
             ui.SetPreview(s);   // 只留一行；先手 / 拼招的说明放在下面的提示文字里，不再挤在这里压到血条
             if (_phase == Phase.Assign && _enemyRolled && it.kind == IntentKind.Attack && !_m.enemyStunned && !_m.playerFirst)
-                ui.SetHint(_block.Count > 0 ? "有拿盾：不拼招，两边都打中。\n再点一下骰子可以改成砸骰。" : "没拿盾：会和他拼招，强的打断弱的。\n点骰子可以拿去当盾或砸骰。");
+                ui.SetHint(_block.Count > 0 ? "有拿盾：不拼招，两边都打中。" : "没拿盾：会和他拼招，强的打断弱的。");
             // 没用到的骰子变暗
             var used = mv?.used ?? new List<int>();
             for (int i = 0; i < tray.Dice.Count; i++)

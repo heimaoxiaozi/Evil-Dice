@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -83,8 +84,8 @@ namespace DiceCombat
             _preview = UIKit.Label("Preview", bot, "", 44, Parch); UIKit.Anchor(_preview.rectTransform, .05f, .87f, .95f, .985f);
             _preview.horizontalOverflow = HorizontalWrapMode.Overflow; _preview.verticalOverflow = VerticalWrapMode.Truncate;   // 一行，不会往上压到骰盘
             (_pBar, _pHp) = ThickBar(bot, .05f, .77f, .95f, .85f, Green);
-            _hint = UIKit.Label("Hint", bot, "", L3, new Color(.68f, .62f, .52f), TextAnchor.MiddleLeft); UIKit.Anchor(_hint.rectTransform, .05f, .5f, .95f, .75f);
-            _hint.lineSpacing = 1.15f;
+            _hint = UIKit.Label("Hint", bot, "", L3, new Color(.78f, .71f, .58f), TextAnchor.MiddleCenter); UIKit.Anchor(_hint.rectTransform, .03f, .485f, .97f, .565f);
+            _hint.horizontalOverflow = HorizontalWrapMode.Overflow; _hint.verticalOverflow = VerticalWrapMode.Truncate;   // 提示只有一行，不会压到血条和按钮
             _buttons = UIKit.Rect("Buttons", bot); UIKit.Anchor(_buttons, .05f, .27f, .95f, .47f);
             var hl = _buttons.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 24; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
             _core = UIKit.Label("Core", bot, "", L3, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(_core.rectTransform, .04f, .03f, .96f, .17f);
@@ -201,19 +202,29 @@ namespace DiceCombat
         // —— 战报条：出招后一行一件事，留在血条和按钮之间，按「下一回合」才收起来 ——
         RectTransform _report; Coroutine _reportCo;
         public void HideReport() { if (_reportCo != null) StopCoroutine(_reportCo); if (_report) Destroy(_report.gameObject); _report = null; _hint.enabled = true; }
-        public void ShowReport(IList<CombatModel.Result.Row> rows)
+        /// 出招结果：占满血条和按钮中间（提示收起来）
+        public void ShowReport(IList<CombatModel.Result.Row> rows) => Report(rows, true, 0);
+        /// 这回合发生的事：最多 2 行，留下面一行给提示
+        public void ShowNotes(IList<CombatModel.Result.Row> rows)
+        {
+            int shown = _report ? _report.childCount : 0;   // 之前已经出现的行不再弹，只有最新那条弹出来
+            int total = rows == null ? 0 : Mathf.Min(rows.Count, 2);
+            Report(rows, false, Mathf.Clamp(Mathf.Min(shown, total - 1), 0, 2));
+        }
+        void Report(IList<CombatModel.Result.Row> rows, bool full, int skipAnim)
         {
             HideReport();
             if (rows == null || rows.Count == 0) return;
-            _hint.enabled = false;
+            _hint.enabled = !full;
             _report = UIKit.Rect("Report", _hint.transform.parent);
-            UIKit.Anchor(_report, .05f, .485f, .95f, .765f);
-            int n = Mathf.Min(4, rows.Count);
-            _reportCo = StartCoroutine(ReportIn(rows, n));
+            UIKit.Anchor(_report, .05f, full ? .485f : .57f, .95f, .765f);
+            var list = full ? rows : rows.Skip(Mathf.Max(0, rows.Count - 2)).ToList();   // 纸条只留最新两条
+            int n = full ? Mathf.Min(4, list.Count) : list.Count;
+            _reportCo = StartCoroutine(ReportIn(list, n, full ? 3 : 2, skipAnim));
         }
-        IEnumerator ReportIn(IList<CombatModel.Result.Row> rows, int n)
+        IEnumerator ReportIn(IList<CombatModel.Result.Row> rows, int n, int minSlots, int skipAnim)
         {
-            float slot = 1f / Mathf.Max(3, n);   // 最多 4 行；1～3 行时一行占三分之一高
+            float slot = 1f / Mathf.Max(minSlots, n);   // 一行的高度
             int fs = n >= 4 ? 30 : 34, ns = n >= 4 ? 40 : 48;
             for (int i = 0; i < n; i++)
             {
@@ -252,6 +263,7 @@ namespace DiceCombat
                     num.rectTransform.offsetMin = new Vector2(-150, 0); num.rectTransform.offsetMax = new Vector2(-16, 0);
                     num.horizontalOverflow = HorizontalWrapMode.Overflow;
                 }
+                if (i < skipAnim) continue;   // 已经显示过的行不再弹一次
                 // 一行一行弹出来
                 row.localScale = new Vector3(1f, .2f, 1f);
                 for (float k = 0; k < 1f; k += Time.unscaledDeltaTime / .14f) { if (!row) yield break; row.localScale = new Vector3(1f, Mathf.Lerp(.2f, 1f, k), 1f); yield return null; }
