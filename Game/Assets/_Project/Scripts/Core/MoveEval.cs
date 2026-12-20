@@ -12,6 +12,7 @@ namespace DiceCombat
         public int[] hits;            // 连击的每一下；null = 单下
         public bool pierce, stun, counter, unbreakable, extraNext, special;
         public List<int> used = new List<int>();   // 用到的骰子索引
+        public string note;           // 额外说明（例如「10 当 4」）
 
         public static readonly string[] RankName = { "散点", "对子", "顺子", "豹子" };
         public string RankLabel => RankName[rank];
@@ -30,6 +31,15 @@ namespace DiceCombat
             var idx = candidates.Where(i => faces[i].CanCombo).ToList();   // 骷髅等特殊面不参与组招式
             if (idx.Count == 0) return null;
             var best0 = BestCombo(faces, idx);
+            // 大点数折算：你的骰 7 以上，凑招式时可以减 6 来算（7 当 1 … 12 当 6）；散点、盾、砸骰仍用大数字
+            if (coreSides > 6 && idx.Contains(0) && faces[0].IsNumber && faces[0].value >= 7)
+            {
+                int v0 = faces[0].value;
+                var folded = new List<Face>(faces); folded[0] = Face.Num(v0 - 6);
+                var fm = BestCombo(folded, idx);
+                if (fm != null && fm.rank >= 1 && fm.used.Contains(0) && (best0 == null || fm.rank > best0.rank || (fm.rank == best0.rank && fm.Power > best0.Power)))
+                { fm.note = $"{v0} 当 {v0 - 6}"; best0 = fm; }
+            }
             // 大骰专属：你的骰掷出 7 以上
             if (coreSides > 6 && idx.Contains(0) && faces[0].IsNumber && faces[0].value >= 7)
             {

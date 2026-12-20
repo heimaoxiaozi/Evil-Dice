@@ -40,6 +40,7 @@ namespace DiceCombat
         readonly List<string> _charms = new List<string>();   // 护符（最多 3 个）
         bool _tuned, _tuning;           // 这回合用过筹码改点了吗 / 正在选要改的骰子
         int _streak; bool _jokerNext;
+        bool _dazeNext;                 // 震慑：你的大骰掷到最大面，他下回合先手骰 -3
         int _revives;                   // 恶魔的交易：这一局复活过几次（最多 2 次，20 / 40 筹码）   // 连胜：连两回合招式打中 → 下回合你的骰第一次掷当 Joker
         const int TuneCost = 5;
         readonly List<CombatModel.Result.Row> _notes = new List<CombatModel.Result.Row>();   // 这回合发生的事（先手骰、骷髅、暴食……），显示成纸条
@@ -209,10 +210,11 @@ namespace DiceCombat
             yield return tray.Throw(new List<DieView> { mine, foe }, () => done = true);
             while (!done) yield return null;
             int myBonus = (_m.seeNext ? 3 : 0) + (_charms.Contains("seer") ? 2 : 0); _m.seeNext = false;
-            int pv = mine.TopFace.value + myBonus, ev = foe.TopFace.value + EnemyDice.InitBonus(e);
+            int daze = _dazeNext ? 3 : 0; _dazeNext = false;
+            int pv = mine.TopFace.value + myBonus, ev = foe.TopFace.value + EnemyDice.InitBonus(e) - daze;
             bool iWon = pv >= ev;   // 平手算你
             _m.playerRush = false; _m.enemyRush = false;
-            string detail = $"先手骰：你 {mine.TopFace.value}{(myBonus > 0 ? "+" + myBonus : "")} 对 他 {foe.TopFace.value}{(EnemyDice.InitBonus(e) > 0 ? "+" + EnemyDice.InitBonus(e) : "")}";
+            string detail = $"先手骰：你 {mine.TopFace.value}{(myBonus > 0 ? "+" + myBonus : "")} 对 他 {foe.TopFace.value}{(EnemyDice.InitBonus(e) > 0 ? "+" + EnemyDice.InitBonus(e) : "")}{(daze > 0 ? "-3（震慑）" : "")}";
             ui.Float(iWon ? "你赢了先手骰" : "他赢了先手骰", iWon ? new Color(.95f, .85f, .55f) : new Color(1f, .45f, .35f), .52f, 72);
             ui.Narrate(Pick(iWon ? NarrFirstMe : NarrFirstFoe));
             sfx.Bell();
@@ -550,7 +552,7 @@ namespace DiceCombat
             int blk = _block.Sum(i => faces[i].IsNumber ? faces[i].value : faces[i].kind == FaceKind.Wild ? 6 : 0);
             if (blk > 0 && _charms.Contains("plate")) blk += 2;
             var it = _m.Current;
-            string s = mv == null ? "没有出招" : $"{(mv.special ? "★ " : "")}{mv.name} {mv.DamageText}{(_m.playerRush ? $"<color=#f0c060>+{CombatModel.RushBonus}</color>" : "")}  <size=32>{mv.RankLabel}{(mv.pierce ? "·无视护甲" : "")}{(mv.stun ? "·击倒" : "")}</size>";
+            string s = mv == null ? "没有出招" : $"{(mv.special ? "★ " : "")}{mv.name} {mv.DamageText}{(_m.playerRush ? $"<color=#f0c060>+{CombatModel.RushBonus}</color>" : "")}  <size=32>{mv.RankLabel}{(mv.pierce ? "·无视护甲" : "")}{(mv.stun ? "·击倒" : "")}{(mv.note != null ? "·" + mv.note : "")}</size>";
             if (blk > 0) s += $"   <color=#9cc4ff>盾 {blk}{(it.kind == IntentKind.Attack && !_m.enemyStunned && blk == _m.TotalIncoming(it) ? " ★完美" : "")}</color>";
             if (_smash.Count > 0) s += $"   <color=#f08a5a>砸碎 {_smash.Count} 颗</color>";
             ui.SetPreview(s);   // 只留一行；先手 / 拼招的说明放在下面的提示文字里，不再挤在这里压到血条
@@ -664,6 +666,9 @@ namespace DiceCombat
                 _cheatPending = true;
                 r.Add("千", "出千：下回合他会翻你一颗骰子", "", CombatModel.Result.Kind.Note, "<b>出千</b>：下回合他会偷偷翻你一颗骰子");
             }
+            // 震慑：你的大骰（d8 以上）掷到最大面 → 他下回合先手骰 -3
+            if (tray.Dice.Count > 0 && tray.Dice[0].MaxNumber > 6 && !Unusable().Contains(0) && tray.Dice[0].TopFace.IsNumber && tray.Dice[0].TopFace.value == tray.Dice[0].MaxNumber && _m.enemyHp > 0)
+            { _dazeNext = true; r.Add("震", "震慑：他下回合先手骰 -3", "", CombatModel.Result.Kind.Note, "震慑"); }
             // 连胜：连续两回合招式打中 → 下回合你的骰第一次掷当 Joker
             if (r.dealt > 0 && !r.playerCancelled) { _streak++; if (_streak >= 2) { _streak = 0; _jokerNext = true; r.Add("连", "连胜：下回合你的骰当 Joker", "", CombatModel.Result.Kind.Note, "连胜"); } }
             else _streak = 0;
