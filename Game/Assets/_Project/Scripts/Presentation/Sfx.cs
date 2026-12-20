@@ -44,6 +44,10 @@ namespace DiceCombat
             Load("ghoul_eat", null, "ghoul_eat_1", "ghoul_eat_2", "ghoul_eat_3");
             Load("ghoul_hurt", null, "ghoul_hurt_1", "ghoul_hurt_2");
             Load("ghoul_die", null, "ghoul_die_1");
+            // 第三到第六层的怪（Pixabay，打包时下载）
+            foreach (var id in new[] { "witch", "corpse", "knight", "gambler" })
+                foreach (var w in new[] { "roar", "attack", "hurt", "die", "eat" })
+                    Load($"{id}_{w}", null, $"{id}_{w}_1");
             LoadPref("ghoul_roar", null, new[] { "ghoul_roar_2", "ghoul_roar_3" }, "ghoul_roar_1");
             LoadPref("exec_attack", null, new[] { "exec_attack_4", "exec_attack_5" }, "exec_attack_1", "exec_attack_2", "exec_attack_3");
             Load("exec_hurt", null, "exec_hurt_1");

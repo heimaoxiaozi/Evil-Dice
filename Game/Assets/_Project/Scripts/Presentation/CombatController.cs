@@ -495,7 +495,7 @@ namespace DiceCombat
                 if (!enemyActs || r.enemyCancelled) yield break;
                 if (intent.kind == IntentKind.Attack && !r.clashWon && foeDice.Count > 0) yield return tray.Punch(foeDice);
                 if (intent.kind == IntentKind.Attack) sfx.Enemy(_m.enemy.id, "attack");
-                else if (intent.kind == IntentKind.Buff && _m.enemy.id == "ghoul" && intent.heal > 0) sfx.Enemy("ghoul", "eat");
+                else if (intent.kind == IntentKind.Buff && intent.heal > 0) sfx.Enemy(_m.enemy.id, "eat");
                 else if (intent.kind == IntentKind.Defend) sfx.Block();
                 if (r.blocked > 0) { sfx.Block(); ui.Float($"格挡 {r.blocked}", new Color(.6f, .77f, 1f), .5f, 54); }
                 if (r.taken > 0) { sfx.Hurt(); ui.ClawFx(); ui.Float($"-{r.taken}", new Color(1f, .4f, .35f), .36f); ui.Flash(new Color(.8f, .1f, .1f)); if (r.taken >= 10) { ui.Shake(24); UIKit.Vibrate(); } }
