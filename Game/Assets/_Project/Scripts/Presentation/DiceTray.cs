@@ -419,7 +419,7 @@ namespace DiceCombat
                 }
                 yield return null;
             }
-            PlaceTempLabels();
+            // PlaceTempLabels();   // 先手骰头上的「你」「他」拿掉（2026-12-20）
         }
 
         // —— 先手骰头上的名牌（「你」「他」）——
