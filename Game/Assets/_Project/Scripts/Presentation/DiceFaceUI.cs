@@ -54,7 +54,7 @@ namespace DiceCombat
                 {
                     var img = new GameObject("Icon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
                     img.transform.SetParent(rt, false); img.sprite = icon; img.preserveAspect = true; img.raycastTarget = false;
-                    img.color = f.kind == FaceKind.Skull && look != DieLook.Blood ? new Color(1f, .3f, .25f) : Color.white;
+                    img.color = Color.white;   // 骷髅改成骨白色图案，不再染红
                     UIKit.Anchor(img.rectTransform, .1f, .1f, .9f, .9f);
                 }
                 else
