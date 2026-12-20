@@ -28,6 +28,40 @@ namespace DiceCombat
         public bool playerRush, enemyRush;   // 抢攻：赢了先手骰选先出手，这回合伤害 +2
         public const int RushBonus = 2;
 
+        // —— 恶魔看穿：连续用同一招（散点不算）伤害打折，换一招就重置 ——
+        public string lastMove; public int repeat;   // 上一招的名字、已经连续用了几次
+        public static bool Watched(Move mv) => mv != null && mv.rank >= 1 && !mv.counter;
+        /// 这一招再用一次会被看穿几次（0 = 没被看穿）
+        public int RepeatCount(Move mv) => Watched(mv) && mv.name == lastMove ? repeat : 0;
+        public float FatigueMul(Move mv)
+        {
+            int n = RepeatCount(mv);
+            if (n <= 0) return 1f;
+            if (enemy.id == "gambler") return n >= 2 ? 0f : .4f;   // 庄家规矩：看穿得更快，第 3 次直接打断
+            return n >= 2 ? .4f : .7f;
+        }
+        public static string FatigueLabel(float mul) => mul <= 0 ? "被庄家打断" : $"-{Mathf.RoundToInt((1 - mul) * 100)}%";
+
+        // —— 后期精英和 Boss 的克制特质 ——
+        public static string CounterText(string id) => id switch
+        {
+            "nun" => "圣痕：你每掷出一个 6 或 Joker，她回 3 血。",
+            "knight" => "盾墙：对子、豹子打他伤害 -30%；顺子（连击）每一下 +2。",
+            "dealer" => "看牌：豹子（包括 6-6-6 魔王）打他伤害减半。",
+            "gambler" => "庄家规矩：恶魔看穿更快——同一招第 2 次 -60%，第 3 次直接被打断。",
+            _ => null,
+        };
+        /// 克制特质改招式的伤害（每一下）；返回说明（没有改动回 null）
+        public string CounterMod(Move mv, List<int> hits)
+        {
+            if (mv == null || mv.counter || hits.Count == 0) return null;
+            string id = enemy.id;
+            if (id == "knight" && (mv.rank == 1 || mv.rank == 3)) { for (int i = 0; i < hits.Count; i++) hits[i] = Mathf.Max(1, (int)System.Math.Round(hits[i] * .7)); return "盾墙 -30%"; }
+            if (id == "knight" && mv.rank == 2) { for (int i = 0; i < hits.Count; i++) hits[i] += 2; return "盾墙：顺子每下 +2"; }
+            if (id == "dealer" && mv.rank == 3) { for (int i = 0; i < hits.Count; i++) hits[i] = Mathf.Max(1, hits[i] / 2); return "看牌 -50%"; }
+            return null;
+        }
+
         /// 旧版固定意图表（敌人没有骰子时才用）。
         public IntentDef Intent(int t)
         {
@@ -96,6 +130,16 @@ namespace DiceCombat
                 if (mv.rank == 1 && charms.Contains("fang")) myHits[0] += 2;                 // 磨利的牙
                 if (mv.rank == 2 && charms.Contains("chain")) myHits.Add(myHits.Min());      // 连环锁
             }
+            string counterNote = CounterMod(mv, myHits);
+            float fat = FatigueMul(mv);
+            if (fat < 1f && myHits.Count > 0)
+            {
+                int n = RepeatCount(mv) + 1;
+                if (fat <= 0) myHits.Clear();
+                else for (int h = 0; h < myHits.Count; h++) myHits[h] = Mathf.Max(1, (int)System.Math.Round(myHits[h] * fat));
+                r.Add("看", $"恶魔看穿：连续第 {n} 次{mv.name} {FatigueLabel(fat)}", "", Result.Kind.Note, $"<b>恶魔看穿</b>：连续第 {n} 次{mv.name}，{FatigueLabel(fat)}");
+            }
+            if (counterNote != null && myHits.Count > 0) r.Add("克", $"{enemy.displayName}的{counterNote}", "", Result.Kind.Note, $"{enemy.displayName}的{counterNote}");
             var enemyHits = enemyAttacks ? Enumerable.Repeat(it.damage, Mathf.Max(1, it.hits)).ToList() : new List<int>();
 
             // 铁律：铁面刽子手举盾的回合，盾一定先生效，对子不能无视护甲
@@ -190,6 +234,16 @@ namespace DiceCombat
                 hp -= 6; enemyHp -= 12; r.selfDamage += 6; r.dealt += 12;
                 r.Add("骷", "献祭：你付出 6 血", "-12", Result.Kind.Deal, "<b>献祭</b>：两颗骷髅！你付出 6 血，他受到 <b>12</b> 真实伤害");
             }
+
+            // 圣痕（血之修女）：每个朝上的 6 或 Joker 让她回 3 血
+            if (enemy.id == "nun" && enemyHp > 0)
+            {
+                int n6 = faces.Count(f => (f.IsNumber && f.value == 6) || f.kind == FaceKind.Wild);
+                if (n6 > 0) { int heal = System.Math.Min(3 * n6, enemy.maxHp - enemyHp); if (heal > 0) { enemyHp += heal; r.Add("圣", $"圣痕：{n6} 个 6/Joker，她回血", $"+{heal}", Result.Kind.Buff, $"<b>圣痕</b>：她回 {heal} 血"); } }
+            }
+            // 记下这一招（看穿用）；全拿去当盾没出招时不重置
+            if (Watched(mv)) { if (mv.name == lastMove) repeat++; else { lastMove = mv.name; repeat = 1; } }
+            else if (mv != null) { lastMove = null; repeat = 0; }
 
             if (stunnedNow) enemyStunned = false;
             if (stunNext) { enemyStunned = true; stunNext = false; }

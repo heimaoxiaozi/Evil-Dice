@@ -623,6 +623,13 @@ namespace DiceCombat
             if (blk > 0 && _charms.Contains("plate")) blk += 2;
             var it = _m.Current;
             string s = mv == null ? "没有出招" : $"{(mv.special ? "★ " : "")}{mv.name} {mv.DamageText}{(_m.playerRush ? $"<color=#f0c060>+{CombatModel.RushBonus}</color>" : "")}  <size=32>{mv.RankLabel}{(mv.pierce ? "·无视护甲" : "")}{(mv.stun ? "·击倒" : "")}{(mv.note != null ? "·" + mv.note : "")}</size>";
+            if (mv != null)
+            {
+                float fat = _m.FatigueMul(mv);
+                if (fat < 1f) s += $"   <color=#ff9a5c>看穿 {CombatModel.FatigueLabel(fat)}</color>";
+                var tmp = new List<int> { 10 }; string cn = _m.CounterMod(mv, tmp);
+                if (cn != null) s += $"   <color=#ff9a5c>{cn}</color>";
+            }
             if (blk > 0) s += $"   <color=#9cc4ff>盾 {blk}{(it.kind == IntentKind.Attack && !_m.enemyStunned && blk == _m.TotalIncoming(it) ? " ★完美" : "")}</color>";
             if (_smash.Count > 0) s += $"   <color=#f08a5a>砸碎 {_smash.Count} 颗</color>";
             ui.SetPreview(s);   // 只留一行；先手 / 拼招的说明放在下面的提示文字里，不再挤在这里压到血条
@@ -965,7 +972,10 @@ namespace DiceCombat
                     ui.Modal("换面 3/3", $"点{p.displayName}上要换过来的那一面：");
                     ui.AddModalFaceSlots(p.faces, p.look, b =>
                     {
-                        var fa = _core.faces[a]; _core.faces[a] = p.faces[b]; p.faces[b] = fa;
+                        var fb = p.faces[b];
+                        bool same = _core.faces[a].kind == fb.kind && _core.faces[a].value == fb.value;
+                        if (!same && Capped(fb)) { CapRefused(fb, () => SwapFaces(next)); return; }
+                        var fa = _core.faces[a]; _core.faces[a] = fb; p.faces[b] = fa;
                         ShowCore();
                         ui.Modal("换好了", "");
                         ui.AddModalFaceRow(_core.faces, DieLook.Core, "你的骰", 40f);
@@ -1155,6 +1165,7 @@ namespace DiceCombat
                 {
                     var pool = new[] { FaceKind.Boom, FaceKind.Eye, FaceKind.Wild, FaceKind.Thorn, FaceKind.Blood, FaceKind.Skull };
                     var k = pool[Random.Range(0, pool.Length)];
+                    if (k == FaceKind.Wild && Capped(Face.Of(FaceKind.Wild))) k = FaceKind.Blood;   // Joker 满了就刻成血
                     int i = Random.Range(0, _core.faces.Count);
                     var before = new List<Face>(_core.faces);
                     string old = _core.faces[i].IsNumber ? _core.faces[i].value.ToString() : Face.Name(_core.faces[i].kind);
@@ -1182,11 +1193,24 @@ namespace DiceCombat
                 ("离开", null, leave));
         }
 
+        // 刻面上限：你的骰最多 2 个 Joker；同一个点数最多 2 面
+        public const int FaceCap = 2;
+        int CoreCount(Face f) => _core.faces.Count(x => f.kind == FaceKind.Wild ? x.kind == FaceKind.Wild : x.IsNumber && f.IsNumber && x.value == f.value);
+        bool Capped(Face f) => (f.kind == FaceKind.Wild || f.IsNumber) && CoreCount(f) >= FaceCap;
+        void CapRefused(Face f, System.Action back)
+        {
+            string what = f.kind == FaceKind.Wild ? "Joker" : $"「{f.value}」";
+            ui.Modal("刻不下去", $"你的骰上已经有 {FaceCap} 个{what}了（同一个点数、Joker 最多 {FaceCap} 面）。");
+            ui.AddModalFaceRow(_core.faces, DieLook.Core, "你的骰", 40f);
+            ui.AddModalChoice("换一个", null, back);
+        }
+
         System.Action _onEngraved;   // 刻完才扣钱（商店）
         void Engrave(System.Action next, System.Action onEngraved = null)
         {
             _onEngraved = onEngraved;
             var pool = new List<FaceKind> { FaceKind.Boom, FaceKind.Eye, FaceKind.Wild, FaceKind.Thorn, FaceKind.Blood, FaceKind.Skull };
+            if (Capped(Face.Of(FaceKind.Wild))) pool.Remove(FaceKind.Wild);
             var picks = pool.OrderBy(_ => Random.value).Take(3).ToList();
             var choices = picks.Select(k => ($"「{Face.Of(k).Label}」{Face.Name(k)}", Face.Desc(k), (System.Action)(() => ChooseSlot(k, next)))).ToList();
             choices.Add(("刻成数字", "把一面改成你想要的点数（例如多刻一个 6，更容易凑 6-6）", () => ChooseNumber(next)));
@@ -1196,9 +1220,9 @@ namespace DiceCombat
 
         void ChooseNumber(System.Action next)
         {
-            ui.Modal("刻成数字", "先选要刻的点数：");
+            ui.Modal("刻成数字", $"先选要刻的点数（同一个点数最多 {FaceCap} 面，已经满的不会出现）：");
             int max = Mathf.Max(6, _core.faces.Count);
-            var nums = new List<Face>(); for (int v = 1; v <= max; v++) nums.Add(Face.Num(v));
+            var nums = new List<Face>(); for (int v = 1; v <= max; v++) if (!Capped(Face.Num(v))) nums.Add(Face.Num(v));
             ui.AddModalFaceSlots(nums, DieLook.Core, i =>
             {
                 var f = nums[i];
@@ -1230,6 +1254,8 @@ namespace DiceCombat
             var (head, moves, tail) = EnemyDice.SheetParts(e);
             // 开场就对你生效的特殊效果（例如腐臭）放最上面，用醒目的颜色
             string warn = (extra ?? "").Trim('\n', ' ');
+            string ctr = CombatModel.CounterText(e.id);
+            if (ctr != null) warn = (warn.Length > 0 ? warn + "\n" : "") + "克制 · " + ctr;
             if (warn.Length > 0)
             {
                 ui.Modal(title, "");
@@ -1261,7 +1287,7 @@ namespace DiceCombat
         void ShowRules()
         {
             ui.Modal("规则", "一回合：掷先手骰（大的赢，平手算你；赢的人选抢攻或观望）→ 后手的人看着对方的骰子再掷 → 掷 3 颗（你的骰 + 2 普通骰）→ 选骰重掷（最多 2 次，第 2 次掉 2 血）→ 点骰子分成「盾」「砸骰」和「招式」→ 出招\n\n" +
-                "抢攻（先手）：伤害 +2，先打出去；先手打死或击倒他，他这回合就出不了手，但看不到他的招。\n观望：让对方先掷。\n后手：看得到他掷了什么，还能<b>砸骰</b>——用一颗点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。小骰子砸不碎大骰子（d6 砸不动 d12）。\n\n一局：4 幕 × 5 场（3 场普通 → 精英 → Boss），一共 20 场。每打完一场自动存档。\n血量：会带到下一场，每打赢一场回 10 血；打完一幕（打赢 Boss）回满血。「血」面出招时朝上回 3 血。\n筹码：普通 12、精英 20、Boss 30。每场普通战和精英战之后有两扇门二选一：事件、黑市、营火。\n精英和 Boss 一定掉护符。\n你的骰：打赢第 1 场和每个 Boss 可以升一阶（也可以不升，最大血 +5） d6 → d8 → d10 → d12，点数更大，但比较难凑招式。\n营火：回 15 血 / 你的骰升一阶 / 刻一面 / 换面，四选一。\n大骰子（d8 以上）：凑招式时 7 以上可以减 6 来算（10 当 4）；掷到最大面会震慑他，下回合他先手骰 -3。\n\n" +
+                "抢攻（先手）：伤害 +2，先打出去；先手打死或击倒他，他这回合就出不了手，但看不到他的招。\n观望：让对方先掷。\n后手：看得到他掷了什么，还能<b>砸骰</b>——用一颗点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。小骰子砸不碎大骰子（d6 砸不动 d12）。\n\n一局：4 幕 × 5 场（3 场普通 → 精英 → Boss），一共 20 场。每打完一场自动存档。\n血量：会带到下一场，每打赢一场回 10 血；打完一幕（打赢 Boss）回满血。「血」面出招时朝上回 3 血。\n筹码：普通 12、精英 20、Boss 30。每场普通战和精英战之后有两扇门二选一：事件、黑市、营火。\n精英和 Boss 一定掉护符。\n你的骰：打赢第 1 场和每个 Boss 可以升一阶（也可以不升，最大血 +5） d6 → d8 → d10 → d12，点数更大，但比较难凑招式。\n营火：回 15 血 / 你的骰升一阶 / 刻一面 / 换面，四选一。\n刻面上限：你的骰最多 2 个 Joker，同一个点数最多 2 面。\n恶魔看穿：连续用同一招（散点不算）第 2 次伤害 -30%，第 3 次起 -60%，换一招就重置。\n大骰子（d8 以上）：凑招式时 7 以上可以减 6 来算（10 当 4）；掷到最大面会震慑他，下回合他先手骰 -3。\n\n" +
                 "他的招式表和特质：点上面的立绘查看。\n护符和筹码：点右上角「护符 · 筹码」那一行。\n改点：出招前花 5 筹码把一颗骰子 ±1（一回合一次）。\n连胜：连续两回合招式打中，下回合你的骰第一次掷当 Joker。\n倒下时：恶魔的交易，付 20 筹码复活（第二次 40），回一半血继续打，一局最多两次。\n大骰专属（你的骰 7 点以上）：重锤＝你的骰 + 普通骰对子 ×2；巨人一击＝掷到最大面，散点 ×2。\n\n" +
                 "散点：普通攻击，伤害 = 最大一颗（怪物的 +2、+1 是它们自己的特质）\n对子：重击，对子点数 ×2，无视护甲\n顺子：连续的点数，连击 3 下（7-8-9 也算）\n豹子：处决，总点数 ×1.5，击倒一回合\n\n" +
                 "盾：点数 = 挡掉的伤害，但不能组招式\n完美格挡：盾刚好等于他的伤害 → 下回合你的骰 +1\n拼招：只有你<b>后手</b>（看得到他的骰子）、又不拿盾时才会拼招：等级高的赢，同级比伤害，输的被打断。你先手时不拼招，你的招式先打出去\n\n" +
