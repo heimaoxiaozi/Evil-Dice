@@ -63,7 +63,7 @@ namespace DiceCombat
             // 你：金框 + 你的骰（点一下看骰子和招式）
             var hero = UIKit.InkPanel("Hero", top, new Color(.2f, .16f, .11f, 1f)); UIKit.Anchor(hero.rectTransform, .03f, .32f, .3f, .86f);
             UIKit.Frame(hero.transform, new Color(1f, .82f, .45f), 10f, 1.1f);
-            var heroT = UIKit.Label("HeroT", hero.transform, "<b>你</b>\n<size=24>点我看骰子</size>", 60, Parch); UIKit.Stretch(heroT.rectTransform);
+            _heroT = UIKit.Label("HeroT", hero.transform, "<b>你</b>\n<size=24>点我看骰子</size>", 60, Parch); UIKit.Stretch(_heroT.rectTransform);
             hero.raycastTarget = true;
             var hbtn = hero.gameObject.AddComponent<Button>(); hbtn.transition = Selectable.Transition.None;
             hbtn.onClick.AddListener(() => onStatus?.Invoke());
@@ -84,11 +84,18 @@ namespace DiceCombat
             _trait = UIKit.Label("Trait", top, "", 22, Muted); UIKit.Anchor(_trait.rectTransform, .62f, .86f, .97f, .875f); _trait.enabled = false;
             // 意图泡泡（中间）
             var intentCard = UIKit.Panel("IntentCard", top, Parch, false);
+            var parchSp = UIKit.Sliced("parch", new Vector4(20, 20, 20, 20)); if (parchSp) { intentCard.sprite = parchSp; intentCard.type = Image.Type.Sliced; intentCard.color = Color.white; }
             var cardRt = intentCard.rectTransform; UIKit.Anchor(cardRt, .315f, .34f, .605f, .84f);
             intentCard.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .8f);
             _intentHead = UIKit.Label("IntentHead", cardRt, "", 46, new Color(.48f, .1f, .08f), TextAnchor.MiddleCenter); UIKit.Anchor(_intentHead.rectTransform, .05f, .55f, .95f, .95f);
             _intent = UIKit.Label("Intent", cardRt, "", 24, new Color(.3f, .22f, .14f), TextAnchor.UpperCenter); UIKit.Anchor(_intent.rectTransform, .05f, .04f, .95f, .55f);
             _intent.lineSpacing = 1.1f;
+            _intentIcon = UIKit.Panel("IntentIcon", cardRt, new Color(.48f, .1f, .08f), false); _intentIcon.raycastTarget = false;
+            { var irt = _intentIcon.rectTransform; irt.anchorMin = irt.anchorMax = new Vector2(.5f, .93f); irt.sizeDelta = new Vector2(44, 44); }
+            _intentIcon.enabled = false;
+            _brkBg = UIKit.Panel("BrkBg", cardRt, new Color(.55f, .45f, .3f), false); UIKit.Anchor(_brkBg.rectTransform, .08f, .02f, .92f, .06f);
+            _brkFill = UIKit.Panel("BrkFill", _brkBg.transform, new Color(.66f, .2f, .16f), false); _brkFill.type = Image.Type.Filled; _brkFill.fillMethod = Image.FillMethod.Horizontal; _brkFill.sprite = null; UIKit.Stretch(_brkFill.rectTransform);
+            _brkBg.gameObject.SetActive(false);
             _intent.verticalOverflow = VerticalWrapMode.Overflow;
             _next = UIKit.Label("Next", top, "", 22, Muted); UIKit.Anchor(_next.rectTransform, .315f, .24f, .605f, .33f);
 
@@ -201,6 +208,158 @@ namespace DiceCombat
             else { _portrait.sprite = null; _portrait.color = new Color(1, 1, 1, 0); _portraitBg.color = new Color(e.tint.r * .35f, e.tint.g * .35f, e.tint.b * .35f, 1); _portraitHolder.text = $"<b>{e.displayName}</b>\n<size=22>（立绘位置）</size>"; }
         }
         public void SetChips(int n) { _chipN = n; RefreshStatus(); }
+        // —— 骨骰地牢精修（2026-12-20）——
+        Text _heroT; Image _intentIcon, _brkBg, _brkFill;
+        static readonly Dictionary<string, Sprite> _icons = new Dictionary<string, Sprite>();
+        /// Resources/BoneIcons 里的图标（game-icons.net，CC BY 3.0，白色，可染色）
+        public static Sprite Icon(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            if (_icons.TryGetValue(name, out var sp)) return sp;
+            var tex = Resources.Load<Texture2D>("BoneIcons/" + name);
+            sp = tex != null ? Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), 100) : null;
+            _icons[name] = sp; return sp;
+        }
+        public void SetHero(string s) { if (_heroT) CjkWrap.Set(_heroT, s); }
+        public void SetIntentIcon(string icon)
+        {
+            var sp = Icon(icon); _intentIcon.enabled = sp != null; if (sp) _intentIcon.sprite = sp;
+            _intentIcon.preserveAspect = true;
+            var hr = _intentHead.rectTransform; UIKit.Anchor(hr, .05f, .52f, .95f, sp != null ? .84f : .95f);
+        }
+        /// 破势进度条：p 0~1；p < 0 = 不显示
+        public void SetBreak(float p, bool broken)
+        {
+            _brkBg.gameObject.SetActive(p >= 0);
+            if (p >= 0) { _brkFill.fillAmount = Mathf.Clamp01(p); _brkFill.color = broken ? new Color(.3f, .6f, .25f) : new Color(.66f, .2f, .16f); }
+        }
+        // 小标签（图标 + 字）：怪物在血条下面，你在你的血条下面
+        RectTransform _foeTags, _myTags;
+        RectTransform TagRow(ref RectTransform row, bool foe)
+        {
+            if (row) return row;
+            row = UIKit.Rect(foe ? "FoeTags" : "MyTags", _pStatus.transform.parent);
+            if (foe) UIKit.Anchor(row, .5f, .005f, .97f, .1f); else UIKit.Anchor(row, .03f, .005f, .5f, .1f);
+            var hl = row.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 10; hl.childAlignment = foe ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
+            hl.childForceExpandWidth = false; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
+            return row;
+        }
+        public void SetTags(bool foe, IList<(string icon, string text, Color col)> tags)
+        {
+            var row = foe ? TagRow(ref _foeTags, true) : TagRow(ref _myTags, false);
+            if (!foe) _pStatus.text = "";
+            for (int i = row.childCount - 1; i >= 0; i--) Destroy(row.GetChild(i).gameObject);
+            foreach (var (icon, text, col) in tags)
+            {
+                var g = UIKit.Rect("Tag", row);
+                var hl = g.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 3; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childAlignment = TextAnchor.MiddleLeft;
+                var sp = Icon(icon);
+                if (sp)
+                {
+                    var im = UIKit.Panel("I", g, col, false); im.sprite = sp; im.preserveAspect = true; im.raycastTarget = false;
+                    var le = im.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = 30; le.preferredHeight = 30;
+                }
+                var t = UIKit.Label("T", g, text, 24, col, TextAnchor.MiddleLeft); t.horizontalOverflow = HorizontalWrapMode.Overflow; t.raycastTarget = false;
+                var le2 = t.gameObject.AddComponent<LayoutElement>(); le2.preferredWidth = t.preferredWidth + 2;
+            }
+        }
+        // 立绘：挨打抖一下、闪红；怒气满了一圈红光
+        Coroutine _hitCo, _rageCo;
+        public void PortraitHit(bool big)
+        {
+            if (_hitCo != null) StopCoroutine(_hitCo);
+            _hitCo = StartCoroutine(PortraitHitAnim(big));
+        }
+        IEnumerator PortraitHitAnim(bool big)
+        {
+            var rt = _portrait.rectTransform; var home = rt.anchoredPosition;
+            float amp = big ? 22f : 12f;
+            for (float t = 0; t < .35f; t += Time.deltaTime)
+            {
+                float k = 1 - t / .35f;
+                rt.anchoredPosition = home + new Vector2(Mathf.Sin(t * 70f) * amp * k, 0);
+                _portrait.color = Color.Lerp(Color.white, new Color(1f, .35f, .3f), k);
+                yield return null;
+            }
+            rt.anchoredPosition = home; _portrait.color = Color.white;
+        }
+        public void SetRageGlow(bool on)
+        {
+            if (on && _rageCo == null) _rageCo = StartCoroutine(RageGlow());
+            if (!on && _rageCo != null) { StopCoroutine(_rageCo); _rageCo = null; var o = _portraitBg.GetComponent<Outline>(); if (o) Destroy(o); }
+        }
+        IEnumerator RageGlow()
+        {
+            var o = _portraitBg.GetComponent<Outline>(); if (o == null) o = _portraitBg.gameObject.AddComponent<Outline>();
+            o.effectDistance = new Vector2(6, -6);
+            while (true) { float k = (Mathf.Sin(Time.time * 5f) + 1) / 2; o.effectColor = new Color(1f, .2f, .1f, .35f + .55f * k); yield return null; }
+        }
+        // 按钮发光（例如大招可以放了）
+        Coroutine _glowCo;
+        public void GlowButton(int index)
+        {
+            if (_glowCo != null) { StopCoroutine(_glowCo); _glowCo = null; }
+            if (index < 0 || index >= _btnPool.Count) return;
+            _glowCo = StartCoroutine(GlowAnim(_btnPool[index]));
+        }
+        IEnumerator GlowAnim(Button b)
+        {
+            var img = b ? b.GetComponent<Image>() : null; if (!img) yield break;
+            var o = img.gameObject.AddComponent<Outline>(); o.effectDistance = new Vector2(5, -5);
+            var c0 = img.color;
+            while (b) { float k = (Mathf.Sin(Time.time * 6f) + 1) / 2; o.effectColor = new Color(1f, .75f, .3f, .4f + .6f * k); img.color = Color.Lerp(c0, new Color(1f, .7f, .35f), .25f * k); yield return null; }
+        }
+        // 骰子飞进卡片；数字从卡片飞到怪物
+        readonly Dictionary<string, RectTransform> _cardRects = new Dictionary<string, RectTransform>();
+        public void FlyToCard(Vector3 world, string cardId, Color col, string text)
+        {
+            var cam = Camera.main; if (!cam || !_cardRects.TryGetValue(cardId, out var card) || !card) return;
+            Vector3 from = cam.WorldToScreenPoint(world);
+            StartCoroutine(FlyChip(from, card, col, text));
+        }
+        IEnumerator FlyChip(Vector3 from, RectTransform card, Color col, string text)
+        {
+            var chip = UIKit.Panel("Chip", _floatLayer, col, true); chip.raycastTarget = false;
+            var rt = chip.rectTransform; rt.sizeDelta = new Vector2(76, 76);
+            var lab = UIKit.Label("T", rt, $"<b>{text}</b>", 40, Color.white); UIKit.Stretch(lab.rectTransform); lab.raycastTarget = false;
+            chip.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .8f);
+            for (float t = 0; t < 1; t += Time.deltaTime / .28f)
+            {
+                if (!card) break;
+                float e = 1 - (1 - t) * (1 - t);
+                var to = card.position;
+                rt.position = Vector3.Lerp(from, to, e) + new Vector3(0, Mathf.Sin(e * Mathf.PI) * 90f, 0);
+                rt.localScale = Vector3.one * Mathf.Lerp(1f, .7f, e);
+                yield return null;
+            }
+            Destroy(chip.gameObject);
+            if (card) StartCoroutine(Punch(card));
+        }
+        IEnumerator Punch(RectTransform r)
+        {
+            for (float t = 0; t < 1 && r; t += Time.deltaTime / .18f) { r.localScale = Vector3.one * (1f + .07f * Mathf.Sin(t * Mathf.PI)); yield return null; }
+            if (r) r.localScale = Vector3.one;
+        }
+        public void FlyToFoe(string cardId, string text, Color col)
+        {
+            if (!_cardRects.TryGetValue(cardId, out var card) || !card) return;
+            StartCoroutine(FlyNumber(card.position, text, col));
+        }
+        IEnumerator FlyNumber(Vector3 from, string text, Color col)
+        {
+            var lab = UIKit.Label("Num", _floatLayer, $"<b>{text}</b>", 70, col); lab.raycastTarget = false;
+            lab.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
+            var rt = lab.rectTransform; rt.sizeDelta = new Vector2(300, 100);
+            var to = _portraitBg.rectTransform.position;
+            for (float t = 0; t < 1; t += Time.deltaTime / .35f)
+            {
+                float e = t * t;
+                rt.position = Vector3.Lerp(from, to, e) + new Vector3(0, Mathf.Sin(t * Mathf.PI) * 120f, 0);
+                rt.localScale = Vector3.one * Mathf.Lerp(.8f, 1.3f, t);
+                yield return null;
+            }
+            Destroy(lab.gameObject);
+        }
         // —— 骨骰地牢 ——
         public void SetTopRight(string s) => _chips.text = s;
         public void SetPlayerBar(int hp, int max, string suffix) { _php = hp; _pmax = max; _pBar.Set(hp, max, 0, suffix); }
@@ -262,12 +421,14 @@ namespace DiceCombat
             public Color col;
             public bool lit, on;
             public List<(Sym sym, string face)> slots = new List<(Sym, string)>();
-            public List<string> slotLabels;   // 空格子上写的字（例如「攻≥5」）；没给就写符号
+            public List<string> slotLabels;
+            public string icon;   // 卡片右上角的小图标（BoneIcons）   // 空格子上写的字（例如「攻≥5」）；没给就写符号
         }
         public void SetCards(IList<CardView> cards)
         {
             if (_cards == null) return;
             for (int i = _cards.childCount - 1; i >= 0; i--) Destroy(_cards.GetChild(i).gameObject);
+            _cardRects.Clear();
             int rows = Mathf.Max(3, Mathf.CeilToInt(cards.Count / 2f));
             float h = 1f / rows;
             bool compact = rows >= 4; int cs = compact ? 46 : 58;
@@ -278,12 +439,21 @@ namespace DiceCombat
                 var bg = c.on ? Color.Lerp(c.col, new Color(1f, .85f, .4f), .25f) : c.lit ? c.col : Color.Lerp(c.col, Bg, .55f);
                 var img = UIKit.Panel("Card", _cards, bg, true);
                 img.raycastTarget = true;   // Panel 默认不接点击
+                var cardSp = UIKit.Sliced("card", new Vector4(30, 30, 30, 30));
+                if (cardSp) { img.sprite = cardSp; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 2f; img.color = new Color(Mathf.Min(1, bg.r * 1.7f), Mathf.Min(1, bg.g * 1.7f), Mathf.Min(1, bg.b * 1.7f), 1); }
+                _cardRects[id ?? ""] = img.rectTransform;
                 var rt = img.rectTransform;
                 rt.anchorMin = new Vector2(col * .5f + .006f, 1 - (r + 1) * h + .01f); rt.anchorMax = new Vector2((col + 1) * .5f - .006f, 1 - r * h - .01f); rt.offsetMin = rt.offsetMax = Vector2.zero;
                 if (c.lit || c.on) img.gameObject.AddComponent<Outline>().effectColor = new Color(1f, .82f, .4f, c.on ? 1f : .6f);
                 var btn = img.gameObject.AddComponent<Button>(); btn.transition = Selectable.Transition.None;
                 btn.onClick.AddListener(() => { Sfx.Instance?.Click(); onCard?.Invoke(id); });
                 var t = UIKit.Label("T", rt, $"<b>{c.title}</b>", compact ? 27 : 32, c.lit || c.on ? Parch : Muted, TextAnchor.UpperLeft); UIKit.Anchor(t.rectTransform, .05f, .5f, .97f, .95f);
+                var csp = Icon(c.icon);
+                if (csp)
+                {
+                    var ci = UIKit.Panel("Icon", rt, c.lit || c.on ? new Color(1f, .9f, .7f, .9f) : new Color(1, 1, 1, .35f), false); ci.sprite = csp; ci.preserveAspect = true; ci.raycastTarget = false;
+                    var cr = ci.rectTransform; cr.anchorMin = cr.anchorMax = new Vector2(1, 1); cr.pivot = new Vector2(1, 1); cr.anchoredPosition = new Vector2(-10, -8); cr.sizeDelta = new Vector2(compact ? 34 : 42, compact ? 34 : 42);
+                }
                 t.horizontalOverflow = HorizontalWrapMode.Overflow; t.raycastTarget = false;
                 bool noSlot = c.slots.Count == 0;
                 bool wide = c.slotLabels != null && c.slotLabels.Exists(x => x.Length > 1);
@@ -298,7 +468,9 @@ namespace DiceCombat
                 for (int k = 0; k < c.slots.Count; k++)
                 {
                     var (sy, face) = c.slots[k];
-                    var cell = UIKit.Panel("Slot", rt, face != null ? new Color(.93f, .84f, .64f) : new Color(0, 0, 0, .35f), true);
+                    var cell = UIKit.Panel("Slot", rt, face != null ? new Color(.93f, .84f, .64f) : new Color(.55f, .52f, .5f, .95f), true);
+                    var slotSp = face == null ? UIKit.Sliced("slot", new Vector4(22, 22, 22, 22)) : null;
+                    if (slotSp) { cell.sprite = slotSp; cell.type = Image.Type.Sliced; cell.pixelsPerUnitMultiplier = 2.5f; }
                     var crt = cell.rectTransform; crt.anchorMin = crt.anchorMax = new Vector2(0, 0); crt.pivot = new Vector2(0, 0);
                     float px = 14 + k * (wide ? 96 : 66) * (compact ? .8f : 1f);
                     crt.anchoredPosition = new Vector2(px, compact ? 7 : 12); crt.sizeDelta = new Vector2(cs, cs);
