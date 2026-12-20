@@ -80,6 +80,7 @@ namespace DiceCombat
     {
         // 平衡用：每颗攻 / 防 / 魔骰额外加多少（在对子、顺子之后加）
         public static int AtkPlus = 2, DefPlus = 2, MagPlus = 1;   // 骰子本身的力量：攻 +2、防 +2、魔 +1
+        public static int RuleAtk = 0, RuleDefMul = 1;              // 恶魔赌徒的规则牌（血桌、铁桌）
         struct Die { public int idx, raw, v; public Sym sym; public bool wild; }
 
         /// 对子 ×2、顺子 +2、三颗一样 ×1.5（所有招式通用的加成）；Joker 当 6。
@@ -120,7 +121,7 @@ namespace DiceCombat
 
         static List<Die> Plus(List<Die> ds)
         {
-            for (int k = 0; k < ds.Count; k++) { var d = ds[k]; d.v += d.sym == Sym.Atk ? AtkPlus : d.sym == Sym.Def ? DefPlus : MagPlus; ds[k] = d; }
+            for (int k = 0; k < ds.Count; k++) { var d = ds[k]; d.v += d.sym == Sym.Atk ? AtkPlus + RuleAtk : d.sym == Sym.Def ? DefPlus : MagPlus; if (d.sym == Sym.Def) d.v *= RuleDefMul; ds[k] = d; }
             return ds;
         }
 

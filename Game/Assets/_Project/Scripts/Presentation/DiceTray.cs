@@ -267,7 +267,7 @@ namespace DiceCombat
         {
             var d = DieView.Create(def, false, mat, transform);
             d.onImpact = Impact;
-            d.isEnemy = true; d.showSym = false; d.index = _foes.Count; d.Refresh();
+            d.isEnemy = true; d.showSym = true; d.index = _foes.Count; d.Refresh();   // 怪物的骰子也显示攻 / 防
             d.Body.isKinematic = true; d.transform.localPosition = new Vector3(0, -5, 0);
             _foes.Add(d);
             return d;

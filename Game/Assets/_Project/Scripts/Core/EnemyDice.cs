@@ -8,7 +8,7 @@ namespace DiceCombat
     public static class EnemyDice
     {
         /// 每回合掷几颗。恶魔赌徒血量低于一半时「加注」多掷一颗。
-        public static int Count(EnemyDefinition e, int hp = int.MaxValue) => EnemySpecs.TryGet(e, out var sp) ? sp.count : e.id switch
+        public static int Count(EnemyDefinition e, int hp = int.MaxValue) => FoeBook.TryGet(e, out var fb) ? fb.count : EnemySpecs.TryGet(e, out var sp) ? sp.count : e.id switch
         {
             "exec" => 2, "witch" => 3, "corpse" => 2, "knight" => 3,
             "gambler" => hp * 2 < e.maxHp ? 3 : 2,
@@ -22,7 +22,7 @@ namespace DiceCombat
         public static int InitBonus(EnemyDefinition e) => EnemySpecs.TryGet(e, out var sp) ? sp.init : e.id == "gambler" ? 2 : e.initiativeBonus != 0 ? e.initiativeBonus : (e.id == "exec" ? 1 : 0);
 
         /// 敌人骰子是几面骰（越后面越大）。
-        public static int Sides(EnemyDefinition e) => EnemySpecs.TryGet(e, out var sp) ? sp.sides : e.id switch { "exec" => 12, "witch" => 8, "corpse" => 10, "knight" => 10, "gambler" => 20, _ => 6 };
+        public static int Sides(EnemyDefinition e) => FoeBook.TryGet(e, out var fb) ? fb.Sides : EnemySpecs.TryGet(e, out var sp) ? sp.sides : e.id switch { "exec" => 12, "witch" => 8, "corpse" => 10, "knight" => 10, "gambler" => 20, _ => 6 };
 
         static readonly Dictionary<string, string> DieNames = new Dictionary<string, string>
         { { "exec", "铁骰 d12" }, { "witch", "骨骰 d8" }, { "corpse", "腐骨骰 d10" }, { "knight", "血骰 d10" }, { "gambler", "金骰 d20" } };
@@ -42,7 +42,7 @@ namespace DiceCombat
                 E("witch", "尸巫", "第三层 · 沼泽", 40, 0, new Color(.35f, .55f, .35f)),
                 E("corpse", "巨型腐尸", "第四层 · 地牢", 70, 2, new Color(.5f, .52f, .4f)),
                 E("knight", "堕落骑士", "第五层 · 血祭坛", 85, 3, new Color(.7f, .2f, .2f)),
-                E("gambler", "恶魔赌徒", "第六层 · 王座", 120, 0, new Color(.75f, .6f, .25f)),
+                E("gambler", "恶魔赌徒", "第六层 · 王座", 85, 0, new Color(.75f, .6f, .25f)),
             };
         }
 
@@ -54,10 +54,16 @@ namespace DiceCombat
             d.look = Look(e);
             var nums = new int[Sides(e)]; for (int i = 0; i < nums.Length; i++) nums[i] = i + 1;
             d.faces = Face.Numbers(nums);
+            if (FoeBook.TryGet(e, out var fb)) d.faces = fb.faces.ToList();   // 新版：点数 + 攻 / 防 / 技
             if (DieNames.TryGetValue(e.id, out var dn)) d.displayName = dn;
             if (EnemySpecs.TryGet(e, out var sp)) d.displayName = sp.dieName;
+            d.displayName = $"{LookName(d.look)} d{d.faces.Count}";
             return d;
         }
+
+        public static string LookName(DieLook l) => l switch { DieLook.Iron => "铁骰", DieLook.Bone => "骨骰", DieLook.Blood => "血骰", DieLook.Rot => "腐骨骰", DieLook.Core => "金骰", _ => "黑木骰" };
+        /// 新版：用掷出来的骰面决定招式
+        public static IntentDef Decide(EnemyDefinition e, IList<Face> faces, FoeCtx ctx) => FoeBook.Decide(e, faces, ctx);
 
         /// 用剩下（没被砸碎）的点数决定招式。
         public static IntentDef Decide(EnemyDefinition e, IList<int> vals)
@@ -130,7 +136,7 @@ namespace DiceCombat
             if (e.id == "witch") return "特质：死灵契约　（点立绘看她的招式表）";
             if (e.id == "corpse") return "特质：腐臭　（点立绘看它的招式表）";
             if (e.id == "knight") return "特质：嗜血　（点立绘看他的招式表）";
-            if (e.id == "gambler") return "特质：庄家 · 加注　（点立绘看他的招式表）";
+            if (e.id == "gambler") return "特质：庄家 · 出千　（点立绘看他的招式表）";
             return e.traitText;
         }
 
@@ -147,7 +153,6 @@ namespace DiceCombat
                 "·\u00A0散点，最大 ≥ 4 → <b>抓挠</b>：最大 + 2（利爪）\n" +
                 "·\u00A0散点，最大 ≤ 3 → <b>啃食尸骨</b>：护甲 +5、回血 4\n\n" +
                 H + "特质" + E + "\n" +
-                "·\u00A0<b>利爪</b>：散点攻击 +2（这是它的能力，你的散点没有）\n" +
                 "·\u00A0<b>暴食</b>：第 2、4 回合开始时咬住你一颗普通骰，那一回合不能用";
             if (e.id == "exec") return
                 "戴铁面的刽子手，第一幕的 Boss。他只掷两颗骰子，但每颗都是 12 面的大铁骰。\n\n" +
@@ -159,7 +164,7 @@ namespace DiceCombat
                 "·\u00A0点数和 ≤ 8 → <b>举盾</b>：护甲 +8\n" +
                 "·\u00A0其他 → <b>劈砍</b>：最大那颗\n\n" +
                 H + "特质" + E + "\n" +
-                "·\u00A0<b>铁律</b>：他举盾的回合，盾先生效，你的对子不能无视护甲\n" +
+                "·\u00A0<b>铁律</b>：他有盾的回合，你无视护甲的招也打不穿他的盾\n" +
                 "·\u00A0<b>老练</b>：先手骰 +1";
             if (e.id == "witch") return
                 "沼泽里替死人说话的巫婆。她不急着杀你，她要弄脏你的骰子。\n\n" +
@@ -199,8 +204,7 @@ namespace DiceCombat
                 "·\u00A0有两颗相差 ≤ 2 → <b>出千</b>：3 伤害，下回合把你一颗骰子翻成最小\n" +
                 "·\u00A0其他 → <b>抽成</b>：最大的一半，再偷你 2 血\n\n" +
                 H + "特质" + E + "\n" +
-                "·\u00A0<b>庄家</b>：先手骰 +2\n" +
-                "·\u00A0<b>加注</b>：血量低于一半时，每回合多掷一颗 d20";
+                "·\u00A0<b>庄家</b>：先手骰 +2";
             return e.intro;
         }
 

@@ -22,6 +22,12 @@ namespace DiceCombat
         [NonSerialized] public string formula;   // 算式，例如「最大 5 + 2（利爪）= 7」
         [NonSerialized] public int reflect;      // 打他会反弹的伤害（堕落骑士·招架）
         [NonSerialized] public string special;   // curse 诅咒 / cheat 出千 / steal 偷血
+        // —— 新版怪物骰（点数 + 攻 / 防 / 技）——
+        [NonSerialized] public int shield;          // 这回合的盾（防骰相加，不累积）
+        [NonSerialized] public string skill;        // 技能 id（FoeBook）
+        [NonSerialized] public int skillN;          // 掷到几颗技（最多算 2）
+        [NonSerialized] public string head;         // 意图卡大字，例如「攻 9 · 盾 3 · 吸血」
+        [NonSerialized] public System.Collections.Generic.List<int> hitList;   // 分开打的每一下
     }
 
     /// 敌人定义。敌人每回合自己掷骰，掷出的牌型决定招式（规则在 EnemyDice.cs）。

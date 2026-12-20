@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace DiceCombat
 {
-    public enum FaceKind { Number, Skull, Boom, Eye, Wild, Thorn, Blood, Coin }
+    public enum FaceKind { Number, Skull, Boom, Eye, Wild, Thorn, Blood, Coin, Skill }
     /// 你的骰子数字面上的符号：攻（打人）、防（挡伤害）、魔（存魔力）。None = 按点数自动给（1防 2魔 3攻 4防 5魔 6攻 …）
     public enum Sym { None, Atk, Def, Mag }
 
@@ -40,13 +40,14 @@ namespace DiceCombat
             FaceKind.Thorn => "棘",
             FaceKind.Blood => "血",
             FaceKind.Coin => "金",
+            FaceKind.Skill => "技",
             _ => "?"
         };
 
         public static string Name(FaceKind k) => k switch
         {
             FaceKind.Skull => "骷髅", FaceKind.Boom => "爆", FaceKind.Eye => "窥视",
-            FaceKind.Wild => "Joker", FaceKind.Thorn => "荆棘", FaceKind.Blood => "血", FaceKind.Coin => "金币", _ => "数字"
+            FaceKind.Wild => "Joker", FaceKind.Thorn => "荆棘", FaceKind.Blood => "血", FaceKind.Coin => "金币", FaceKind.Skill => "技能", _ => "数字"
         };
 
         public static string Desc(FaceKind k) => k switch
