@@ -109,7 +109,7 @@ namespace DiceCombat
             UIKit.Anchor(_log.rectTransform, .04f, .5f, .96f, .74f);
             _log.enabled = false;
             _logTag = UIKit.Panel("LogTag", root, Parch, false);
-            UIKit.Anchor(_logTag.rectTransform, .1f, BottomFrac + .01f, .9f, BottomFrac + .085f);
+            UIKit.Anchor(_logTag.rectTransform, .1f, 1 - TopFrac - .075f, .9f, 1 - TopFrac - .01f);   // 骰盘上方，不挡骰子
             _logText = UIKit.Label("LogText", _logTag.transform, "", L3, new Color(.25f, .17f, .1f)); UIKit.Stretch(_logText.rectTransform, 24, 6, 24, 6);
             _logTag.gameObject.SetActive(false);
 

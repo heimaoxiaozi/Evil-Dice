@@ -381,7 +381,13 @@ namespace DiceCombat
                 _icons[i].sprite = icon;
                 _icons[i].enabled = icon != null;
                 _labels[i].text = icon != null ? "" : f.Label;   // 有图案就不显示字
-                if (icon == null && f.IsNumber && !temp && showSym) _labels[i].text = $"{f.Label}\n<size=34>{Face.SymName(f.Symbol)}</size>";   // 你的骰子：数字下面写符号
+                bool symOn = icon == null && f.IsNumber && !temp && showSym;
+                float baseCs = 0.084f * (_faceScale != null ? _faceScale[i] : 1f);
+                // 数字 + 符号都要塞进这一面：两行一起缩小，符号字小一点
+                _labels[i].characterSize = symOn ? baseCs * .7f : baseCs;
+                _labels[i].lineSpacing = symOn ? .8f : 1f;
+                if (symOn) _labels[i].text = $"{f.Label}\n<size=44>{Face.SymName(f.Symbol)}</size>";
+                if (_hi[i] != null) { _hi[i].characterSize = _labels[i].characterSize; _hi[i].lineSpacing = _labels[i].lineSpacing; }
                 var lc = LabelColor(f);
                 _labels[i].color = lc;
                 if (_hi[i] != null) { _hi[i].text = _labels[i].text; _hi[i].color = EdgeColor(lc); }
