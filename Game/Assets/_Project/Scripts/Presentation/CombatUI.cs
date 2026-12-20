@@ -185,12 +185,12 @@ namespace DiceCombat
         public void SetCharmCount(int n) { _charmN = n; RefreshStatus(); }
         void RefreshStatus() => _chips.text = $"护符 {_charmN}/3 · 筹码 {_chipN}";
         public void SetPlayer(int hp, int max) { _pBar.fillAmount = Mathf.Clamp01(hp / (float)max); _pHp.text = $"{Mathf.Max(0, hp)} / {max}"; }
-        public void SetIntent(string s) { _intentHead.text = ""; _intent.text = UIKit.Glue(s); }
+        public void SetIntent(string s) { CjkWrap.Set(_intentHead, ""); CjkWrap.Set(_intent, s); }
         /// 意图卡：大字（招式 + 伤害）+ 小字（谁先手、掷出什么、算式）。
         public void SetIntent(string head, string sub)
         {
-            bool changed = _intentHead.text != UIKit.Glue(head) && !string.IsNullOrEmpty(head);
-            _intentHead.text = UIKit.Glue(head); _intent.text = UIKit.Glue(sub);
+            bool changed = CjkWrap.Raw(_intentHead) != head && !string.IsNullOrEmpty(head);
+            CjkWrap.Set(_intentHead, head); CjkWrap.Set(_intent, sub);
             if (changed) { if (_unroll != null) StopCoroutine(_unroll); _unroll = StartCoroutine(Unroll((RectTransform)_intentHead.transform.parent)); }
         }
         Coroutine _unroll;
@@ -203,7 +203,7 @@ namespace DiceCombat
             card.localScale = Vector3.one;
         }
         public void SetNext(string s) => _next.text = s;
-        public void SetHint(string s) => _hint.text = UIKit.Glue(s);
+        public void SetHint(string s) => CjkWrap.Set(_hint, s);
 
         // —— 战报条：出招后一行一件事，留在血条和按钮之间，按「下一回合」才收起来 ——
         RectTransform _report; Coroutine _reportCo;
@@ -277,12 +277,12 @@ namespace DiceCombat
                 yield return new WaitForSecondsRealtime(.12f);
             }
         }
-        public void SetPreview(string s) => _preview.text = UIKit.Glue(s);
+        public void SetPreview(string s) => CjkWrap.Set(_preview, s);
         Coroutine _logCo;
         /// 战斗记录：在骰盘下方浮出一张纸条，几秒后淡掉（重要的数字另外会飘字）。
         public void SetLog(string s)
         {
-            _log.text = UIKit.Glue(s);
+            CjkWrap.Set(_log, s);
             if (_logCo != null) StopCoroutine(_logCo);
             if (string.IsNullOrEmpty(s)) { _logTag.gameObject.SetActive(false); return; }
             _logCo = StartCoroutine(LogAnim(s));
@@ -290,7 +290,7 @@ namespace DiceCombat
         IEnumerator LogAnim(string s)
         {
             var lines = s.Split('\n');
-            _logText.text = UIKit.Glue(string.Join("　", lines));
+            CjkWrap.Set(_logText, string.Join("　", lines));
             var rt = _logTag.rectTransform;
             float h = .075f * Mathf.Clamp(lines.Length, 1, 3) / 1.6f + .03f;
             rt.anchorMin = new Vector2(.06f, BottomFrac + .01f); rt.anchorMax = new Vector2(.94f, BottomFrac + .01f + h);
@@ -315,7 +315,7 @@ namespace DiceCombat
         }
         IEnumerator NarrAnim(string s)
         {
-            _narr.text = UIKit.Glue($"「{s}」");
+            CjkWrap.Set(_narr, $"「{s}」");
             float t = 0; var c = Muted;
             while (t < 3.2f) { t += Time.deltaTime; c.a = t < .4f ? t / .4f : (t > 2.4f ? 1 - (t - 2.4f) / .8f : 1); _narr.color = c; yield return null; }
             _narr.text = "";

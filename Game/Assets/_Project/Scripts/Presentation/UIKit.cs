@@ -152,7 +152,7 @@ namespace DiceCombat
         {
             var rt = Rect(name, parent);
             var t = rt.gameObject.AddComponent<Text>();
-            t.font = Font; t.text = Glue(text); t.fontSize = size; t.color = color; t.alignment = anchor;
+            t.font = Font; CjkWrap.Set(t, text); t.fontSize = size; t.color = color; t.alignment = anchor;
             t.supportRichText = true; t.raycastTarget = false;
             t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
             return t;
@@ -176,7 +176,7 @@ namespace DiceCombat
 
         public static void SetButtonText(Button b, string text, string sub)
         {
-            b.GetComponentInChildren<Text>().text = Glue(string.IsNullOrEmpty(sub) ? $"<b>{text}</b>" : $"<b>{text}</b>\n<size=32>{sub}</size>");
+            CjkWrap.Set(b.GetComponentInChildren<Text>(), string.IsNullOrEmpty(sub) ? $"<b>{text}</b>" : $"<b>{text}</b>\n<size=32>{sub}</size>");
         }
 
         public static void EnsureEventSystem()
