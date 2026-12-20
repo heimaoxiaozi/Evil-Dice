@@ -14,9 +14,7 @@ namespace DiceCombat
         public void OnPointerUp(PointerEventData e)
         {
             transform.localScale = _base;
-            var parent = transform.parent; if (parent == null) return;
-            var rt = (RectTransform)transform;
-            for (int i = 0; i < 4; i++) StartCoroutine(Flake(rt));
+            // 木屑已拿掉：按钮按下后会被换掉，木屑的动画跟着停住，点点会一直留在画面上（2026-12-20）
         }
         IEnumerator Flake(RectTransform btn)
         {
