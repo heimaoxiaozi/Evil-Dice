@@ -152,9 +152,9 @@ namespace DiceCombat
             () => SoundOn ? "音效：开" : "音效：关",
             () => { PlayerPrefs.SetInt(SoundKey, SoundOn ? 0 : 1); PlayerPrefs.Save(); AudioListener.volume = SoundOn ? 1f : 0f; sfx?.Click(); });
             var th = Themes[0]; tray.SetTheme(th.foe, th.mine);
-            tray.ClearTemps(); _homeDice.Clear();
+            tray.Clear(); _homeDice.Clear();   // 用一般的骰子（排成一排、没有「你」的名牌）
             foreach (var look in new[] { DieLook.Core, DieLook.Blood, DieLook.Rot })
-                _homeDice.Add(tray.AddTemp(D6(look), look == DieLook.Core, false, boot.Mat(look)));
+                _homeDice.Add(tray.Add(D6(look), look == DieLook.Core, boot.Mat(look)));
             _homeLoop = StartCoroutine(HomeLoop());
         }
         IEnumerator HomeLoop()
@@ -174,7 +174,7 @@ namespace DiceCombat
         {
             if (_homeLoop != null) StopCoroutine(_homeLoop);
             _homeLoop = null;
-            tray.ClearTemps(); _homeDice.Clear();
+            tray.Clear(); _homeDice.Clear();
             ui.HideHome();
         }
 
