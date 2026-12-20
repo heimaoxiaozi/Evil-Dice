@@ -506,7 +506,7 @@ namespace DiceCombat
                 else if (intent.kind == IntentKind.Buff && intent.heal > 0) sfx.Enemy(_m.enemy.id, "eat");
                 else if (intent.kind == IntentKind.Defend) sfx.Block();
                 if (r.blocked > 0) { sfx.Block(); ui.Float($"格挡 {r.blocked}", new Color(.6f, .77f, 1f), .5f, 54); }
-                if (r.taken > 0) { sfx.Hurt(); ui.ClawFx(); ui.Float($"-{r.taken}", new Color(1f, .4f, .35f), .27f, r.taken >= 10 ? 104 : 86);   // 砸在你的血条上 ui.Flash(new Color(.8f, .1f, .1f)); if (r.taken >= 10) { ui.Shake(24); UIKit.Vibrate(); } }
+                if (r.taken > 0) { sfx.Hurt(); ui.ClawFx(); ui.Float($"-{r.taken}", new Color(1f, .4f, .35f), .27f, r.taken >= 10 ? 104 : 86); ui.Flash(new Color(.8f, .1f, .1f)); if (r.taken >= 10) { ui.Shake(24); UIKit.Vibrate(); } }
                 if (r.perfect) { sfx.Perfect(); ui.StarFx(.44f); ui.Narrate(Pick(NarrPerfect)); ui.Float("完美格挡！", new Color(1f, .85f, .4f), .44f, 60); }
                 yield return new WaitForSeconds(.3f);
             }
