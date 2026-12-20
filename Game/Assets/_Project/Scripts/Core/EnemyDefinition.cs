@@ -20,6 +20,8 @@ namespace DiceCombat
         public int heal;
         public bool fixedValue;   // 不做 ±1 浮动（例如处刑）
         [NonSerialized] public string formula;   // 算式，例如「最大 5 + 2（利爪）= 7」
+        [NonSerialized] public int reflect;      // 打他会反弹的伤害（堕落骑士·招架）
+        [NonSerialized] public string special;   // curse 诅咒 / cheat 出千 / steal 偷血
     }
 
     /// 敌人定义。敌人每回合自己掷骰，掷出的牌型决定招式（规则在 EnemyDice.cs）。

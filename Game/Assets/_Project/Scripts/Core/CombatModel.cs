@@ -60,7 +60,8 @@ namespace DiceCombat
         public class Result
         {
             public List<string> lines = new List<string>();
-            public int dealt, taken, blocked, selfDamage;
+            public int dealt, taken, blocked, selfDamage, reflected, stolen;
+            public bool enemyLanded;   // 他的招真的打出来了（诅咒、出千要看这个）
             public bool clash, clashWon, perfect, bigHit, enemyCancelled, playerCancelled;
         }
 
@@ -84,6 +85,9 @@ namespace DiceCombat
             bool ironLaw = enemy.trait == EnemyTrait.IronLaw && it.kind == IntentKind.Defend && !stunnedNow;
             bool enemyArmorDone = false;
             if (ironLaw) { enemyArmor += it.armor; enemyArmorDone = true; }
+            // 招架（堕落骑士）：护甲先生效，你打他会被反弹
+            bool parry = it.kind == IntentKind.Defend && it.reflect > 0 && !stunnedNow;
+            if (parry && !enemyArmorDone) { enemyArmor += it.armor; enemyArmorDone = true; }
 
             if (mv != null && mv.counter)
             {
@@ -114,6 +118,7 @@ namespace DiceCombat
                 r.dealt += dealt;
                 r.bigHit = dealt >= 15;
                 r.lines.Add($"你的 <b>{mv.name}</b>（{mv.RankLabel}）造成 <b>{dealt}</b> 伤害" + (mv.pierce && !ironLaw ? "（无视护甲）" : "") + (mv.pierce && ironLaw ? "（<b>铁律</b>：不能无视护甲）" : ""));
+                if (parry) { hp -= it.reflect; r.reflected = it.reflect; r.lines.Add($"<b>招架</b>：他把你的攻击弹回来，你受到 <b>{it.reflect}</b>"); }
                 if (mv.stun && enemyHp > 0)
                 {
                     if (playerFirst) knockedNow = true;   // 先手击倒：他这回合直接倒下
@@ -128,6 +133,7 @@ namespace DiceCombat
                 if (it.kind == IntentKind.Attack)
                 {
                     if (enemyHits.Count == 0) return;
+                    r.enemyLanded = true;
                     int b = blk, taken = 0;
                     foreach (var h in enemyHits) { int ab = Mathf.Min(b, h); b -= ab; taken += h - ab; }
                     r.blocked = Mathf.Min(blk, enemyHits.Sum());
@@ -135,9 +141,10 @@ namespace DiceCombat
                     r.lines.Add($"{enemy.displayName}的{it.name}" + (r.blocked > 0 ? $"被挡掉 {r.blocked}，" : "") + $"你受到 <b>{taken}</b> 伤害");
                     if (thorn && blk > 0) { enemyHp -= 3; r.lines.Add("荆棘反伤 3"); }
                     if (blk > 0 && blk == enemyHits.Sum()) { perfectNext = true; r.perfect = true; r.lines.Add("<b>完美格挡！</b>下回合你的骰 +1"); }
+                    if (it.special == "steal") { hp -= 2; enemyHp = Mathf.Min(enemy.maxHp, enemyHp + 2); r.stolen = 2; r.lines.Add("<b>抽成</b>：他从你身上偷走 2 血"); }
                 }
                 else if (it.kind == IntentKind.Defend) { if (!enemyArmorDone) enemyArmor += it.armor; r.lines.Add($"{enemy.displayName}{it.name}，护甲 +{it.armor}"); }
-                else if (it.armor > 0 || it.heal > 0) { enemyArmor += it.armor; enemyHp = Mathf.Min(enemy.maxHp, enemyHp + it.heal); r.lines.Add($"{enemy.displayName}{it.name}：护甲 +{it.armor}，回血 {it.heal}"); }
+                else if (it.armor > 0 || it.heal > 0) { r.enemyLanded = true;  enemyArmor += it.armor; enemyHp = Mathf.Min(enemy.maxHp, enemyHp + it.heal); r.lines.Add($"{enemy.displayName}{it.name}：护甲 +{it.armor}，回血 {it.heal}"); }
                 else r.lines.Add($"{enemy.displayName}{it.name}");
             }
 

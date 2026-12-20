@@ -7,12 +7,44 @@ namespace DiceCombat
     /// 敌人掷骰：掷出的点数 → 牌型 → 这回合的招式。每个敌人有自己的招式表。
     public static class EnemyDice
     {
-        public static int Count(EnemyDefinition e) => e.id == "exec" ? 2 : e.diceCount > 0 ? e.diceCount : 2;   // 刽子手是第二层 Boss：2 颗 d12
-        public static DieLook Look(EnemyDefinition e) => e.id == "exec" ? DieLook.Iron : e.id == "ghoul" ? DieLook.Rot : e.diceLook;
-        public static int InitBonus(EnemyDefinition e) => e.initiativeBonus != 0 ? e.initiativeBonus : (e.id == "exec" ? 1 : 0);
+        /// 每回合掷几颗。恶魔赌徒血量低于一半时「加注」多掷一颗。
+        public static int Count(EnemyDefinition e, int hp = int.MaxValue) => e.id switch
+        {
+            "exec" => 2, "witch" => 3, "corpse" => 2, "knight" => 3,
+            "gambler" => hp * 2 < e.maxHp ? 3 : 2,
+            _ => e.diceCount > 0 ? e.diceCount : 2,
+        };
+        public static DieLook Look(EnemyDefinition e) => e.id switch
+        {
+            "exec" => DieLook.Iron, "ghoul" => DieLook.Rot, "witch" => DieLook.Bone, "corpse" => DieLook.Rot,
+            "knight" => DieLook.Blood, "gambler" => DieLook.Core, _ => e.diceLook,
+        };
+        public static int InitBonus(EnemyDefinition e) => e.id == "gambler" ? 2 : e.initiativeBonus != 0 ? e.initiativeBonus : (e.id == "exec" ? 1 : 0);
 
-        /// 敌人骰子是几面骰（Boss 用大骰）。
-        public static int Sides(EnemyDefinition e) => e.id == "exec" ? 12 : 6;
+        /// 敌人骰子是几面骰（越后面越大）。
+        public static int Sides(EnemyDefinition e) => e.id switch { "exec" => 12, "witch" => 8, "corpse" => 10, "knight" => 10, "gambler" => 20, _ => 6 };
+
+        static readonly Dictionary<string, string> DieNames = new Dictionary<string, string>
+        { { "exec", "铁骰 d12" }, { "witch", "骨骰 d8" }, { "corpse", "腐骨骰 d10" }, { "knight", "血骰 d10" }, { "gambler", "金骰 d20" } };
+
+        /// 第三到第六层的敌人（用代码建，不用另外做资料档）。
+        public static List<EnemyDefinition> ExtraFloors()
+        {
+            EnemyDefinition E(string id, string name, string floor, int hp, int armor, Color tint)
+            {
+                var e = ScriptableObject.CreateInstance<EnemyDefinition>();
+                e.id = id; e.displayName = name; e.floorName = floor; e.maxHp = hp; e.baseArmor = armor; e.tint = tint;
+                e.diceLook = Look(e);
+                return e;
+            }
+            return new List<EnemyDefinition>
+            {
+                E("witch", "尸巫", "第三层 · 沼泽", 40, 0, new Color(.35f, .55f, .35f)),
+                E("corpse", "巨型腐尸", "第四层 · 地牢", 55, 2, new Color(.5f, .52f, .4f)),
+                E("knight", "堕落骑士", "第五层 · 血祭坛", 60, 3, new Color(.7f, .2f, .2f)),
+                E("gambler", "恶魔赌徒", "第六层 · 王座", 90, 0, new Color(.75f, .6f, .25f)),
+            };
+        }
 
         /// 敌人骰子的样子。
         public static DieDefinition MakeDie(EnemyDefinition e)
@@ -22,7 +54,7 @@ namespace DiceCombat
             d.look = Look(e);
             var nums = new int[Sides(e)]; for (int i = 0; i < nums.Length; i++) nums[i] = i + 1;
             d.faces = Face.Numbers(nums);
-            if (e.id == "exec") d.displayName = "铁骰 d12";
+            if (DieNames.TryGetValue(e.id, out var dn)) d.displayName = dn;
             return d;
         }
 
@@ -48,6 +80,32 @@ namespace DiceCombat
                 if (sum <= 8) return new IntentDef { name = "举盾", kind = IntentKind.Defend, armor = 8, formula = $"点数和 {sum} ≤ 8 → 护甲 +8" };
                 return new IntentDef { name = "劈砍", kind = IntentKind.Attack, rank = 0, damage = max + 1, hits = 1, formula = $"最大 {max} + 1（巨斧）= {max + 1}" };
             }
+            bool adjacent = false; for (int i = 1; i < v.Count; i++) if (v[i] - v[i - 1] == 1) adjacent = true;
+            bool close = false; for (int i = 1; i < v.Count; i++) if (v[i] - v[i - 1] <= 2) close = true;
+            if (e.id == "witch")   // 3 × d8
+            {
+                if (pair) return new IntentDef { name = "枯骨爪", kind = IntentKind.Attack, rank = 1, damage = pairVal * 2 + 2, hits = 1, formula = P(pairVal, 2) };
+                if (adjacent) return new IntentDef { name = "诅咒", kind = IntentKind.Attack, rank = 0, damage = 3, hits = 1, special = "curse", formula = "有两颗相邻 → 3 伤害，并把你一颗普通骰的一面变成骷髅" };
+                return new IntentDef { name = "阴火", kind = IntentKind.Attack, rank = 0, damage = max, hits = 1, formula = $"最大 {max}" };
+            }
+            if (e.id == "corpse")   // 2 × d10
+            {
+                if (pair) return new IntentDef { name = "压碎", kind = IntentKind.Attack, rank = 1, damage = pairVal * 3, hits = 1, formula = $"对子 {pairVal}×3 = {pairVal * 3}" };
+                if (sum <= 6) return new IntentDef { name = "进食", kind = IntentKind.Buff, heal = 8, formula = $"点数和 {sum} ≤ 6 → 回血 8" };
+                return new IntentDef { name = "撞击", kind = IntentKind.Attack, rank = 0, damage = max + 2, hits = 1, formula = $"最大 {max} + 2 = {max + 2}" };
+            }
+            if (e.id == "knight")   // 3 × d10
+            {
+                if (triple || pair) return new IntentDef { name = "斩首", kind = IntentKind.Attack, rank = 1, damage = pairVal * 2 + 3, hits = 1, formula = P(pairVal, 3) };
+                if (straight) return new IntentDef { name = "招架", kind = IntentKind.Defend, armor = 10, reflect = 5, formula = "顺子 → 护甲 +10，打他会被反弹 5" };
+                return new IntentDef { name = "剑雨", kind = IntentKind.Attack, rank = 0, damage = max + 2, hits = 1, formula = $"最大 {max} + 2 = {max + 2}" };
+            }
+            if (e.id == "gambler")   // 2 × d20（加注时 3 颗）
+            {
+                if (triple || pair) return new IntentDef { name = "全押", kind = IntentKind.Attack, rank = 1, damage = pairVal + 10, hits = 1, formula = $"对子 {pairVal} + 10 = {pairVal + 10}" };
+                if (close) return new IntentDef { name = "出千", kind = IntentKind.Attack, rank = 0, damage = 3, hits = 1, special = "cheat", formula = "有两颗相差 ≤ 2 → 3 伤害，下回合把你一颗骰子翻成最小" };
+                return new IntentDef { name = "抽成", kind = IntentKind.Attack, rank = 0, damage = Mathf.Max(1, max / 2), hits = 1, special = "steal", formula = $"最大 {max} ÷ 2 = {Mathf.Max(1, max / 2)}，再偷你 2 血" };
+            }
             if (e.id == "ghoul")
             {
                 if (pair) return new IntentDef { name = "撕咬", kind = IntentKind.Attack, rank = 1, damage = pairVal * 2 + 1, hits = 1, formula = P(pairVal, 1) };
@@ -66,6 +124,10 @@ namespace DiceCombat
         {
             if (e.id == "ghoul") return "特质：利爪 · 暴食　（点立绘看它的招式表）";
             if (e.id == "exec") return "特质：巨斧 · 铁律 · 老练　（点立绘看他的招式表）";
+            if (e.id == "witch") return "特质：死灵契约　（点立绘看她的招式表）";
+            if (e.id == "corpse") return "特质：腐臭　（点立绘看它的招式表）";
+            if (e.id == "knight") return "特质：嗜血　（点立绘看他的招式表）";
+            if (e.id == "gambler") return "特质：庄家 · 加注　（点立绘看他的招式表）";
             return e.traitText;
         }
 
@@ -96,6 +158,46 @@ namespace DiceCombat
                 "·\u00A0<b>巨斧</b>：劈砍 +1\n"  +
                 "·\u00A0<b>铁律</b>：他举盾的回合，盾先生效，你的对子不能无视护甲\n" +
                 "·\u00A0<b>老练</b>：先手骰 +1";
+            if (e.id == "witch") return
+                "沼泽里替死人说话的巫婆。她不急着杀你，她要弄脏你的骰子。\n\n" +
+                H + "她的骰子" + E + "：骨骰 d8 × 3（1～8）\n\n" +
+                H + "招式表" + E + "（掷出什么就出什么招）\n" +
+                "·\u00A0对子 → <b>枯骨爪</b>：对子点数 ×2 + 2\n" +
+                "·\u00A0有两颗相邻 → <b>诅咒</b>：3 伤害，并把你一颗普通骰的一面变成骷髅\n" +
+                "·\u00A0其他 → <b>阴火</b>：最大那颗\n\n" +
+                H + "特质" + E + "\n" +
+                "·\u00A0<b>死灵契约</b>：诅咒只在这一场有效，她倒下时解除（最多诅咒 3 面）";
+            if (e.id == "corpse") return
+                "被铁链拴在地牢里的巨大腐尸，第四层的Boss。\n\n" +
+                H + "它的骰子" + E + "：腐骨骰 d10 × 2（1～10）\n\n" +
+                H + "招式表" + E + "（掷出什么就出什么招）\n" +
+                "·\u00A0对子 → <b>压碎</b>：对子点数 ×3\n" +
+                "·\u00A0点数和 ≤ 6 → <b>进食</b>：回血 8\n" +
+                "·\u00A0其他 → <b>撞击</b>：最大 + 2\n\n" +
+                H + "特质" + E + "\n" +
+                "·\u00A0<b>腐臭</b>：开场把你一颗普通骰变成「腐骨骰 1 1 2 2 3 3」，这一场有效\n" +
+                "·\u00A0护甲 2";
+            if (e.id == "knight") return
+                "在血祭坛前跪了一百年的骑士。你越贪心，他越强。\n\n" +
+                H + "他的骰子" + E + "：血骰 d10 × 3（1～10）\n\n" +
+                H + "招式表" + E + "（掷出什么就出什么招）\n" +
+                "·\u00A0对子 → <b>斩首</b>：对子点数 ×2 + 3\n" +
+                "·\u00A0顺子 → <b>招架</b>：护甲 +10，打他会被反弹 5\n" +
+                "·\u00A0其他 → <b>剑雨</b>：最大 + 2\n\n" +
+                H + "特质" + E + "\n" +
+                "·\u00A0<b>嗜血</b>：你每重掷一次，他回 4 血\n" +
+                "·\u00A0护甲 3";
+            if (e.id == "gambler") return
+                "坐在王座上的恶魔，最终的庄家。骰子是他的，规则也是他的。\n\n" +
+                H + "他的骰子" + E + "：金骰 d20 × 2（1～20）\n" +
+                "你的骰子比 d20 小，砸不碎他的骰子。\n\n" +
+                H + "招式表" + E + "（掷出什么就出什么招）\n" +
+                "·\u00A0对子 → <b>全押</b>：对子点数 + 10\n" +
+                "·\u00A0有两颗相差 ≤ 2 → <b>出千</b>：3 伤害，下回合把你一颗骰子翻成最小\n" +
+                "·\u00A0其他 → <b>抽成</b>：最大的一半，再偷你 2 血\n\n" +
+                H + "特质" + E + "\n" +
+                "·\u00A0<b>庄家</b>：先手骰 +2\n" +
+                "·\u00A0<b>加注</b>：血量低于一半时，每回合多掷一颗 d20";
             return e.intro;
         }
 

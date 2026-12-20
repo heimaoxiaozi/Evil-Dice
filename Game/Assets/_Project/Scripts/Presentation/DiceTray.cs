@@ -60,6 +60,18 @@ namespace DiceCombat
         }
 
         // —— 场地小工具 ——
+        /// 每一层换地板颜色（他的地盘、你的地盘）。
+        public void SetTheme(Color foe, Color mine)
+        {
+            foreach (var (n, c) in new[] { ("FoeZone", foe), ("MyZone", mine) })
+            {
+                var t = transform.Find(n); if (!t) continue;
+                var r = t.GetComponent<Renderer>(); if (!r) continue;
+                var m = r.sharedMaterial; if (m == null) continue;
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c); else m.color = c;
+            }
+        }
+
         void StoneSlab(string n, Material floorMat, Texture2D tex, Color tint, Vector3 pos)
         {
             var q = GameObject.CreatePrimitive(PrimitiveType.Quad);

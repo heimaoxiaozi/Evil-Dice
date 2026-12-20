@@ -61,7 +61,7 @@ namespace DiceCombat
             v._mpb = new MaterialPropertyBlock();
             v._col = go.GetComponent<BoxCollider>();
             int sides = def.faces.Count;
-            if ((sides == 8 || sides == 10 || sides == 12) && v.UsePolyhedron(sides, mat)) { }
+            if ((sides == 8 || sides == 10 || sides == 12 || sides == 20) && v.UsePolyhedron(sides, mat)) { }
             else v.UseArtMesh(def.look, mat);
             v.Body = go.GetComponent<Rigidbody>();
             v.Body.mass = 1f;
@@ -151,7 +151,7 @@ namespace DiceCombat
 
             // 大小：按「看起来跟方块骰子一样大」调，尖的形状要放大一点
             Vector3 size = pm.col.bounds.size;
-            float target = sides == 8 ? 1.5f : sides == 10 ? 1.4f : 1.35f;
+            float target = sides == 8 ? 1.5f : sides == 10 ? 1.4f : sides == 20 ? 1.45f : 1.35f;
             float k = target / Mathf.Max(0.001f, Mathf.Max(size.x, Mathf.Max(size.y, size.z)));
             Vector3 off = -pm.col.bounds.center * k;
 
