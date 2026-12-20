@@ -10,16 +10,19 @@ namespace DiceCombat
     /// 竖屏 UI（参考分辨率 1080×1920）。上方：敌人；中间：3D 骰盘（镜头画面）；下方：你和按钮。
     public class CombatUI : MonoBehaviour
     {
-        public const float TopFrac = 0.28f, BottomFrac = 0.40f;   // 上下面板占屏幕的比例，中间留给 3D 骰盘
+        public const float TopFrac = 0.30f, BottomFrac = 0.50f;   // 骰盘只占中间 20%   // 上下面板占屏幕的比例，中间留给 3D 骰盘
 
         // 精致化配色（5 色）：深黑底、羊皮黄、警示红、友方绿、文字白金；外加木色按钮
-        static readonly Color Bg = new Color32(0x1A, 0x17, 0x14, 0xFF);
-        static readonly Color Parch = new Color32(0xDC, 0xCB, 0xAA, 0xFF);
+        // 配色 2「冷石」（2026-12-20）：蓝灰石底、亮白字、金色 = 现在可以点
+        static readonly Color Bg = new Color32(0x10, 0x13, 0x16, 0xFF);
+        static readonly Color Parch = new Color32(0xE6, 0xEB, 0xF0, 0xFF);
+        static readonly Color Card = new Color32(0x21, 0x29, 0x30, 0xFF);
+        static readonly Color GoldHi = new Color32(0xFF, 0xD3, 0x6A, 0xFF);
         static readonly Color Blood = new Color32(0x8E, 0x2A, 0x25, 0xFF);     // 警示红（血条、出招）
         static readonly Color Green = new Color32(0x4D, 0x8B, 0x61, 0xFF);
-        static readonly Color Txt = new Color32(0xE1, 0xD6, 0xC1, 0xFF);
-        static readonly Color Muted = new Color32(0x7F, 0x75, 0x63, 0xFF);
-        static readonly Color Btn = new Color32(0x3A, 0x2C, 0x1E, 0xFF);       // 深木
+        static readonly Color Txt = new Color32(0xEE, 0xF1, 0xF4, 0xFF);
+        static readonly Color Muted = new Color32(0x93, 0xA1, 0xAD, 0xFF);
+        static readonly Color Btn = new Color32(0x3C, 0x48, 0x54, 0xFF);       // 冷石按钮
         static readonly Color Gold = Parch;
         static readonly Color Ink = new Color(0.07f, 0.05f, 0.03f);
         // 字号 3 级
@@ -61,7 +64,7 @@ namespace DiceCombat
             rules.GetComponentInChildren<Text>().fontSize = 44; rules.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleCenter;
             Stretch0(rules.GetComponentInChildren<Text>().rectTransform);
             // 你：金框 + 你的骰（点一下看骰子和招式）
-            var hero = UIKit.InkPanel("Hero", top, new Color(.2f, .16f, .11f, 1f)); UIKit.Anchor(hero.rectTransform, .03f, .32f, .3f, .86f);
+            var hero = UIKit.InkPanel("Hero", top, new Color(.13f, .16f, .19f, 1f)); UIKit.Anchor(hero.rectTransform, .03f, .32f, .3f, .86f);
             UIKit.Frame(hero.transform, new Color(1f, .82f, .45f), 10f, 1.1f);
             _heroT = UIKit.Label("HeroT", hero.transform, "<b>你</b>\n<size=24>点我看骰子</size>", 60, Parch); UIKit.Stretch(_heroT.rectTransform);
             hero.raycastTarget = true;
@@ -70,7 +73,7 @@ namespace DiceCombat
             _pBar = HpBar.Build(top, .05f, .2f, .44f, .29f, Green, true, UIKit.Font);
             _pStatus = UIKit.Label("PStatus", top, "", 26, new Color(.8f, .9f, .7f), TextAnchor.MiddleLeft); UIKit.Anchor(_pStatus.rectTransform, .03f, .03f, .5f, .18f);
             // 怪物：大立绘 + 血条 + 名字
-            _portraitBg = UIKit.InkPanel("PortraitBg", top, new Color(.23f, .18f, .13f, 1f)); UIKit.Anchor(_portraitBg.rectTransform, .62f, .32f, .97f, .86f);
+            _portraitBg = UIKit.InkPanel("PortraitBg", top, new Color(.13f, .16f, .19f, 1f)); UIKit.Anchor(_portraitBg.rectTransform, .62f, .32f, .97f, .86f);
             _portrait = UIKit.Panel("Portrait", _portraitBg.transform, new Color(1, 1, 1, 0), false); UIKit.Stretch(_portrait.rectTransform, 12, 0, 12, 12);
             _portrait.preserveAspect = true;
             _portraitHolder = UIKit.Label("Holder", _portraitBg.transform, "", L3, Muted); UIKit.Stretch(_portraitHolder.rectTransform);
@@ -84,11 +87,11 @@ namespace DiceCombat
             _trait = UIKit.Label("Trait", top, "", 22, Muted); UIKit.Anchor(_trait.rectTransform, .62f, .86f, .97f, .875f); _trait.enabled = false;
             // 意图泡泡（中间）
             var intentCard = UIKit.Panel("IntentCard", top, Parch, false);
-            var parchSp = UIKit.Sliced("parch", new Vector4(20, 20, 20, 20)); if (parchSp) { intentCard.sprite = parchSp; intentCard.type = Image.Type.Sliced; intentCard.color = Color.white; }
+            var parchSp = UIKit.Sliced("parch", new Vector4(20, 20, 20, 20)); if (parchSp) { intentCard.sprite = parchSp; intentCard.type = Image.Type.Sliced; intentCard.color = new Color(.9f, .93f, .96f); }
             var cardRt = intentCard.rectTransform; UIKit.Anchor(cardRt, .315f, .41f, .605f, .86f);
             intentCard.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .8f);
             _intentHead = UIKit.Label("IntentHead", cardRt, "", 46, new Color(.48f, .1f, .08f), TextAnchor.MiddleCenter); UIKit.Anchor(_intentHead.rectTransform, .05f, .55f, .95f, .95f);
-            _intent = UIKit.Label("Intent", cardRt, "", 24, new Color(.3f, .22f, .14f), TextAnchor.UpperCenter); UIKit.Anchor(_intent.rectTransform, .05f, .04f, .95f, .55f);
+            _intent = UIKit.Label("Intent", cardRt, "", 26, new Color(.16f, .19f, .23f), TextAnchor.UpperCenter); UIKit.Anchor(_intent.rectTransform, .05f, .04f, .95f, .55f);
             _intent.lineSpacing = 1.1f;
             _intentIcon = UIKit.Panel("IntentIcon", cardRt, new Color(.48f, .1f, .08f), false); _intentIcon.raycastTarget = false;
             { var irt = _intentIcon.rectTransform; irt.anchorMin = irt.anchorMax = new Vector2(.5f, .86f); irt.sizeDelta = new Vector2(58, 58); }
@@ -146,7 +149,7 @@ namespace DiceCombat
             // —— 弹窗 ——
             var dim = UIKit.Panel("Modal", root, new Color(0, 0, 0, .85f), false); UIKit.Stretch(dim.rectTransform); dim.raycastTarget = true;
             _modal = dim.rectTransform;
-            var cardImg = UIKit.InkPanel("Card", _modal, new Color(.2f, .155f, .115f)); cardImg.raycastTarget = true;
+            var cardImg = UIKit.InkPanel("Card", _modal, new Color(.13f, .16f, .19f)); cardImg.raycastTarget = true;
             var card = cardImg.rectTransform; UIKit.Anchor(card, .05f, .12f, .95f, .88f);
             // 只有「知道了」的说明框：点外面的暗处、或右上角 × 都能关
             var dimBtn = dim.gameObject.AddComponent<Button>(); dimBtn.transition = Selectable.Transition.None;
@@ -375,7 +378,8 @@ namespace DiceCombat
                 _lastPortrait = portraitId;
                 var tex = Resources.Load<Texture2D>("Portraits/" + portraitId);
                 if (tex != null) { _portrait.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), 100); _portrait.type = Image.Type.Simple; _portrait.preserveAspect = true; _portrait.color = Color.white; _portraitHolder.text = ""; }
-                _portraitBg.color = new Color(tint.r * .3f + .12f, tint.g * .3f + .1f, tint.b * .3f + .07f, 1f);
+                _portraitBg.color = new Color(.13f, .16f, .19f, 1f);
+                if (_portrait.sprite && _portrait.sprite.texture) _portrait.sprite.texture.filterMode = FilterMode.Point;   // 像素图不要糊
             }
         }
         string _lastPortrait;
@@ -431,56 +435,54 @@ namespace DiceCombat
             _cardRects.Clear();
             int rows = Mathf.Max(3, Mathf.CeilToInt(cards.Count / 2f));
             float h = 1f / rows;
-            bool compact = rows >= 4; int cs = compact ? 46 : 58;
+            const int cs = 56;
             for (int i = 0; i < cards.Count; i++)
             {
                 var c = cards[i]; string id = c.id;
                 int r = i / 2, col = i % 2;
-                var bg = c.on ? Color.Lerp(c.col, new Color(1f, .85f, .4f), .25f) : c.lit ? c.col : Color.Lerp(c.col, Bg, .55f);
-                var img = UIKit.Panel("Card", _cards, bg, true);
-                img.raycastTarget = true;   // Panel 默认不接点击
-                var cardSp = UIKit.Sliced("card", new Vector4(30, 30, 30, 30));
-                if (cardSp) { img.sprite = cardSp; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 2f; img.color = new Color(Mathf.Min(1, bg.r * 1.7f), Mathf.Min(1, bg.g * 1.7f), Mathf.Min(1, bg.b * 1.7f), 1); }
-                _cardRects[id ?? ""] = img.rectTransform;
+                bool bright = c.lit || c.on;
+                // 冷石卡片：统一深色底，左边一条颜色分出 攻 / 防 / 魔 / 骨锁
+                var img = UIKit.Panel("Card", _cards, c.on ? new Color32(0x29, 0x33, 0x3C, 0xFF) : Card, true);
+                img.raycastTarget = true;
                 var rt = img.rectTransform;
                 rt.anchorMin = new Vector2(col * .5f + .006f, 1 - (r + 1) * h + .01f); rt.anchorMax = new Vector2((col + 1) * .5f - .006f, 1 - r * h - .01f); rt.offsetMin = rt.offsetMax = Vector2.zero;
-                if (c.lit || c.on) img.gameObject.AddComponent<Outline>().effectColor = new Color(1f, .82f, .4f, c.on ? 1f : .6f);
+                _cardRects[id ?? ""] = rt;
+                var cg = img.gameObject.AddComponent<CanvasGroup>(); cg.alpha = bright ? 1f : .38f;
+                if (c.on) { var o = img.gameObject.AddComponent<Outline>(); o.effectColor = GoldHi; o.effectDistance = new Vector2(4, -4); }
+                var strip = UIKit.Panel("Strip", rt, c.col, false); strip.raycastTarget = false;
+                var srt = strip.rectTransform; srt.anchorMin = new Vector2(0, 0); srt.anchorMax = new Vector2(0, 1); srt.pivot = new Vector2(0, .5f); srt.sizeDelta = new Vector2(10, -8); srt.anchoredPosition = new Vector2(3, 0);
                 var btn = img.gameObject.AddComponent<Button>(); btn.transition = Selectable.Transition.None;
                 btn.onClick.AddListener(() => { Sfx.Instance?.Click(); onCard?.Invoke(id); });
-                var t = UIKit.Label("T", rt, $"<b>{c.title}</b>", compact ? 27 : 32, c.lit || c.on ? Parch : Muted, TextAnchor.UpperLeft); UIKit.Anchor(t.rectTransform, .05f, .5f, .97f, .95f);
+                var t = UIKit.Label("T", rt, $"<b>{c.title}</b>", 34, Txt, TextAnchor.UpperLeft); UIKit.Anchor(t.rectTransform, 0, .52f, 1, 1);
+                t.rectTransform.offsetMin = new Vector2(24, 0); t.rectTransform.offsetMax = new Vector2(-56, -8);
+                t.horizontalOverflow = HorizontalWrapMode.Overflow; t.raycastTarget = false;
                 var csp = Icon(c.icon);
                 if (csp)
                 {
-                    var ci = UIKit.Panel("Icon", rt, c.lit || c.on ? new Color(1f, .9f, .7f, .9f) : new Color(1, 1, 1, .35f), false); ci.sprite = csp; ci.preserveAspect = true; ci.raycastTarget = false;
-                    var cr = ci.rectTransform; cr.anchorMin = cr.anchorMax = new Vector2(1, 1); cr.pivot = new Vector2(1, 1); cr.anchoredPosition = new Vector2(-10, -8); cr.sizeDelta = new Vector2(compact ? 34 : 42, compact ? 34 : 42);
+                    var ci = UIKit.Panel("Icon", rt, new Color(c.col.r, c.col.g, c.col.b, .9f), false); ci.sprite = csp; ci.preserveAspect = true; ci.raycastTarget = false;
+                    var cr = ci.rectTransform; cr.anchorMin = cr.anchorMax = new Vector2(1, 1); cr.pivot = new Vector2(1, 1); cr.anchoredPosition = new Vector2(-10, -10); cr.sizeDelta = new Vector2(40, 40);
                 }
-                t.horizontalOverflow = HorizontalWrapMode.Overflow; t.raycastTarget = false;
-                bool noSlot = c.slots.Count == 0;
-                bool wide = c.slotLabels != null && c.slotLabels.Exists(x => x.Length > 1);
-                float slotW = c.slots.Count * ((wide ? 96 : 66) * (compact ? .8f : 1f)) + 18;
-                var d = UIKit.Label("D", rt, c.text ?? "", compact ? 19 : 24, c.lit || c.on ? new Color(.95f, .85f, .62f) : Muted, noSlot ? TextAnchor.UpperLeft : TextAnchor.LowerRight);
-                UIKit.Anchor(d.rectTransform, .03f, .04f, .97f, noSlot ? .6f : .52f);
-                if (!noSlot) d.rectTransform.offsetMin = new Vector2(slotW, 0);
-                d.horizontalOverflow = HorizontalWrapMode.Wrap;
-                d.raycastTarget = false;
                 // 格子
-                float sz = .34f;
+                bool wide = c.slotLabels != null && c.slotLabels.Exists(x => x.Length > 1);
+                int cw = wide ? 92 : cs; float x0 = 24;
                 for (int k = 0; k < c.slots.Count; k++)
                 {
                     var (sy, face) = c.slots[k];
-                    var cell = UIKit.Panel("Slot", rt, face != null ? new Color(.93f, .84f, .64f) : new Color(.55f, .52f, .5f, .95f), true);
-                    var slotSp = face == null ? UIKit.Sliced("slot", new Vector4(22, 22, 22, 22)) : null;
-                    if (slotSp) { cell.sprite = slotSp; cell.type = Image.Type.Sliced; cell.pixelsPerUnitMultiplier = 2.5f; }
+                    var cell = UIKit.Panel("Slot", rt, face != null ? new Color(.93f, .95f, .97f) : new Color(0, 0, 0, .35f), true);
                     var crt = cell.rectTransform; crt.anchorMin = crt.anchorMax = new Vector2(0, 0); crt.pivot = new Vector2(0, 0);
-                    float px = 14 + k * (wide ? 96 : 66) * (compact ? .8f : 1f);
-                    crt.anchoredPosition = new Vector2(px, compact ? 7 : 12); crt.sizeDelta = new Vector2(cs, cs);
+                    crt.anchoredPosition = new Vector2(x0 + k * (cw + 8), 10); crt.sizeDelta = new Vector2(cw, cs);
                     cell.raycastTarget = false;
-                    var o = cell.gameObject.AddComponent<Outline>(); o.effectColor = DiceFaceUI.SymPip(sy); o.effectDistance = new Vector2(3, -3);
+                    var o = cell.gameObject.AddComponent<Outline>(); o.effectColor = c.col; o.effectDistance = new Vector2(3, -3);
                     string empty = c.slotLabels != null && k < c.slotLabels.Count ? c.slotLabels[k] : Face.SymName(sy);
-                    if (wide) crt.sizeDelta = new Vector2(compact ? 70 : 88, cs);
-                    var lt = UIKit.Label("F", cell.transform, face ?? empty, face != null ? (compact ? 24 : 26) : (compact ? 19 : 22), face != null ? new Color(.1f, .07f, .05f) : DiceFaceUI.SymPip(sy)); UIKit.Stretch(lt.rectTransform);
+                    var lt = UIKit.Label("F", cell.transform, face ?? empty, face != null ? 32 : 26, face != null ? new Color(.08f, .1f, .12f) : c.col); UIKit.Stretch(lt.rectTransform);
                     lt.raycastTarget = false;
                 }
+                float slotW = x0 + c.slots.Count * (cw + 8) + 4;
+                var d = UIKit.Label("D", rt, c.text ?? "", 24, Muted, c.slots.Count == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleLeft);
+                UIKit.Anchor(d.rectTransform, 0, 0, 1, .52f);
+                d.rectTransform.offsetMin = new Vector2(c.slots.Count == 0 ? 24 : slotW, 6); d.rectTransform.offsetMax = new Vector2(-10, 0);
+                d.horizontalOverflow = HorizontalWrapMode.Wrap; d.verticalOverflow = VerticalWrapMode.Truncate;
+                d.raycastTarget = false;
             }
         }
         public void SetHint(string s) => CjkWrap.Set(_hint, s);
@@ -738,6 +740,7 @@ namespace DiceCombat
         public bool HomeOpen => _home != null;
         public void HideHome()
         {
+            if (_flicker != null) StopCoroutine(_flicker); _flicker = null;
             if (_blink != null) StopCoroutine(_blink); _blink = null;
             if (_home) Destroy(_home.gameObject); _home = null;
             foreach (var g in _hidden) if (g) g.SetActive(true);
@@ -787,8 +790,10 @@ namespace DiceCombat
             snd = UIKit.MakeButton("Sound", row, soundLabel(), null, clear, Muted, () => { onSound(); CjkWrap.Set(snd.GetComponentInChildren<Text>(), soundLabel()); });
             _blink = StartCoroutine(Blink());
         }
-        // —— 骨骰地牢首页：锁链缠着一颗大骨骰（3D 骰子由 BoneController 放在骰盘中间），锁链是 UI ——
-        readonly List<RectTransform> _links = new List<RectTransform>();
+        // —— 骨骰地牢首页（C 像素怪物群像，2026-12-20）：火把下一排像素怪物，骨王在中间，前面一颗骨骰 ——
+        readonly List<Image> _homeMons = new List<Image>();
+        readonly List<Image> _homeFlames = new List<Image>();
+        Image _homeBlack; Coroutine _flicker;
         public void ShowBoneHome(string sub, Action onStart, Action onRules, Func<string> soundLabel, Action onSound)
         {
             HideHome();
@@ -796,62 +801,82 @@ namespace DiceCombat
                 if (c != _modal && c != _floatLayer && c != _flash.transform && c.gameObject.activeSelf) { _hidden.Add(c.gameObject); c.gameObject.SetActive(false); }
             _home = UIKit.Rect("Home", root); UIKit.Stretch(_home);
             _home.SetSiblingIndex(_floatLayer.GetSiblingIndex());
+            _homeMons.Clear(); _homeFlames.Clear();
             var gold = new Color32(0xE9, 0xC2, 0x7A, 0xFF);
-            var night = new Color32(0x0B, 0x09, 0x08, 0xFF);
-            var top = UIKit.Panel("HomeTop", _home, night, false).rectTransform; UIKit.Anchor(top, 0, HomeTableY1, 1, 1);
-            var bot = UIKit.Panel("HomeBot", _home, night, false).rectTransform; UIKit.Anchor(bot, 0, 0, 1, HomeTableY0);
-            var glow = UIKit.Panel("Glow", _home, new Color(.5f, .28f, .12f, .35f), false); glow.sprite = Radial(); glow.raycastTarget = false;
-            UIKit.Anchor(glow.rectTransform, .05f, HomeTableY0 + .02f, .95f, HomeTableY1 - .02f);
-            var title = UIKit.Label("Title", _home, "骨骰地牢", 128, gold); UIKit.Anchor(title.rectTransform, .03f, .86f, .97f, .96f);
-            title.gameObject.AddComponent<Outline>().effectColor = new Color(.3f, .05f, .03f, .9f);
-            var en = UIKit.Label("En", _home, "B O N E   D I C E   D U N G E O N", 30, Muted); UIKit.Anchor(en.rectTransform, .05f, .83f, .95f, .86f);
-            var quote = UIKit.Label("Quote", top, "「锁链断开的那一刻，就回不去了」", 34, new Color32(0xC9, 0xA4, 0x6A, 0xFF)); UIKit.Anchor(quote.rectTransform, .05f, .02f, .95f, .2f);
-            // 锁链：两条交叉的斜线，一节一节
-            _links.Clear();
-            void Chain(Vector2 a, Vector2 b)
+            var bg = UIKit.Panel("HomeBg", _home, new Color32(0x0C, 0x0E, 0x11, 0xFF), false); UIKit.Stretch(bg.rectTransform);
+            var glow = UIKit.Panel("Glow", _home, new Color(1f, .6f, .25f, .28f), false); glow.sprite = Radial(); glow.raycastTarget = false;
+            UIKit.Anchor(glow.rectTransform, -.1f, .3f, 1.1f, .72f);
+            var floor = UIKit.Panel("Floor", _home, new Color32(0x1E, 0x22, 0x27, 0xFF), false); UIKit.Anchor(floor.rectTransform, 0, .3f, 1, .4f);
+            var floor2 = UIKit.Panel("Floor2", _home, new Color32(0x14, 0x17, 0x1A, 0xFF), false); UIKit.Anchor(floor2.rectTransform, 0, .22f, 1, .3f);
+            var title = UIKit.Label("Title", _home, "<b>骨骰地牢</b>", 140, gold); UIKit.Anchor(title.rectTransform, .02f, .83f, .98f, .95f);
+            var ol = title.gameObject.AddComponent<Outline>(); ol.effectColor = new Color(.35f, .2f, .05f, 1f); ol.effectDistance = new Vector2(0, -6);
+            var sh = title.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(1f, .65f, .2f, .35f); sh.effectDistance = new Vector2(0, 0);
+            var en = UIKit.Label("En", _home, "B O N E   D I C E   D U N G E O N", 30, Muted); UIKit.Anchor(en.rectTransform, .05f, .8f, .95f, .83f);
+            // 怪物：左 骷髅弓手、中 骨王（最大、站高一点）、右 女巫和食尸鬼
+            Image Mon(string id, float cx, float y0, float hgt)
             {
-                int n = 16;
-                for (int i = 0; i <= n; i++)
-                {
-                    var p = Vector2.Lerp(a, b, i / (float)n);
-                    var link = UIKit.Panel("Link", _home, new Color(.42f, .4f, .38f, 1f), true); link.raycastTarget = false;
-                    var rt = link.rectTransform; rt.anchorMin = rt.anchorMax = p;
-                    bool flat = i % 2 == 0;
-                    rt.sizeDelta = flat ? new Vector2(58, 26) : new Vector2(40, 14);
-                    float ang = Mathf.Atan2((b.y - a.y) * 1920f, (b.x - a.x) * 1080f) * Mathf.Rad2Deg;
-                    rt.localRotation = Quaternion.Euler(0, 0, ang);
-                    link.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .8f);
-                    _links.Add(rt);
-                }
+                var tex = Resources.Load<Texture2D>("Portraits/" + id);
+                var im = UIKit.Panel("Mon", _home, Color.white, false); im.raycastTarget = false; im.preserveAspect = true;
+                if (tex != null) { tex.filterMode = FilterMode.Point; im.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, 0), 100); }
+                UIKit.Anchor(im.rectTransform, cx - hgt * .6f, y0, cx + hgt * .6f, y0 + hgt * .56f);
+                _homeMons.Add(im); return im;
             }
-            float y0 = HomeTableY0 + .03f, y1 = HomeTableY1 - .03f;
-            Chain(new Vector2(-.02f, y1), new Vector2(1.02f, y0));
-            Chain(new Vector2(-.02f, y0), new Vector2(1.02f, y1));
-            var go = UIKit.MakeButton("Start", bot, "下地牢", sub, Blood, Parch, onStart); UIKit.Anchor((RectTransform)go.transform, .16f, .5f, .84f, .88f);
-            var row = UIKit.Rect("Row", bot); UIKit.Anchor(row, .04f, .06f, .96f, .38f);
-            var hl = row.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 12; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
-            var clear = new Color(0, 0, 0, 0);
-            UIKit.MakeButton("HRules", row, "怎么玩", null, clear, Muted, onRules);
-            Button snd = null;
-            snd = UIKit.MakeButton("Sound", row, soundLabel(), null, clear, Muted, () => { onSound(); CjkWrap.Set(snd.GetComponentInChildren<Text>(), soundLabel()); });
+            Mon("bone_archer", .17f, .345f, .22f);
+            Mon("bone_witch", .73f, .345f, .2f);
+            Mon("bone_ghoul", .88f, .33f, .19f);
+            Mon("bone_king", .45f, .36f, .36f);
+            // 火把
+            void Torch(float x)
+            {
+                var pole = UIKit.Panel("Pole", _home, new Color32(0x4A, 0x33, 0x20, 0xFF), false); UIKit.Anchor(pole.rectTransform, x - .008f, .52f, x + .008f, .62f);
+                var tg = UIKit.Panel("TGlow", _home, new Color(1f, .55f, .2f, .45f), false); tg.sprite = Radial(); tg.raycastTarget = false; UIKit.Anchor(tg.rectTransform, x - .14f, .55f, x + .14f, .71f);
+                var fl = UIKit.Panel("Flame", _home, new Color(1f, .72f, .3f), false); fl.sprite = UIKit.Circle; fl.raycastTarget = false; UIKit.Anchor(fl.rectTransform, x - .022f, .62f, x + .022f, .655f);
+                _homeFlames.Add(tg); _homeFlames.Add(fl);
+            }
+            Torch(.06f); Torch(.94f);
+            // 骨骰
+            var die = UIKit.Panel("Die", _home, new Color32(0xE4, 0xD6, 0xB2, 0xFF), true); UIKit.Anchor(die.rectTransform, .44f, .305f, .56f, .365f);
+            die.rectTransform.localRotation = Quaternion.Euler(0, 0, 8);
+            die.gameObject.AddComponent<Outline>().effectColor = new Color(.3f, .2f, .1f, 1f);
+            var dl = UIKit.Label("6", die.transform, "<b>6</b>", 64, new Color32(0x4A, 0x34, 0x20, 0xFF)); UIKit.Stretch(dl.rectTransform);
             var best = PlayerPrefs.GetString("bone_best", "");
-            var bl = UIKit.Label("Best", bot, string.IsNullOrEmpty(best) ? "" : "最佳纪录：" + best, 26, Muted); UIKit.Anchor(bl.rectTransform, .05f, .38f, .95f, .48f);
+            var bl = UIKit.Label("Best", _home, string.IsNullOrEmpty(best) ? "" : "最佳纪录：" + best, 28, Muted); UIKit.Anchor(bl.rectTransform, .05f, .18f, .95f, .21f);
+            var go = UIKit.MakeButton("Start", _home, "下地牢", sub, Blood, Parch, onStart); UIKit.Anchor((RectTransform)go.transform, .2f, .09f, .8f, .165f);
+            var row = UIKit.Rect("Row", _home); UIKit.Anchor(row, .16f, .02f, .84f, .075f);
+            var hl = row.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 40; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
+            UIKit.MakeButton("HRules", row, "怎么玩", null, Btn, Muted, onRules);
+            Button snd = null;
+            snd = UIKit.MakeButton("Sound", row, soundLabel(), null, Btn, Muted, () => { onSound(); CjkWrap.Set(snd.GetComponentInChildren<Text>(), soundLabel()); });
+            _homeBlack = UIKit.Panel("Black", _home, new Color(0, 0, 0, 0), false); UIKit.Stretch(_homeBlack.rectTransform); _homeBlack.raycastTarget = false;
+            _flicker = StartCoroutine(Flicker());
         }
-        /// 锁链断开：一节一节飞散、淡掉
+        IEnumerator Flicker()
+        {
+            while (_home)
+            {
+                for (int i = 0; i < _homeFlames.Count; i++)
+                {
+                    var f = _homeFlames[i]; if (!f) continue;
+                    float k = 1f + Mathf.Sin(Time.time * (13f + i * 3f)) * .06f + Mathf.PerlinNoise(Time.time * 6f, i) * .12f;
+                    f.rectTransform.localScale = new Vector3(k, k * 1.1f, 1);
+                }
+                yield return null;
+            }
+        }
+        /// 开场：火把熄灭，怪物只剩红色的轮廓，画面变黑
         public IEnumerator BreakChains()
         {
-            var vel = new List<Vector2>();
-            foreach (var l in _links) vel.Add(new Vector2(UnityEngine.Random.Range(-900f, 900f), UnityEngine.Random.Range(-300f, 900f)));
-            for (float t = 0; t < .9f; t += Time.deltaTime)
+            foreach (var m in _homeMons) if (m) { var o = m.gameObject.AddComponent<Outline>(); o.effectColor = new Color(1f, .15f, .05f, 0f); o.effectDistance = new Vector2(4, -4); }
+            for (float t = 0; t < 1.2f; t += Time.deltaTime)
             {
-                for (int i = 0; i < _links.Count; i++)
+                float k = Mathf.Clamp01(t / .6f);
+                foreach (var f in _homeFlames) if (f) { var c = f.color; c.a = Mathf.Lerp(c.a, 0, k * .2f); f.color = c; }
+                foreach (var m in _homeMons) if (m)
                 {
-                    var l = _links[i]; if (!l) continue;
-                    vel[i] += new Vector2(0, -2600f) * Time.deltaTime;
-                    l.anchoredPosition += vel[i] * Time.deltaTime;
-                    l.localRotation *= Quaternion.Euler(0, 0, 400f * Time.deltaTime * (i % 2 == 0 ? 1 : -1));
-                    var img = l.GetComponent<Image>(); if (img) { var c = img.color; c.a = 1 - t / .9f; img.color = c; }
+                    m.color = Color.Lerp(Color.white, new Color(.12f, .1f, .1f), k);
+                    var o = m.GetComponent<Outline>(); if (o) o.effectColor = new Color(1f, .15f, .05f, k * .9f);
                 }
+                if (_homeBlack) _homeBlack.color = new Color(0, 0, 0, Mathf.Clamp01((t - .6f) / .6f));
                 yield return null;
             }
         }

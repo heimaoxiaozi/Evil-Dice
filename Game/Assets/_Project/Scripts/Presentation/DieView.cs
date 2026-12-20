@@ -236,9 +236,9 @@ namespace DiceCombat
             DieLook.Wood => new Color(.3f, .2f, .13f),
             DieLook.Rot => new Color(.3f, .32f, .2f),
             DieLook.Iron => new Color(.32f, .32f, .34f),
-            DieLook.Atk => new Color(.78f, .22f, .17f),
-            DieLook.Def => new Color(.3f, .48f, .86f),
-            DieLook.Mag => new Color(.6f, .36f, .88f),
+            DieLook.Atk => new Color(.95f, .33f, .27f),
+            DieLook.Def => new Color(.36f, .6f, 1f),
+            DieLook.Mag => new Color(.7f, .45f, 1f),
             _ => new Color(.93f, .84f, .64f),
         };
 

@@ -26,7 +26,12 @@ namespace DiceCombat
         {
             AudioListener.volume = SoundOn ? 1f : 0f;
             tray.solo = true;
-            tray.SetTheme(new Color(.22f, .16f, .12f), new Color(.22f, .16f, .12f));
+            // 冷石配色：骰盘蓝灰；骰盘只占中间 20%，镜头拉近让骰子变大
+            tray.SetTheme(new Color(.16f, .19f, .22f), new Color(.16f, .19f, .22f));
+            if (boot.floorMat) boot.floorMat.SetColor("_BaseColor", new Color(.07f, .08f, .095f));
+            if (boot.wallMat) boot.wallMat.SetColor("_BaseColor", new Color(.2f, .23f, .26f));
+            var cam = Camera.main;
+            if (cam != null) { cam.fieldOfView = 11.5f; cam.backgroundColor = new Color(.05f, .06f, .07f); }
             ui.onCard = OnCard;
             ui.onStatus = ShowBag;
             ui.onRules = () => Help(false);
@@ -44,23 +49,7 @@ namespace DiceCombat
             ui.ShowBoneHome(null, () => StartCoroutine(LeaveHome()), () => { sfx?.Click(); Help(false); },
                 () => SoundOn ? "音效：开" : "音效：关",
                 () => { PlayerPrefs.SetInt(SoundKey, SoundOn ? 0 : 1); PlayerPrefs.Save(); AudioListener.volume = SoundOn ? 1f : 0f; sfx?.Click(); });
-            var cam = Camera.main;
-            if (cam != null && !_camSaved) { _camRect = cam.rect; _camPos = cam.transform.position; _camRot = cam.transform.rotation; _camSaved = true; }
-            if (cam != null)
-            {
-                cam.rect = new Rect(0, CombatUI.HomeTableY0, 1, CombatUI.HomeTableY1 - CombatUI.HomeTableY0);
-                cam.transform.SetPositionAndRotation(new Vector3(0, 12.7f, -9.4f), Quaternion.Euler(55f, 0, 0));
-            }
-            tray.Clear();
-            var def = ScriptableObject.CreateInstance<DieDefinition>();
-            def.displayName = "骨骰"; def.look = DieLook.Bone;
-            def.faces = new List<Face> { Face.Num(6), Face.Num(6), Face.Num(6), Face.Num(6), Face.Num(6), Face.Num(6) };
-            _homeDie = tray.Add(def, false, boot.Mat(DieLook.Bone));
-            _homeDie.showSym = false; _homeDie.Refresh();
-            _homeDie.Body.isKinematic = true;
-            _homeDie.transform.localScale = Vector3.one * 1.7f;
-            _homeDie.transform.position = tray.transform.TransformPoint(new Vector3(0, 1.6f, 0f));
-            _homeSpin = StartCoroutine(HomeSpin());
+            tray.Clear();   // 首页整页是 UI（像素怪物群像），骰盘不用
         }
         IEnumerator HomeSpin()
         {
@@ -76,20 +65,9 @@ namespace DiceCombat
         IEnumerator LeaveHome()
         {
             sfx?.Click(); sfx?.Smash();
-            if (_homeSpin != null) StopCoroutine(_homeSpin);
-            yield return ui.BreakChains();
-            if (_homeDie)   // 锁链断了：骰子掉进黑暗
-            {
-                _homeDie.Body.isKinematic = false;
-                _homeDie.Body.angularVelocity = Random.onUnitSphere * 8f;
-                _homeDie.Body.linearVelocity = new Vector3(0, -6f, 0);
-                _homeDie.SetSolid(false);
-            }
-            yield return new WaitForSeconds(.7f);
-            tray.Clear(); _homeDie = null;
+            yield return ui.BreakChains();   // 火把熄灭、怪物只剩红眼轮廓
+            yield return new WaitForSeconds(.2f);
             ui.HideHome();
-            var cam = Camera.main;
-            if (cam != null && _camSaved) { cam.rect = _camRect; cam.transform.SetPositionAndRotation(_camPos, _camRot); }
             Help(true);
         }
 
@@ -489,7 +467,7 @@ namespace DiceCombat
         }
 
         static Sym SlotSym(char t) => t == 'a' ? DiceCombat.Sym.Atk : t == 'd' ? DiceCombat.Sym.Def : t == 'm' ? DiceCombat.Sym.Mag : DiceCombat.Sym.None;
-        static Color KindCol(char k) => k switch { 'a' => new Color(.5f, .17f, .13f), 'd' => new Color(.18f, .28f, .46f), 'm' => new Color(.33f, .19f, .47f), _ => new Color(.4f, .3f, .15f) };
+        static Color KindCol(char k) => k switch { 'a' => new Color32(0xFF, 0x6B, 0x5E, 0xFF), 'd' => new Color32(0x6F, 0xB0, 0xFF, 0xFF), 'm' => new Color32(0xC0, 0x8C, 0xFF, 0xFF), _ => new Color32(0xFF, 0xD3, 0x6A, 0xFF) };
 
         void RefreshCards()
         {
@@ -500,7 +478,7 @@ namespace DiceCombat
             {
                 var c = g.Card(id); if (c == null) continue;
                 var f = g.fill.TryGetValue(id, out var ff) ? ff : null;
-                var cv = new CombatUI.CardView { id = id, title = c.name, text = c.desc, col = id == BoneGame.LockId ? new Color(.45f, .33f, .1f) : c.basic ? new Color(.26f, .21f, .17f) : KindCol(c.kind), slotLabels = new List<string>() };
+                var cv = new CombatUI.CardView { id = id, title = c.name, text = c.desc, col = KindCol(id == BoneGame.LockId ? '*' : c.kind), slotLabels = new List<string>() };
                 for (int i = 0; i < c.slots.Length; i++)
                 {
                     var d = f != null && f[i] != 0 ? g.Die(f[i]) : null;
@@ -515,7 +493,7 @@ namespace DiceCombat
                 else if (c.school != null) cv.title = $"{c.name}<size=18>  {BoneData.School[c.school]}</size>";
                 list.Add(cv);
             }
-            var st = new CombatUI.CardView { id = BoneGame.StashId, title = "留骰格", col = new Color(.2f, .17f, .14f), lit = !_busy && g.stash == null && (sel.Count == 0 || sel.Count == 1), slotLabels = new List<string> { "任" }, icon = "stash" };
+            var st = new CombatUI.CardView { id = BoneGame.StashId, title = "留骰格", col = new Color32(0x93, 0xA1, 0xAD, 0xFF), lit = !_busy && g.stash == null && (sel.Count == 0 || sel.Count == 1), slotLabels = new List<string> { "任" }, icon = "stash" };
             st.slots.Add((DiceCombat.Sym.None, g.stash != null ? g.stash.val.ToString() : null));
             st.text = g.stash != null ? $"留着 {g.stash.Text}，下回合还在" : "放一颗，带到下回合";
             st.on = g.stash == null && sel.Count == 1;
