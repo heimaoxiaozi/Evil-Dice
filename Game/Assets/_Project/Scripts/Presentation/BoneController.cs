@@ -102,6 +102,7 @@ namespace DiceCombat
         void StartFight()
         {
             g.StartFight();
+            ui.ClearLogHistory();
             if (g.foe.Boss) StopFullAuto("Boss 战：全自动关掉了，可以用「自动」帮你放骰。");
             tray.Clear(); _views.Clear(); _sel.Clear();
             _busy = true;
@@ -306,6 +307,7 @@ namespace DiceCombat
         void ShowCard(string id)
         {
             if (ui.ModalOpen) return;
+            ui.nextSheet = true;
             if (id == BoneGame.StashId) { ui.Modal("留骰格", "选一颗骰子再点这里，它会留到下回合（不用重掷）。\n小心：食尸鬼会吃掉你留的骰子。", ("知道了", null, () => ui.CloseModal())); ui.SetDismissable(true); return; }
             var c = g?.Card(id) ?? BoneData.Cards.GetValueOrDefault(id);
             if (c == null) return;
@@ -484,7 +486,7 @@ namespace DiceCombat
             ui.SetNext("下回合：" + string.Join(" + ", e.nxt.Select(m => m.txt)) + (e.rage >= e.rageMax ? "　<color=#ff8a6a>怒气满了！</color>" : ""));
             // 你
             string soul = new string('●', g.soul) + new string('○', 5 - g.soul);
-            ui.SetPlayerBar(Mathf.Max(0, g.hp), g.maxHp, "");
+            ui.SetPlayerBar(Mathf.Max(0, g.hp), g.maxHp, $"<color=#ffd36a>　{soul}</color>");
             ui.SetHero($"<b>你</b>\n<size=30><color=#ffc070>{soul}</color></size>\n<size=20>魂火 {g.soul}/5 · 点我看骰子</size>");
             var pt = new List<(string, string, Color)>();
             if (g.shield > 0) pt.Add(("def", g.shield.ToString(), new Color(.56f, .72f, .93f)));
@@ -570,6 +572,7 @@ namespace DiceCombat
         void ShowBag()
         {
             if (g == null || ui.ModalOpen) return;
+            ui.nextSheet = true;
             string bag = string.Join("\n", g.bag.Select(b => $"·\u00A0{b.Name}骰：{string.Join(" ", b.Faces.Select((v, i) => v + (b.runes[i] ?? "")))}"));
             string cards = string.Join("\n", g.cards.Select(c => $"·\u00A0{BoneData.Cards[c].name}：{BoneData.Cards[c].desc}"));
             string charms = g.charms.Count == 0 ? "还没有（精英会掉）" : string.Join("\n", g.charms.Select(c => $"·\u00A0{BoneData.Charms[c].name}：{BoneData.Charms[c].desc}"));
@@ -580,6 +583,7 @@ namespace DiceCombat
         void ShowFoe()
         {
             if (g == null || g.foe == null || ui.ModalOpen) return;
+            ui.nextSheet = true;
             var e = g.foe; var f = e.def;
             string moves = string.Join("\n", f.moves.Select(m => $"·\u00A0{m.txt}" + (m.sub != null ? $"（{m.sub}）" : "")));
             string lk = e.lockNow != null ? $"\n\n<b>骨锁 {e.lockNow.n}</b>：{e.lockNow.txt}" : "";

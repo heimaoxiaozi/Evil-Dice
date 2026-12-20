@@ -10,7 +10,7 @@ namespace DiceCombat
     /// 竖屏 UI（参考分辨率 1080×1920）。上方：敌人；中间：3D 骰盘（镜头画面）；下方：你和按钮。
     public class CombatUI : MonoBehaviour
     {
-        public const float TopFrac = 0.30f, BottomFrac = 0.50f;   // 骰盘只占中间 20%   // 上下面板占屏幕的比例，中间留给 3D 骰盘
+        public const float TopFrac = 0.31f, BottomFrac = 0.47f;   // 骰盘占中间 22%，上面什么都不盖   // 上下面板占屏幕的比例，中间留给 3D 骰盘
 
         // 精致化配色（5 色）：深黑底、羊皮黄、警示红、友方绿、文字白金；外加木色按钮
         // 配色 2「冷石」（2026-12-20）：蓝灰石底、亮白字、金色 = 现在可以点
@@ -67,13 +67,14 @@ namespace DiceCombat
             var hero = UIKit.InkPanel("Hero", top, new Color(.13f, .16f, .19f, 1f)); UIKit.Anchor(hero.rectTransform, .03f, .32f, .3f, .86f);
             UIKit.Frame(hero.transform, new Color(1f, .82f, .45f), 10f, 1.1f);
             _heroT = UIKit.Label("HeroT", hero.transform, "<b>你</b>\n<size=24>点我看骰子</size>", 60, Parch); UIKit.Stretch(_heroT.rectTransform);
-            hero.raycastTarget = true;
-            var hbtn = hero.gameObject.AddComponent<Button>(); hbtn.transition = Selectable.Transition.None;
+            hero.gameObject.SetActive(false);   // 2026-12-21 重排：拿掉「你」的框，你的血、魂火、盾放在血条那一行
+            var meHit = UIKit.Panel("MeHit", top, new Color(0, 0, 0, 0), false); UIKit.Anchor(meHit.rectTransform, .0f, .0f, .5f, .19f); meHit.raycastTarget = true;
+            var hbtn = meHit.gameObject.AddComponent<Button>(); hbtn.transition = Selectable.Transition.None;
             hbtn.onClick.AddListener(() => onStatus?.Invoke());
-            _pBar = HpBar.Build(top, .05f, .2f, .44f, .29f, Green, true, UIKit.Font);
+            _pBar = HpBar.Build(top, .05f, .1f, .47f, .18f, Green, true, UIKit.Font);
             _pStatus = UIKit.Label("PStatus", top, "", 26, new Color(.8f, .9f, .7f), TextAnchor.MiddleLeft); UIKit.Anchor(_pStatus.rectTransform, .03f, .03f, .5f, .18f);
             // 怪物：大立绘 + 血条 + 名字
-            _portraitBg = UIKit.InkPanel("PortraitBg", top, new Color(.13f, .16f, .19f, 1f)); UIKit.Anchor(_portraitBg.rectTransform, .62f, .32f, .97f, .86f);
+            _portraitBg = UIKit.InkPanel("PortraitBg", top, new Color(.13f, .16f, .19f, 1f)); UIKit.Anchor(_portraitBg.rectTransform, .03f, .2f, .49f, .86f);
             _portrait = UIKit.Panel("Portrait", _portraitBg.transform, new Color(1, 1, 1, 0), false); UIKit.Stretch(_portrait.rectTransform, 12, 0, 12, 12);
             _portrait.preserveAspect = true;
             _portraitHolder = UIKit.Label("Holder", _portraitBg.transform, "", L3, Muted); UIKit.Stretch(_portraitHolder.rectTransform);
@@ -81,14 +82,15 @@ namespace DiceCombat
             _portraitBg.raycastTarget = true;   // 点立绘 → 看资料
             var pbtn = _portraitBg.gameObject.AddComponent<Button>(); pbtn.transition = Selectable.Transition.None;
             pbtn.onClick.AddListener(() => onPortrait?.Invoke());
-            _eBar = HpBar.Build(top, .56f, .2f, .95f, .29f, new Color32(0x9E, 0x2B, 0x25, 0xFF), false, UIKit.Font);
-            _eName = UIKit.Label("Name", top, "", 40, Txt, TextAnchor.MiddleRight); UIKit.Anchor(_eName.rectTransform, .5f, .1f, .97f, .195f);
+            _eBar = HpBar.Build(top, .53f, .1f, .95f, .18f, new Color32(0x9E, 0x2B, 0x25, 0xFF), false, UIKit.Font);
+            _eName = UIKit.Label("Name", _portraitBg.transform, "", 38, Txt, TextAnchor.UpperLeft); UIKit.Anchor(_eName.rectTransform, .05f, .82f, .97f, .97f);
+            _eName.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
             _eArmor = UIKit.Label("Armor", top, "", 24, new Color(.62f, .74f, .9f), TextAnchor.MiddleLeft); UIKit.Anchor(_eArmor.rectTransform, .5f, .0f, .6f, .03f);
             _trait = UIKit.Label("Trait", top, "", 22, Muted); UIKit.Anchor(_trait.rectTransform, .62f, .86f, .97f, .875f); _trait.enabled = false;
             // 意图泡泡（中间）
             var intentCard = UIKit.Panel("IntentCard", top, Parch, false);
             var parchSp = UIKit.Sliced("parch", new Vector4(20, 20, 20, 20)); if (parchSp) { intentCard.sprite = parchSp; intentCard.type = Image.Type.Sliced; intentCard.color = new Color(.9f, .93f, .96f); }
-            var cardRt = intentCard.rectTransform; UIKit.Anchor(cardRt, .315f, .41f, .605f, .86f);
+            var cardRt = intentCard.rectTransform; UIKit.Anchor(cardRt, .51f, .37f, .97f, .86f);
             intentCard.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .8f);
             _intentHead = UIKit.Label("IntentHead", cardRt, "", 46, new Color(.48f, .1f, .08f), TextAnchor.MiddleCenter); UIKit.Anchor(_intentHead.rectTransform, .05f, .55f, .95f, .95f);
             _intent = UIKit.Label("Intent", cardRt, "", 26, new Color(.16f, .19f, .23f), TextAnchor.UpperCenter); UIKit.Anchor(_intent.rectTransform, .05f, .04f, .95f, .55f);
@@ -100,15 +102,21 @@ namespace DiceCombat
             _brkFill = UIKit.Panel("BrkFill", _brkBg.transform, new Color(.66f, .2f, .16f), false); _brkFill.type = Image.Type.Filled; _brkFill.fillMethod = Image.FillMethod.Horizontal; _brkFill.sprite = null; UIKit.Stretch(_brkFill.rectTransform);
             _brkBg.gameObject.SetActive(false);
             _intent.verticalOverflow = VerticalWrapMode.Overflow;
-            _next = UIKit.Label("Next", top, "", 22, Muted); UIKit.Anchor(_next.rectTransform, .315f, .31f, .605f, .405f);
+            _next = UIKit.Label("Next", top, "", 26, Muted); UIKit.Anchor(_next.rectTransform, .51f, .2f, .97f, .36f);
 
             // —— 下：招式卡 + 按钮 ——
             var bot = UIKit.Panel("Bottom", root, Bg, false).rectTransform; UIKit.Anchor(bot, 0, 0, 1, BottomFrac);
-            _preview = UIKit.Label("Preview", bot, "", 38, Parch); UIKit.Anchor(_preview.rectTransform, .03f, .915f, .97f, .995f);
+            // 战报一行：骰盘下面，只显示最新一句；点一下看全部
+            var logBg = UIKit.Panel("LogLine", bot, new Color32(0x1A, 0x20, 0x26, 0xFF), false); UIKit.Anchor(logBg.rectTransform, 0, .94f, 1, 1); logBg.raycastTarget = true;
+            _logLine = UIKit.Label("LogLineT", logBg.transform, "", 30, GoldHi, TextAnchor.MiddleCenter); UIKit.Stretch(_logLine.rectTransform, 16, 0, 16, 0);
+            _logLine.horizontalOverflow = HorizontalWrapMode.Overflow; _logLine.raycastTarget = false;
+            var lbtn = logBg.gameObject.AddComponent<Button>(); lbtn.transition = Selectable.Transition.None;
+            lbtn.onClick.AddListener(ShowLogSheet);
+            _preview = UIKit.Label("Preview", bot, "", 36, Parch); UIKit.Anchor(_preview.rectTransform, .03f, .885f, .97f, .94f);
             _preview.horizontalOverflow = HorizontalWrapMode.Overflow; _preview.verticalOverflow = VerticalWrapMode.Truncate;
-            _hint = UIKit.Label("Hint", bot, "", 30, new Color(.78f, .71f, .58f), TextAnchor.MiddleCenter); UIKit.Anchor(_hint.rectTransform, .03f, .86f, .97f, .915f);
+            _hint = UIKit.Label("Hint", bot, "", 30, new Color(.78f, .71f, .58f), TextAnchor.MiddleCenter); UIKit.Anchor(_hint.rectTransform, .03f, .845f, .97f, .885f); _hint.fontSize = 26;
             _hint.horizontalOverflow = HorizontalWrapMode.Overflow; _hint.verticalOverflow = VerticalWrapMode.Overflow;
-            _cards = UIKit.Rect("Cards", bot); UIKit.Anchor(_cards, .02f, .17f, .98f, .855f);
+            _cards = UIKit.Rect("Cards", bot); UIKit.Anchor(_cards, .02f, .165f, .98f, .84f);
             _buttons = UIKit.Rect("Buttons", bot); UIKit.Anchor(_buttons, .03f, .015f, .97f, .155f);
             var hl = _buttons.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 18; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
             _core = UIKit.Label("Core", bot, "", L3, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(_core.rectTransform, 0, 0, 0, 0); _core.enabled = false;
@@ -150,7 +158,7 @@ namespace DiceCombat
             var dim = UIKit.Panel("Modal", root, new Color(0, 0, 0, .85f), false); UIKit.Stretch(dim.rectTransform); dim.raycastTarget = true;
             _modal = dim.rectTransform;
             var cardImg = UIKit.InkPanel("Card", _modal, new Color(.13f, .16f, .19f)); cardImg.raycastTarget = true;
-            var card = cardImg.rectTransform; UIKit.Anchor(card, .05f, .12f, .95f, .88f);
+            var card = cardImg.rectTransform; UIKit.Anchor(card, .05f, .12f, .95f, .88f); _modalCard = card;
             // 只有「知道了」的说明框：点外面的暗处、或右上角 × 都能关
             var dimBtn = dim.gameObject.AddComponent<Button>(); dimBtn.transition = Selectable.Transition.None;
             dimBtn.onClick.AddListener(() => { if (_dismissable) CloseModal(); });
@@ -242,7 +250,7 @@ namespace DiceCombat
         {
             if (row) return row;
             row = UIKit.Rect(foe ? "FoeTags" : "MyTags", _pStatus.transform.parent);
-            if (foe) UIKit.Anchor(row, .45f, .0f, .97f, .1f); else UIKit.Anchor(row, .03f, .0f, .5f, .1f);
+            if (foe) UIKit.Anchor(row, .52f, .0f, .97f, .095f); else UIKit.Anchor(row, .03f, .0f, .49f, .095f);
             var hl = row.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 10; hl.childAlignment = foe ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
             hl.childForceExpandWidth = false; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
             return row;
@@ -389,7 +397,7 @@ namespace DiceCombat
         public void SetPlayerBar(int hp, int max, string suffix) { _php = hp; _pmax = max; _pBar.Set(hp, max, 0, suffix); }
         public void SetFoe(string name, string floor, string portraitId, Color tint, int hp, int max, int armor, string tags)
         {
-            _eName.text = $"<b>{name}</b>" + (string.IsNullOrEmpty(tags) ? "" : $"\n<size=22>{tags}</size>");
+            _eName.text = $"<b>{name}</b>";
             _eName.verticalOverflow = VerticalWrapMode.Overflow;
             _eFloor.text = floor;
             _eBar.Set(hp, max, armor);
@@ -594,8 +602,24 @@ namespace DiceCombat
         public void SetPreview(string s) => CjkWrap.Set(_preview, s);
         Coroutine _logCo;
         /// 战斗记录：在骰盘下方浮出一张纸条，几秒后淡掉（重要的数字另外会飘字）。
+        Text _logLine; readonly List<string> _logHist = new List<string>();
+        public void ClearLogHistory() { _logHist.Clear(); if (_logLine) _logLine.text = ""; }
+        void ShowLogSheet()
+        {
+            if (ModalOpen || _logHist.Count == 0) return;
+            nextSheet = true;
+            Modal("战报", string.Join("\n", _logHist.Skip(Mathf.Max(0, _logHist.Count - 14))), ("知道了", null, CloseModal));
+        }
         public void SetLog(string s)
         {
+            if (_logLine != null)   // 新版：战报只写在骰盘下面那一行
+            {
+                if (string.IsNullOrEmpty(s)) return;
+                foreach (var part in s.Split('；', '\n')) if (!string.IsNullOrWhiteSpace(part)) _logHist.Add(part);
+                var last = s.Replace("\n", "；");
+                CjkWrap.Set(_logLine, last.Length > 26 ? last.Substring(0, 25) + "…　<size=22>点开看</size>" : last);
+                return;
+            }
             CjkWrap.Set(_log, s);
             if (_logCo != null) StopCoroutine(_logCo);
             if (string.IsNullOrEmpty(s)) { _logTag.gameObject.SetActive(false); return; }
@@ -651,8 +675,16 @@ namespace DiceCombat
         // —— 弹窗 ——
         bool _dismissable; Button _closeX;
         public void SetDismissable(bool on) { _dismissable = on; _closeX.gameObject.SetActive(on); }
+        /// 下一个 Modal 从卡片区升起（只盖住下半部，骰子和怪物一直看得到）
+        public bool nextSheet;
+        RectTransform _modalCard;
         public void Modal(string title, string body, params (string text, string sub, Action act)[] choices)
         {
+            bool sheet = nextSheet; nextSheet = false;
+            _modal.anchorMin = Vector2.zero; _modal.anchorMax = new Vector2(1, sheet ? BottomFrac : 1); _modal.offsetMin = _modal.offsetMax = Vector2.zero;
+            _modal.GetComponent<Image>().color = new Color(0, 0, 0, sheet ? .55f : .85f);
+            if (_modalCard) UIKit.Anchor(_modalCard, sheet ? .02f : .05f, sheet ? .02f : .12f, sheet ? .98f : .95f, sheet ? .985f : .88f);
+            var cxr = (RectTransform)_closeX.transform; cxr.anchorMin = cxr.anchorMax = sheet ? new Vector2(.98f, .985f) : new Vector2(.95f, .88f);
             _dismissable = choices.Length == 1 && choices[0].text == "知道了";
             _closeX.gameObject.SetActive(_dismissable);
             for (int i = _modalBody.childCount - 1; i >= 0; i--) { var c = _modalBody.GetChild(i); c.SetParent(null, false); Destroy(c.gameObject); }   // 先拿出来再删，不然旧内容会影响这一页的排版
