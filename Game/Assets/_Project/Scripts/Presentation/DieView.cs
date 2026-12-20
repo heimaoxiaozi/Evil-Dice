@@ -96,7 +96,8 @@ namespace DiceCombat
                 else Debug.LogWarning("[DiceCombat] 找不到 Resources/Dice/LP-D6，先用方块骰子。");
             }
             if (_artMesh == null) return;
-            if (!_artTex.TryGetValue(look, out var tex)) { tex = Resources.Load<Texture2D>("Dice/Die_" + look); _artTex[look] = tex; }
+            bool typed = look == DieLook.Atk || look == DieLook.Def || look == DieLook.Mag;   // 攻防魔骰：骨骰贴图染色
+            if (!_artTex.TryGetValue(look, out var tex)) { tex = Resources.Load<Texture2D>("Dice/Die_" + (typed ? "Bone" : look.ToString())); _artTex[look] = tex; }
 
             // 模型放在子物体上，按模型大小缩放到 1 个单位，碰撞体和骰面文字都不用改
             var vis = new GameObject("Visual");
@@ -110,7 +111,7 @@ namespace DiceCombat
             vis.transform.localPosition = -_artMesh.bounds.center * k;
             _rend.enabled = false;
             _rend = r;
-            if (tex != null) { _tex = tex; _baseColor = Color.white; }
+            if (tex != null) { _tex = tex; _baseColor = typed ? LookColor(look) : Color.white; }
 
             // 墨线描边（Resources/Shaders/DiceInk）
             // 墨线描边已拿掉（2026-12-20）：从斜上方看只露出一半，像坏掉。改成脚下的光圈 + 你的骰整圈金边贴图
@@ -235,6 +236,9 @@ namespace DiceCombat
             DieLook.Wood => new Color(.3f, .2f, .13f),
             DieLook.Rot => new Color(.3f, .32f, .2f),
             DieLook.Iron => new Color(.32f, .32f, .34f),
+            DieLook.Atk => new Color(.78f, .22f, .17f),
+            DieLook.Def => new Color(.3f, .48f, .86f),
+            DieLook.Mag => new Color(.6f, .36f, .88f),
             _ => new Color(.93f, .84f, .64f),
         };
 
@@ -381,12 +385,13 @@ namespace DiceCombat
                 _icons[i].sprite = icon;
                 _icons[i].enabled = icon != null;
                 _labels[i].text = icon != null ? "" : f.Label;   // 有图案就不显示字
-                bool symOn = icon == null && f.IsNumber && !temp && showSym;
+                bool hasTag = !string.IsNullOrEmpty(f.tag);
+                bool symOn = icon == null && f.IsNumber && !temp && (showSym || hasTag);
                 float baseCs = 0.084f * (_faceScale != null ? _faceScale[i] : 1f);
                 // 数字 + 符号都要塞进这一面：两行一起缩小，符号字小一点
                 _labels[i].characterSize = symOn ? baseCs * .7f : baseCs;
                 _labels[i].lineSpacing = symOn ? .8f : 1f;
-                if (symOn) _labels[i].text = $"{f.Label}\n<size=44>{Face.SymName(f.Symbol)}</size>";
+                if (symOn) _labels[i].text = $"{f.Label}\n<size=44>{(hasTag ? f.tag : Face.SymName(f.Symbol))}</size>";
                 if (_hi[i] != null) { _hi[i].characterSize = _labels[i].characterSize; _hi[i].lineSpacing = _labels[i].lineSpacing; }
                 var lc = LabelColor(f);
                 _labels[i].color = lc;
@@ -435,6 +440,7 @@ namespace DiceCombat
                 DieLook.Bone => new Color(0.22f, 0.15f, 0.1f),     // 骨骰：深褐墨字
                 DieLook.Rot => new Color(0.78f, 0.84f, 0.55f),     // 腐骨骰：病绿字
                 DieLook.Iron => new Color(0.95f, 0.55f, 0.25f),    // 铁骰：炭火橙字
+                DieLook.Atk or DieLook.Def or DieLook.Mag => new Color(1f, 0.95f, 0.85f),   // 攻防魔骰：骨白字
                 _ => new Color(0.02f, 0.015f, 0.01f),              // 你的骰（金色）：黑字
             };
         }

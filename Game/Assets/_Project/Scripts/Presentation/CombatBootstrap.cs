@@ -63,7 +63,15 @@ namespace DiceCombat
             var ui = new GameObject("UI").AddComponent<CombatUI>();
             ui.Build();
 
-            var ctrl = gameObject.AddComponent<CombatController>();
+            // 骨骰地牢新玩法（2026-12-20）：BoneController；旧的赌局玩法还在 CombatController，网址加 ?old=1 可以看
+            if ((Application.absoluteURL ?? "").Contains("old=1"))
+            {
+                var old = gameObject.AddComponent<CombatController>();
+                old.boot = this; old.tray = tray; old.ui = ui; old.sfx = sfx;
+                old.Begin();
+                return;
+            }
+            var ctrl = gameObject.AddComponent<BoneController>();
             ctrl.boot = this; ctrl.tray = tray; ctrl.ui = ui; ctrl.sfx = sfx;
             ctrl.Begin();
         }

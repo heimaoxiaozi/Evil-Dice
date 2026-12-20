@@ -14,6 +14,8 @@ namespace DiceCombat
         readonly List<DieView> _foes = new List<DieView>();    // 敌人的骰子（上排）
         readonly List<DieView> _temps = new List<DieView>();   // 先手骰等临时骰子
         public IReadOnlyList<DieView> Dice => _dice;
+        public bool solo;   // 骨骰地牢：只有你的骰子，排在骰盘中间
+        public float MyZ => solo ? 0.15f : PlayerZ;
         public IReadOnlyList<DieView> Foes => _foes;
         public const float PlayerZ = -1.35f, FoeZ = 1.55f;   // 你的骰子往下移，离金线远一点
 
@@ -317,7 +319,7 @@ namespace DiceCombat
                 // 从天而降：落在自己那一边（他：金线上方，你：金线下方）
                 float x = cnt == 1 ? UnityEngine.Random.Range(-1.9f, 1.9f)   // 单颗：落在自己那半边任何位置
                                    : -1.8f + 3.6f * k / (float)(cnt - 1) + UnityEngine.Random.Range(-.25f, .25f);
-                float z = (d.isEnemy ? FoeZ : PlayerZ) + UnityEngine.Random.Range(-.25f, .25f);
+                float z = (d.isEnemy ? FoeZ : MyZ) + UnityEngine.Random.Range(-.25f, .25f);
                 d.ResetImpact();
                 // 起点在镜头看得到的高度，慢一点落下（约 0.8 秒）
                 // 刚体开了插值：只改 transform 会被物理盖回去（骰子留在地底下、看不见），所以连刚体的位置一起改
@@ -361,7 +363,7 @@ namespace DiceCombat
                 if (p.y < -0.5f || Mathf.Abs(p.x) > halfWidth || Mathf.Abs(p.z) > halfDepth)
                 {
                     d.Body.linearVelocity = Vector3.zero;
-                    var back = transform.TransformPoint(new Vector3(UnityEngine.Random.Range(-1f, 1f), 1.2f, d.isEnemy ? FoeZ : PlayerZ));
+                    var back = transform.TransformPoint(new Vector3(UnityEngine.Random.Range(-1f, 1f), 1.2f, d.isEnemy ? FoeZ : MyZ));
                     d.Body.position = back; d.transform.position = back;
                     d.Body.angularVelocity = UnityEngine.Random.insideUnitSphere * 8f;
                 }
@@ -399,7 +401,19 @@ namespace DiceCombat
             }
             foreach (var d in _foes) Put(d, new Vector3(RowX(d.index, _foes.Count), 0.45f, FoeZ));
             foreach (var d in _temps) Put(d, new Vector3(0, 0.45f, d.isEnemy ? FoeZ : PlayerZ));
-            foreach (var d in _dice)
+            if (solo)   // 只排还在盘上的骰子；超过 5 颗分两排
+            {
+                var act = new List<DieView>(); foreach (var d in _dice) if (d && d.gameObject.activeSelf) act.Add(d);
+                int n = act.Count, per = n > 5 ? (n + 1) / 2 : Mathf.Max(1, n);
+                for (int i = 0; i < n; i++)
+                {
+                    int row = i / per, col = i % per, inRow = row == 0 ? Mathf.Min(per, n) : n - per;
+                    float z = n > 5 ? (row == 0 ? 0.8f : -0.5f) : 0.15f;
+                    if (act[i].selected) z += 0.45f;
+                    Put(act[i], new Vector3(RowX(col, inRow), act[i].selected ? 0.75f : 0.45f, z));
+                }
+            }
+            else foreach (var d in _dice)
             {
                 if (d.smashing && d.smashTarget != null)
                     Put(d, new Vector3(RowX(d.smashTarget.index, _foes.Count), 0.45f, FoeZ - 0.95f));

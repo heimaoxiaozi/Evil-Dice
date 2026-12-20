@@ -15,6 +15,7 @@ namespace DiceCombat
         public FaceKind kind;
         [Range(0, 20)] public int value;
         public Sym sym;
+        public string tag;   // 骨骰地牢：符文面（暴、毒、盾、万），显示在数字下面
 
         public static Face Num(int v) => new Face { kind = FaceKind.Number, value = v };
         public static Face Num(int v, Sym s) => new Face { kind = FaceKind.Number, value = v, sym = s };
