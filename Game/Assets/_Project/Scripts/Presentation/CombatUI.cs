@@ -256,6 +256,7 @@ namespace DiceCombat
                 int r = i / 2, col = i % 2;
                 var bg = c.on ? Color.Lerp(c.col, new Color(1f, .85f, .4f), .25f) : c.lit ? c.col : Color.Lerp(c.col, Bg, .55f);
                 var img = UIKit.Panel("Card", _cards, bg, true);
+                img.raycastTarget = true;   // Panel 默认不接点击
                 var rt = img.rectTransform;
                 rt.anchorMin = new Vector2(col * .5f + .006f, 1 - (r + 1) * h + .01f); rt.anchorMax = new Vector2((col + 1) * .5f - .006f, 1 - r * h - .01f); rt.offsetMin = rt.offsetMax = Vector2.zero;
                 if (c.lit || c.on) img.gameObject.AddComponent<Outline>().effectColor = new Color(1f, .82f, .4f, c.on ? 1f : .6f);
@@ -384,7 +385,7 @@ namespace DiceCombat
             CjkWrap.Set(_logText, string.Join("　", lines));
             var rt = _logTag.rectTransform;
             float h = .075f * Mathf.Clamp(lines.Length, 1, 3) / 1.6f + .03f;
-            rt.anchorMin = new Vector2(.06f, BottomFrac + .01f); rt.anchorMax = new Vector2(.94f, BottomFrac + .01f + h);
+            rt.anchorMin = new Vector2(.06f, 1 - TopFrac - .01f - h); rt.anchorMax = new Vector2(.94f, 1 - TopFrac - .01f);   // 骰盘最上面，不挡你的骰子
             _logTag.gameObject.SetActive(true);
             float t = 0;
             while (t < 4.5f)

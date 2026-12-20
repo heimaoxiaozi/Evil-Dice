@@ -528,6 +528,7 @@ namespace DiceCombat
             if (_rerolls >= maxR) { ToAssign(""); yield break; }
             _phase = Phase.Keep;
             UpdatePreview();
+            ui.HideReport();   // 战报收起来，别挡骰子
             ui.SetHint("点骰子 → 点招式卡放进去。也可以选骰子重掷。");
             if (first) Tip("cards", "把骰子放进招式卡", "<b>先点一颗骰子，再点一张招式卡</b>，骰子就放进卡上符号对得上的格子（Joker 哪一格都能放）。格子放满，卡就会发动。\n\n没放进卡的骰子自动当<b>基本招式</b>：攻 → 斩击、防 → 格挡、魔 → 聚魔。\n\n不满意？选几颗按<b>重掷</b>（第 1 次免费，第 2 次掉 2 血）。懒得想就按<b>自动</b>。\n法术卡点一下就是要放／不放，花魔力。");
             LiveButtons();
@@ -563,6 +564,7 @@ namespace DiceCombat
             _sel.Clear();
             StartCoroutine(tray.Arrange());
             UpdatePreview();
+            ui.HideReport();
             ui.SetHint("点骰子 → 点招式卡放进去，好了就按「出招」。");
             LiveButtons();
         }
