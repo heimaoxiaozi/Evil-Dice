@@ -173,7 +173,7 @@ namespace DiceCombat
             ui.SetLog(""); ui.SetPreview(""); ui.HideReport();
             tray.Clear();
             _phase = Phase.Intro;
-            ui.Modal($"{e.floorName}：{e.displayName}", EnemyDice.Sheet(e) + extra, ("战斗", null, () => { ui.CloseModal(); sfx.Enemy(e.id, "roar"); NextTurn(); }));
+            SheetModal(e, $"{e.floorName}：{e.displayName}", extra, "战斗", () => { ui.CloseModal(); sfx.Enemy(e.id, "roar"); NextTurn(); });
         }
 
         void NextTurn()
@@ -1025,10 +1025,30 @@ namespace DiceCombat
             ui.SetCoreFaces(_core.faces, _pub);
         }
 
+        /// 敌人资料：招式表每一行前面放骰面例子（掷出这样就是这一招）
+        void SheetModal(EnemyDefinition e, string title, string extra, string button, System.Action act)
+        {
+            var (head, moves, tail) = EnemyDice.SheetParts(e);
+            ui.Modal(title, head);
+            if (moves.Count > 0)
+            {
+                ui.AddModalText("<color=#e0b060><b>招式表</b></color>（掷出什么就出什么招，左边是例子）", 40, new Color(.82f, .75f, .62f));
+                var look = EnemyDice.Look(e);
+                foreach (var (ex, text) in moves)
+                {
+                    if (ex != null) ui.AddModalFaceRow(Face.Numbers(ex), look, text, 50f);
+                    else ui.AddModalText("· " + text, 40, new Color(.82f, .75f, .62f));
+                }
+            }
+            if (!string.IsNullOrEmpty(tail) || !string.IsNullOrEmpty(extra)) ui.AddModalText(tail + extra, 40, new Color(.82f, .75f, .62f));
+            ui.AddModalChoice(button, null, act);
+        }
+
         void ShowEnemySheet()
         {
             if (_m == null || ui.ModalOpen) return;
-            ui.Modal(_m.enemy.displayName, EnemyDice.Sheet(_m.enemy), ("知道了", null, () => ui.CloseModal()));
+            SheetModal(_m.enemy, _m.enemy.displayName, "", "知道了", () => ui.CloseModal());
+            ui.SetDismissable(true);
         }
 
         void ShowRules()

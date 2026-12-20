@@ -359,6 +359,7 @@ namespace DiceCombat
 
         // —— 弹窗 ——
         bool _dismissable; Button _closeX;
+        public void SetDismissable(bool on) { _dismissable = on; _closeX.gameObject.SetActive(on); }
         public void Modal(string title, string body, params (string text, string sub, Action act)[] choices)
         {
             _dismissable = choices.Length == 1 && choices[0].text == "知道了";

@@ -204,6 +204,38 @@ namespace DiceCombat
         /// 旧接口：一行招式表。
         public static string Table(EnemyDefinition e) => Sheet(e);
 
+        // 招式表每一行配一个例子：掷出这几个点数就是这一招（玩家一看骰面就懂）
+        static readonly Dictionary<string, int[][]> Examples = new Dictionary<string, int[][]>
+        {
+            { "ghoul",   new[] { new[] { 4, 4 }, new[] { 5, 2 }, new[] { 3, 1 } } },
+            { "exec",    new[] { new[] { 7, 7 }, new[] { 7, 8 }, new[] { 2, 5 }, new[] { 10, 3 } } },
+            { "witch",   new[] { new[] { 5, 5, 2 }, new[] { 3, 4, 8 }, new[] { 2, 5, 7 } } },
+            { "corpse",  new[] { new[] { 6, 6 }, new[] { 1, 4 }, new[] { 9, 3 } } },
+            { "knight",  new[] { new[] { 7, 7, 2 }, new[] { 4, 5, 6 }, new[] { 9, 2, 6 } } },
+            { "gambler", new[] { new[] { 13, 13 }, new[] { 12, 14 }, new[] { 18, 5 } } },
+        };
+        /// 把资料拆成三段：开头（介绍 + 骰子）、招式表每一行（配例子）、结尾（特质）
+        public static (string head, List<(int[] ex, string text)> moves, string tail) SheetParts(EnemyDefinition e)
+        {
+            string s = Sheet(e);
+            const string H = "<color=#e0b060><b>";
+            int a = s.IndexOf(H + "招式表"), b = s.IndexOf(H + "特质");
+            var moves = new List<(int[], string)>();
+            if (a < 0 || b < a) return (s, moves, "");
+            string head = s.Substring(0, a).TrimEnd('\n'), tail = s.Substring(b);
+            var lines = s.Substring(a, b - a).Split('\n');
+            Examples.TryGetValue(e.id, out var ex);
+            int k = 0;
+            foreach (var l in lines)
+            {
+                if (!l.StartsWith("·")) continue;
+                string t = l.Substring(1).TrimStart('\u00A0', ' ');
+                moves.Add((ex != null && k < ex.Length ? ex[k] : null, t));
+                k++;
+            }
+            return (head, moves, tail);
+        }
+
         /// 他赢了先手骰时：抢攻（先出手，伤害 +2，你看得到他的招）还是观望（你先出招，看不到他的招）
         public static bool Rushes(EnemyDefinition e, int hp) => e.id switch
         {
