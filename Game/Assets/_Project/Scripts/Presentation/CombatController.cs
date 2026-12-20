@@ -273,7 +273,12 @@ namespace DiceCombat
         {
             if (!_enemyRolled) return;
             var it = EnemyDice.Decide(_m.enemy, EnemyVals());
-            if (_m.enemyRush && it.kind == IntentKind.Attack) { it.damage += CombatModel.RushBonus; it.formula = (it.formula ?? "") + $" + {CombatModel.RushBonus}（抢攻）"; }
+            if (_m.enemyRush && it.kind == IntentKind.Attack && it.hits <= 1)   // 抢攻 +2（连击不加）
+            {
+                it.damage += CombatModel.RushBonus;
+                string f = it.formula ?? ""; int k = f.LastIndexOf("= ");
+                it.formula = k >= 0 ? f.Substring(0, k) + $"+ {CombatModel.RushBonus}（抢攻）= {it.damage}" : $"{f} + {CombatModel.RushBonus}（抢攻）= {it.damage}";
+            }
             _m.rolled = it;
         }
 
