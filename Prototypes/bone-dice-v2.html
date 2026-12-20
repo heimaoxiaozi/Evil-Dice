@@ -139,12 +139,46 @@ const ULTS = {
   harvest:{name:'灵魂收割', desc:'盘上剩下的骰子点数合计 ×3，魔法伤害（用掉它们）'},
 };
 
+// 怪物：招式池（w 权重，when 什么时候会用），同一招不连用 3 次；怒气满放大招；血 < 30% 拼命
 const FOES = [
-  {name:'食尸鬼', icon:'🧟', hp:24, lock:{n:6,eff:'noHeal',txt:'它再也啃不动了：不能回血'}, pattern:[{k:'atk',n:6,txt:'咬 6'},{k:'heal',n:4,txt:'啃食：回 4 血'},{k:'atk',n:6,txt:'咬 6'}], intro:'墓窖里啃骨头的东西。照着规律走：咬、啃、咬。<br>它身上有一把<b>骨锁 6</b>：放两颗骰子，合计正好 6 就能打开，它以后不能回血。'},
-  {name:'骷髅弓手', icon:'💀', hp:18, lock:{n:8,eff:'weakShoot',txt:'弓弦断了：射击只剩 4'}, pattern:[{k:'aim',txt:'瞄准',sub:'下回合射 12',brk:6},{k:'shoot',n:12,txt:'射击 12'},{k:'armor',n:5,txt:'后退：护甲 5'}], intro:'它瞄准的那一回合，打它 6 以上就能打断那一箭。护甲挡普通伤害，魔法伤害穿过去。'},
-  {name:'沼泽女巫', icon:'🧙', hp:48, elite:true, lock:{n:9,eff:'noHex',txt:'法杖裂了：诅咒和毒雾失效'}, pattern:[{k:'curse',txt:'诅咒',sub:'你最大的骰子 −2（2 回合）'},{k:'poison',n:3,txt:'毒雾',sub:'你中毒 3'},{k:'atk',n:8,txt:'打 8'},{k:'atk',n:4,x:2,txt:'抓 4 × 2'}], intro:'精英。会诅咒你的骰子，还会放毒。'},
-  {name:'骨王', icon:'👑', hp:95, boss:true, lock:{n:11,eff:'noSummon',txt:'召唤阵碎了：不能再叫骷髅，现有的也碎掉'}, lock2:{n:10,eff:'stun',txt:'锁链缠住他：下回合什么都做不了'}, pattern:[{k:'summon',txt:'召唤骷髅',sub:'骷髅 8 血，先替他挡伤害'},{k:'atk',n:12,txt:'横扫 12',brk:10},{k:'lock',txt:'骨锁',sub:'下回合锁你 1 颗骰'},{k:'atk',n:7,x:2,txt:'双斩 7 × 2'}], intro:'Boss。血剩一半后每回合做两件事。'},
+  {name:'食尸鬼', icon:'🧟', hp:24, rageMax:4, lock:{n:6,eff:'noHeal',txt:'它再也啃不动了：不能回血'}, moves:[
+    {id:'bite', k:'atk', n:6, txt:'咬 6', sub:'你留了骰子的话：吃掉它，回 3 血', eat:true, w:3},
+    {id:'tear', k:'atk', n:3, x:2, txt:'撕咬 3 × 2', w:2},
+    {id:'gnaw', k:'heal', n:5, txt:'啃食：回 5 血', w:2, when:e=>e.hp<e.max*.7},
+    {id:'guard', k:'armor', n:5, txt:'缩起来：护甲 5', sub:'你上回合打得太狠', w:6, when:e=>e.lastTaken>=12},
+  ], desperate:{id:'frenzy', k:'atk', n:9, txt:'拼命狂咬 9'},
+  ult:{id:'ult', k:'atk', n:10, txt:'尸毒狂啃 10', sub:'还让你中毒 3', poison:3, brk:7},
+  intro:'墓窖里啃骨头的东西。它的招会随机抽，但上面一直亮着。<br>它身上有一把<b>骨锁 6</b>：放两颗骰子，合计正好 6 就能打开，它以后不能回血。'},
+  {name:'骷髅弓手', icon:'💀', hp:18, rageMax:5, lock:{n:8,eff:'weakShoot',txt:'弓弦断了：射箭伤害减半'}, moves:[
+    {id:'shot', k:'atk', n:10, txt:'射击 10', sub:'你的盾 ≥ 8 时改用穿甲箭 8（无视盾）', bow:true, pierceIf:8, w:3},
+    {id:'volley', k:'atk', n:4, x:3, txt:'连射 4 × 3', bow:true, w:2},
+    {id:'aim', k:'aim', txt:'瞄准', sub:'下回合射 16', brk:7, w:2},
+    {id:'back', k:'armor', n:6, txt:'后退：护甲 6', w:2},
+    {id:'back2', k:'armor', n:8, txt:'后退：护甲 8', sub:'你上回合打得太狠', w:6, when:e=>e.lastTaken>=12},
+  ], afterAim:{id:'snipe', k:'atk', n:16, txt:'狙击 16', bow:true},
+  desperate:{id:'last', k:'atk', n:7, x:2, bow:true, txt:'最后两箭 7 × 2'},
+  ult:{id:'ult', k:'atk', n:6, x:3, bow:true, txt:'箭雨 6 × 3', brk:8},
+  intro:'它瞄准的那一回合，打它 7 以上就能打断。护甲挡普通伤害，魔法伤害穿过去。<br>你盾太厚的话，它会改用穿甲箭。'},
+  {name:'沼泽女巫', icon:'🧙', hp:48, elite:true, rageMax:5, lock:{n:9,eff:'noHex',txt:'法杖裂了：诅咒、毒雾、偷魂失效'}, moves:[
+    {id:'curse', k:'curse', txt:'诅咒', sub:'你最大的骰子 −2（2 回合）', w:2, when:()=>S.curse<=0},
+    {id:'fog', k:'poison', n:3, txt:'毒雾', sub:'你中毒 3', w:2},
+    {id:'hit', k:'atk', n:8, txt:'杖击 8', w:3},
+    {id:'claw', k:'atk', n:4, x:2, txt:'抓 4 × 2', w:2},
+    {id:'soul', k:'soulsteal', n:2, txt:'偷魂', sub:'你的魂火 −2，她回 6 血', w:5, when:()=>S.soul>=3},
+  ], desperate:{id:'dsp', k:'atk', n:6, x:2, txt:'垂死尖啸 6 × 2'},
+  ult:{id:'ult', k:'atk', n:12, txt:'沼泽吞噬 12', sub:'还锁住你 1 颗骰子', lockDie:true, brk:9},
+  intro:'精英。会诅咒你的骰子、放毒；你魂火攒多了，她会来偷。'},
+  {name:'骨王', icon:'👑', hp:80, boss:true, rageMax:6, lock:{n:11,eff:'noSummon',txt:'召唤阵碎了：不能再叫骷髅，现有的也碎掉'}, lock2:{n:10,eff:'stun',txt:'锁链缠住他：下回合什么都做不了'}, moves:[
+    {id:'summon', k:'summon', txt:'召唤骷髅', sub:'骷髅 8 血，先替他挡伤害', w:4, when:e=>e.minion<=0&&!e.flags.noSummon},
+    {id:'sweep', k:'atk', n:12, txt:'横扫 12', brk:10, w:3},
+    {id:'bind', k:'lock', txt:'骨锁', sub:'下回合锁你 1 颗骰', w:2},
+    {id:'twin', k:'atk', n:7, x:2, txt:'双斩 7 × 2', w:3},
+    {id:'spear', k:'atk', n:9, txt:'骨矛 9', sub:'你的盾 ≥ 10 时无视盾', pierceIf:10, w:2},
+  ], desperate:{id:'end', k:'atk', n:16, txt:'灭世一击 16', brk:12},
+  ult:{id:'ult', k:'summon', big:12, n:8, txt:'亡灵大军', sub:'召唤 12 血骷髅，再横扫 8', brk:12},
+  intro:'Boss。血剩一半后每回合做两件事。'},
 ];
+const AFFIX = {armored:{name:'坚甲',desc:'每回合结束护甲 +4'}, frenzy:{name:'狂暴',desc:'每过一回合，伤害 +1'}, leech:{name:'吸血',desc:'打中你会回同样多的血'}, split:{name:'分裂',desc:'第一次倒下会以 40% 血爬起来'}};
 
 // ================= 状态 =================
 let S;
@@ -156,15 +190,26 @@ function mk(type,val,rune,kind){return {id:++S.uid,type,val,rune:rune||'',kind:k
 function rollDie(b){ const faces=KINDS[b.k].faces; const i=Math.floor(Math.random()*6); return mk(b.t, faces[i], b.r[i]||'', b.k); }
 function startFight(){
   const f = FOES[S.stage];
-  S.e = {name:f.name, icon:f.icon, hp:f.hp, max:f.hp, armor:0, poison:0, plague:false, frozen:false, aimed:false, minion:0, pi:0, phase2:false, boss:!!f.boss, elite:!!f.elite, pattern:f.pattern, lock:f.lock?Object.assign({},f.lock):null, lock2:f.lock2||null, flags:{}};
+  S.e = {name:f.name, icon:f.icon, hp:f.hp, max:f.hp, armor:0, poison:0, plague:false, frozen:false, aimed:false, minion:0, pi:0, phase2:false, boss:!!f.boss, elite:!!f.elite, def:f, rage:0, rageMax:f.rageMax, hist:[], lastTaken:0, dspUsed:false, affix:f.elite?pick(Object.keys(AFFIX)):f.boss?pick(['armored','frenzy','leech']):null, lock:f.lock?Object.assign({},f.lock):null, lock2:f.lock2||null, flags:{}};
   S.stash=null; S.carry=0; S.trap=0; S.curse=0; S.lockNext=0; S.pPoison=0; S.boneWall=0; S.turn=0; S.dice=null; S.log='';
-  overlay(`第 ${S.stage+1} 场 · ${f.name}`, `<p>${f.intro}</p><p>${f.name}：${f.hp} 血</p>`, [['开打', ()=>{closeOv(); startTurn();}]]);
+  S.e.cur=pickTurn(); S.e.nxt=pickTurn();
+  const af=S.e.affix?`<p>词缀「${AFFIX[S.e.affix].name}」：${AFFIX[S.e.affix].desc}</p>`:'';
+  overlay(`第 ${S.stage+1} 场 · ${f.name}`, `<p>${f.intro}</p>${af}<p>${f.name}：${f.hp} 血</p>`, [['开打', ()=>{closeOv(); startTurn();}]]);
 }
-function intents(){
-  const p=S.e.pattern, n=S.e.phase2?2:1, out=[];
-  for(let i=0;i<n;i++) out.push(p[(S.e.pi+i)%p.length]);
-  return out;
+function intents(){ return S.e.cur; }
+function pickOne(e){
+  const f=e.def;
+  if(e.forceNext){ const m=e.forceNext; e.forceNext=null; return m; }
+  if(e.rage>=e.rageMax){ e.rage=0; return f.ult; }
+  if(f.desperate && !e.dspUsed && e.hp<e.max*.3){ e.dspUsed=true; return f.desperate; }
+  const h=e.hist, banned=h.length>=2&&h[h.length-1]===h[h.length-2]?h[h.length-1]:null;
+  const c=f.moves.filter(m=>m.id!==banned&&(!m.when||m.when(e)));
+  const tot=c.reduce((a,m)=>a+m.w,0); let r=Math.random()*tot, m=c[c.length-1];
+  for(const x of c){ r-=x.w; if(r<=0){ m=x; break; } }
+  h.push(m.id); if(m.id==='aim') e.forceNext=f.afterAim;
+  return m;
 }
+function pickTurn(){ const e=S.e, n=e.phase2?2:1, out=[]; for(let i=0;i<n;i++) out.push(pickOne(e)); return out; }
 function startTurn(){
   S.turn++;
   S.shield=S.carry+S.boneWall; S.carry=0; S.reflect=0; S.ultOn=false; S.ultUsed=false; S.dmgTurn=0; S.broken=false; S.e.frozen=false;
@@ -237,6 +282,7 @@ function tapCard(cid){
     S.critNow=false;
     dice.forEach(d=>{ if(d.rune==='☠') poisonE(2,true); if(d.rune==='◆') shield(3); });
     if(S.cardDmg>=10) addSoul(1);
+    if(S.cardDmg>0) S.e.rage=Math.min(S.e.rageMax,S.e.rage+1);
     S.fill[cid]=c.slots.map(()=>null);
     if(cid!=='lock') S.used[cid]=true;
     if(S.e.hp<=0) return win();
@@ -277,13 +323,15 @@ function endTurn(){
   const acts=intents();
   if(S.e.flags.stun){ S.e.flags.stun=false; logs.push(`${S.e.name}被锁链缠住，什么都没做`); }
   else acts.forEach((it,i)=>{
-    if(i===0 && S.broken && it.brk){ logs.push(`「${it.txt}」被打断`); if(it.k==='aim') S.e.aimed=false; return; }
+    if(i===0 && S.broken && it.brk){ logs.push(`「${it.txt}」被打断`); if(it.k==='aim'){ S.e.nxt=S.e.nxt.map(m=>m.id==='snipe'?{id:'miss',k:'atk',n:3,txt:'慌乱射击 3'}:m); } return; }
     doIntent(it,logs);
   });
   if(S.e.hp<=0){ S.log=logs.join('；'); return win(); }
-  S.e.pi=(S.e.pi+acts.length)%S.e.pattern.length;
+  const e=S.e; e.lastTaken=S.dmgTurn; e.turnCount=(e.turnCount||0)+1;
+  if(e.affix==='armored'){ e.armor+=4; logs.push('坚甲：护甲 +4'); }
+  e.cur=e.nxt; e.nxt=pickTurn();
   if(S.pPoison>0){ S.hp-=S.pPoison; logs.push(`你中毒 −${S.pPoison}`); S.pPoison--; }
-  if(S.e.boss && !S.e.phase2 && S.e.hp<=S.e.max/2){ S.e.phase2=true; if(S.e.lock2){ S.e.lock=Object.assign({},S.e.lock2); S.e.lock2=null; } logs.push('骨王狂怒：之后每回合做两件事！身上多了一把新骨锁'); }
+  if(S.e.boss && !S.e.phase2 && S.e.hp<=S.e.max/2){ S.e.phase2=true; S.e.cur=pickTurn(); S.e.nxt=pickTurn(); if(S.e.lock2){ S.e.lock=Object.assign({},S.e.lock2); S.e.lock2=null; } logs.push('骨王狂怒：之后每回合做两件事！身上多了一把新骨锁'); }
   S.log=logs.join('；');
   if(S.hp<=0) return lose();
   if(typeof document!=='undefined'){ const a=document.getElementById('app'); a.classList.add('shake'); setTimeout(()=>a.classList.remove('shake'),300); }
@@ -292,29 +340,36 @@ function endTurn(){
 function doIntent(it,logs){
   const e=S.e;
   switch(it.k){
-    case 'atk': case 'shoot': {
-      let n=it.n; if(it.k==='shoot'&&e.flags.weakShoot) n=4; if(it.k==='shoot'&&!e.aimed){ n=3; logs.push('没瞄好，只射 3'); } if(it.k==='shoot') e.aimed=false;
+    case 'atk': {
+      let n=it.n, pierce=false;
+      if(it.pierceIf && S.shield>=it.pierceIf){ pierce=true; if(it.bow) n=8; logs.push(it.bow?'你盾太厚，它换了穿甲箭':'骨矛穿透了你的盾'); }
+      if(it.bow&&e.flags.weakShoot) n=Math.ceil(n/2);
+      if(e.affix==='frenzy') n+=e.turnCount||0;
       if(e.frozen) n=Math.ceil(n/2);
-      for(let i=0;i<(it.x||1);i++) hurtMe(n,logs);
+      for(let i=0;i<(it.x||1);i++) hurtMe(n,logs,pierce);
+      if(it.eat && S.stash){ logs.push(`它吃掉了你留的 ${T[S.stash.type]}${S.stash.val}，回 3 血`); S.stash=null; e.hp=Math.min(e.max,e.hp+3); }
+      if(it.poison){ if(e.flags.noHex){} else { S.pPoison+=it.poison; logs.push(`你中毒 ${it.poison}`);} }
+      if(it.lockDie){ S.lockNext=1; logs.push('你有一颗骰子会被锁住'); }
       break; }
+    case 'soulsteal': if(e.flags.noHex){ logs.push('偷魂失效'); break; } S.soul=Math.max(0,S.soul-it.n); e.hp=Math.min(e.max,e.hp+6); logs.push(`偷魂：你魂火 −${it.n}，她回 6 血`); break;
     case 'heal': if(e.flags.noHeal){ logs.push('它啃不动了'); break; } e.hp=Math.min(e.max,e.hp+it.n); logs.push(`${e.name}回了 ${it.n} 血`); break;
-    case 'aim': e.aimed=true; logs.push('它拉满了弓'); break;
+    case 'aim': logs.push('它拉满了弓'); break;
     case 'armor': e.armor+=it.n; logs.push(`${e.name}护甲 +${it.n}`); break;
     case 'curse': if(e.flags.noHex){ logs.push('诅咒失效'); break; } S.curse=2; logs.push('你被诅咒了'); break;
     case 'poison': if(e.flags.noHex){ logs.push('毒雾失效'); break; } S.pPoison+=it.n; logs.push(`你中毒 ${it.n}`); break;
-    case 'summon': if(e.flags.noSummon){ logs.push('召唤阵碎了，什么都没爬出来'); break; } e.minion=8; logs.push('骷髅爬了出来（8 血）'); break;
+    case 'summon': if(e.flags.noSummon){ logs.push('召唤阵碎了，什么都没爬出来'); } else { e.minion=it.big||8; logs.push(`骷髅爬了出来（${e.minion} 血）`); } if(it.big) hurtMe(it.n,logs); break;
     case 'lock': S.lockNext=1; logs.push('骨锁缠上了你的骰子'); break;
   }
 }
-function hurtMe(n,logs){
+function hurtMe(n,logs,pierce){
   const e=S.e;
   if(S.trap>0){ e.hp=Math.max(0,e.hp-S.trap); logs.push(`陷阱扎中他 −${S.trap}`); S.trap=0; }
-  const blocked=Math.min(S.shield,n); S.shield-=blocked; const dmg=n-blocked;
+  const blocked=pierce?0:Math.min(S.shield,n); S.shield-=blocked; const dmg=n-blocked;
   if(blocked>0){
     let r=S.reflect?Math.ceil(blocked*S.reflect):0; if(has('spike')) r+=2;
     if(r>0){ e.hp=Math.max(0,e.hp-r); logs.push(`反弹 −${r}`); }
   }
-  if(dmg>0){ S.hp-=dmg; addSoul(1); logs.push(`你挨了 ${dmg}${blocked?`（挡掉 ${blocked}）`:''}`); floatTxt(`-${dmg}`,'#ff5a4a',420); }
+  if(dmg>0){ if(e.affix==='leech'){ e.hp=Math.min(e.max,e.hp+dmg); logs.push(`吸血 +${dmg}`);} S.hp-=dmg; addSoul(1); logs.push(`你挨了 ${dmg}${blocked?`（挡掉 ${blocked}）`:''}`); floatTxt(`-${dmg}`,'#ff5a4a',420); }
   else logs.push(`全挡住了（${blocked}）`);
 }
 
@@ -322,6 +377,7 @@ function hurtMe(n,logs){
 function mySchools(){ const c={}; S.cards.forEach(k=>{const s=CARDS[k].school; if(s) c[s]=(c[s]||0)+1;}); S.charms.forEach(k=>{const s=CHARMS[k].school; c[s]=(c[s]||0)+1;}); return c; }
 function weightedPick(list, w){ const tot=list.reduce((a,x)=>a+w(x),0); let r=Math.random()*tot; for(const x of list){ r-=w(x); if(r<=0) return x; } return list[list.length-1]; }
 function win(){
+  if(S.e.affix==='split' && !S.e.splitDone){ S.e.splitDone=true; S.e.hp=Math.round(S.e.max*.4); S.e.poison=0; S.log=(S.log?S.log+'；':'')+`分裂！${S.e.name}以 ${S.e.hp} 血爬了起来`; floatTxt('分裂！','#ff8a6a',200); render(); return; }
   render();
   if(S.stage>=FOES.length-1){ overlay('通关！', `<p>骨王倒下了。剩 ${S.hp} 血。</p><p>卡：${S.cards.map(k=>CARDS[k].name).join('、')}</p>`, [['再玩一次', ()=>{closeOv(); pickUlt();}]]); return;}
   S.hp=Math.min(S.max,S.hp+8);
@@ -360,8 +416,8 @@ function lockHtml(){
 }
 function render(){
   if(typeof document==='undefined'||!S||!S.dice) return;
-  const e=S.e, acts=intents(), nextIt=e.pattern[(e.pi+acts.length)%e.pattern.length];
-  const etags=[]; if(e.armor) etags.push(`<span class="tag c-def">护甲 ${e.armor}</span>`); if(e.poison) etags.push(`<span class="tag" style="color:#9ed06a">中毒 ${e.poison}${e.plague?'（瘟疫）':''}</span>`); if(e.frozen) etags.push(`<span class="tag" style="color:#9cd4ff">冰冻：攻击减半</span>`); if(e.phase2) etags.push(`<span class="tag" style="color:#ff8a6a">狂怒</span>`);
+  const e=S.e, acts=intents(), nextIt=e.nxt[0];
+  const etags=[]; if(e.armor) etags.push(`<span class="tag c-def">护甲 ${e.armor}</span>`); if(e.poison) etags.push(`<span class="tag" style="color:#9ed06a">中毒 ${e.poison}${e.plague?'（瘟疫）':''}</span>`); if(e.frozen) etags.push(`<span class="tag" style="color:#9cd4ff">冰冻：攻击减半</span>`); if(e.phase2) etags.push(`<span class="tag" style="color:#ff8a6a">狂怒</span>`); if(e.affix) etags.push(`<span class="tag" style="color:#ffb070">${AFFIX[e.affix].name}</span>`); etags.push(`<span class="tag" style="color:#ff9a7a">怒气 ${'▮'.repeat(e.rage)}${'▯'.repeat(e.rageMax-e.rage)}</span>`);
   const mtags=[]; if(S.shield) mtags.push(`<span class="tag c-def">盾 ${S.shield}</span>`); if(S.trap) mtags.push(`<span class="tag">陷阱 ${S.trap}</span>`); if(S.reflect) mtags.push(`<span class="tag">反弹 ×${S.reflect}</span>`); if(S.pPoison) mtags.push(`<span class="tag" style="color:#9ed06a">中毒 ${S.pPoison}</span>`); if(S.curse) mtags.push(`<span class="tag" style="color:#c79cff">诅咒 ${S.curse}</span>`); if(S.ultOn) mtags.push(`<span class="tag" style="color:#ffb050">骨之审判 ×2</span>`);
   S.charms.forEach(c=>mtags.push(`<span class="tag" style="color:#e0b45c">${CHARMS[c].name}</span>`));
   const dieHtml=d=>`<div class="die ${d.type} ${S.sel.includes(d.id)?'sel':''} ${d.locked?'locked':''} ${S.anim?'roll':''}" data-a="tapDie" data-v="${d.id}">${eff(d)}${d.rune?`<i class="rune">${d.rune}</i>`:''}<small>${T[d.type]}${KINDS[d.kind].name}</small></div>`;
@@ -384,7 +440,7 @@ function render(){
       <div class="tags">${etags.join('')}</div>
       ${acts.map((it,i)=>intentHtml(it,i===0&&S.broken&&it.brk)).join('')}
       ${lockHtml()}
-      <div class="next">下回合：${nextIt.txt}</div></div></div>
+      <div class="next">下回合：${e.nxt.map(m=>m.txt).join(' + ')}${e.rage>=e.rageMax?'　<b style="color:#ff8a6a">怒气满了！</b>':''}</div></div></div>
   <div class="me"><div class="bar me"><i style="width:${Math.max(0,S.hp)/S.max*100}%"></i><span>你 ${Math.max(0,S.hp)} / ${S.max}</span></div>
     <div class="row" style="justify-content:space-between"><div class="tags">${mtags.join('')}</div>
     <div class="soul">魂火 ${[0,1,2,3,4].map(i=>`<b class="${i<S.soul?'on':''}"></b>`).join('')}</div></div></div>
@@ -416,6 +472,7 @@ function help(first){ overlay('怎么玩', `
 <p><b>放进卡片</b>：点骰子，再点卡片，放满马上生效。<b>每张卡一回合只能放一次</b>（基本卡也是）。格子上写着条件，例如「攻≥5」。</p>
 <p><span class="c-atk">攻</span>伤害高但会被护甲挡；<span class="c-def">防</span>挡伤害、反弹、陷阱；<span class="c-mag">魔</span>是魔法伤害（穿甲），还能改骰子、上毒。</p>
 <p><b>魂火</b>：挨打、一张卡打出 10 以上、打断它、<b>回合结束时没用的骰子（每颗 +1）</b>。满 5 点放大招。重掷第 1 次免费，之后每次花 1 魂火。</p>
+<p><b>怪物</b>：招式随机抽（同一招不会连用 3 次），会看你的状态出招（盾太厚用穿甲、你留骰它来吃、你打太狠它举盾），血少会拼命。你每张卡打到它，怒气 +1，满了放大招（会提前一回合预告，可以破势打断）。精英、Boss 有随机词缀。</p>
 <p><b>骨锁</b>：怪物身上的数字锁，放两颗骰子，合计<b>正好</b>等于那个数字就打开（不算卡片次数）。</p>
 <p><b>破势</b>：意图写「破势 6」，这回合打它 6 以上就打断。<b>留骰格</b>：一颗骰子带到下回合。</p>
 <p>4 个流派：重击、毒、反击陷阱、魔法改骰。奖励会偏向你已经有的流派。精英会掉护符。</p>`, [[first?'开始':'知道了', ()=>{ closeOv(); if(first) pickUlt(); }]]); }
