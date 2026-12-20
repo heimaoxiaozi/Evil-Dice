@@ -25,6 +25,7 @@ namespace DiceCombat
         const int L1 = 52, L2 = 42, L3 = 38;   // 字放大、留白（思源黑体加粗）   // 放大一级（手机上看得清楚）
 
         public RectTransform root;
+        Text _chips;
         Text _eName, _eFloor, _eHp, _eArmor, _intent, _trait, _next, _pHp, _hint, _preview, _log, _core;
         Image _eBar, _pBar, _portrait, _portraitBg, _flash;
         Text _portraitHolder, _narr, _intentHead, _logText;
@@ -55,6 +56,7 @@ namespace DiceCombat
             Stretch0(rules.GetComponentInChildren<Text>().rectTransform);
             (_eBar, _eHp) = ThickBar(top, .05f, .715f, .95f, .8f, Blood);
             _eArmor = UIKit.Label("Armor", top, "", L3, new Color(.62f, .74f, .9f), TextAnchor.MiddleLeft); UIKit.Anchor(_eArmor.rectTransform, .05f, .645f, .5f, .71f);
+            _chips = UIKit.Label("Chips", top, "", L3, new Color(.9f, .74f, .36f), TextAnchor.MiddleRight); UIKit.Anchor(_chips.rectTransform, .5f, .645f, .95f, .71f);
 
             // 立绘在左，意图卡在右（羊皮纸：大字招式 + 小字算式）
             _portraitBg = UIKit.InkPanel("PortraitBg", top, new Color(.23f, .18f, .13f, 1f)); UIKit.Anchor(_portraitBg.rectTransform, .05f, .1f, .36f, .63f);
@@ -174,6 +176,7 @@ namespace DiceCombat
             if (pic) { _portrait.sprite = pic; _portrait.type = Image.Type.Simple; _portrait.preserveAspect = true; _portrait.color = Color.white; _portraitHolder.text = ""; _portraitBg.color = new Color(e.tint.r * .3f + .12f, e.tint.g * .3f + .1f, e.tint.b * .3f + .07f, 1f); }
             else { _portrait.sprite = null; _portrait.color = new Color(1, 1, 1, 0); _portraitBg.color = new Color(e.tint.r * .35f, e.tint.g * .35f, e.tint.b * .35f, 1); _portraitHolder.text = $"<b>{e.displayName}</b>\n<size=22>（立绘位置）</size>"; }
         }
+        public void SetChips(int n) { _chips.text = $"筹码 {n}"; }
         public void SetPlayer(int hp, int max) { _pBar.fillAmount = Mathf.Clamp01(hp / (float)max); _pHp.text = $"{Mathf.Max(0, hp)} / {max}"; }
         public void SetIntent(string s) { _intentHead.text = ""; _intent.text = s; }
         /// 意图卡：大字（招式 + 伤害）+ 小字（谁先手、掷出什么、算式）。

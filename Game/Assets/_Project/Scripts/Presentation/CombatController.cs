@@ -35,7 +35,9 @@ namespace DiceCombat
         readonly List<DieDefinition> _pub = new List<DieDefinition>();
         List<DieDefinition> _pubSnap;   // 开打前的普通骰：诅咒、腐臭只在这一场有效，打完换回来
         int _curses;                    // 尸巫这一场诅咒了几面（最多 3）
-        bool _cheatPending;             // 恶魔赌徒出千：下回合把你一颗骰子翻成最小
+        bool _cheatPending;
+        int _chips;                     // 筹码：打赢得，商店和事件用
+        readonly List<int> _events = new List<int>();   // 这一局还没碰过的事件（打乱顺序）             // 恶魔赌徒出千：下回合把你一颗骰子翻成最小
 
         // 每一层的地板颜色：他的地盘、你的地盘
         static readonly (Color foe, Color mine)[] Themes =
@@ -68,6 +70,12 @@ namespace DiceCombat
             _core = boot.coreDie.Clone();
             _pub.Clear(); _pub.Add(boot.publicDie.Clone()); _pub.Add(boot.publicDie.Clone());
             if (!boot.enemies.Any(x => x.id == "witch")) boot.enemies.AddRange(EnemyDice.ExtraFloors());   // 第三到第六层
+            _events.Clear(); _events.AddRange(Enumerable.Range(0, 6).OrderBy(_ => Random.value));
+            ui.SetChips(_chips);
+            // ?test=shop / ?test=event 直接看商店、事件
+            string u0 = Application.absoluteURL ?? "";
+            if (u0.Contains("test=shop")) { _chips = 100; ui.SetChips(_chips); StartFight(0); ui.CloseModal(); Shop(() => StartFight(1)); return; }
+            if (u0.Contains("test=event")) { _chips = 30; ui.SetChips(_chips); StartFight(0); ui.CloseModal(); NextEvent(() => StartFight(1)); return; }
             ui.onRules = ShowRules;
             ui.onPortrait = ShowEnemySheet;
             ui.SetPlayer(_hp, _maxHp);
@@ -565,10 +573,12 @@ namespace DiceCombat
                     ("再玩一次", null, () => UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex)));
                 return;
             }
-            bool boss = _enemyIdx == 1 || _enemyIdx == 3;   // 第 2、4 层是 Boss：你的骰升阶 + 营火
+            bool boss = _enemyIdx == 1 || _enemyIdx == 3;   // 第 2、4 层是 Boss：你的骰升阶 + 营火 + 商店
+            int gain = boss ? 25 : 12;
+            _chips += gain; ui.SetChips(_chips);
             System.Action toNext = () => StartFight(_enemyIdx + 1);
-            System.Action loot = () => PickSpecialDie("战利品：一颗骰子", lifted + $"你回了 6 点血（现在 {_hp}/{_maxHp}，血会带到下一层）。从它身上找到一颗骰子，可以换掉一颗普通骰。",
-                boss ? (System.Action)(() => Camp(toNext)) : toNext);
+            System.Action after = boss ? (System.Action)(() => Camp(() => Shop(toNext))) : () => NextEvent(toNext);
+            System.Action loot = () => PickSpecialDie("战利品", lifted + $"你回了 6 点血（现在 {_hp}/{_maxHp}，血会带到下一层），拿到 {gain} 筹码。\n从它身上找到一颗骰子，可以换掉一颗普通骰：", after);
             if (boss) UpgradeCore(loot); else loot();
         }
 
@@ -599,17 +609,18 @@ namespace DiceCombat
             ui.AddModalChoice("好", null, next);
         }
 
-        void PickSpecialDie(string title, string body, System.Action next)
+        void PickSpecialDie(string title, string body, System.Action next, int limit = 0, System.Action onTake = null)
         {
             var owned = _pub.Select(p => p.displayName).ToList();
             var opts = boot.specialDice.Where(d => !owned.Contains(d.displayName)).ToList();
+            if (limit > 0) opts = opts.OrderBy(_ => Random.value).Take(limit).ToList();
             if (opts.Count == 0) { next(); return; }
             var choices = opts.Select(d => (d.displayName, d.description, (System.Action)(() =>
             {
                 int i = _pub.FindIndex(p => p.look == DieLook.Wood);
-                if (i >= 0) { _pub[i] = d.Clone(); ShowCore(); next(); return; }
+                if (i >= 0) { _pub[i] = d.Clone(); onTake?.Invoke(); ShowCore(); next(); return; }
                 // 两颗都已经是特殊骰：让你选换掉哪一颗
-                var swap = _pub.Select((p, idx) => ($"换掉 {p.displayName}", p.description, (System.Action)(() => { _pub[idx] = d.Clone(); ShowCore(); next(); }))).ToList();
+                var swap = _pub.Select((p, idx) => ($"换掉 {p.displayName}", p.description, (System.Action)(() => { _pub[idx] = d.Clone(); onTake?.Invoke(); ShowCore(); next(); }))).ToList();
                 swap.Add(("算了，不换", null, next));
                 ui.Modal($"换上 {d.displayName}", "你的两颗普通骰都已经换成特殊骰了。要换掉哪一颗？", swap.ToArray());
             }))).ToList();
@@ -622,8 +633,164 @@ namespace DiceCombat
                 DiceFaceUI.Strip(ui.LastChoices[opts.Count].transform, Face.Numbers(1, 2, 3, 4, 5, 6), DieLook.Wood, 56f, new Vector2(.15f, .42f), new Vector2(.85f, .84f), TextAnchor.MiddleCenter);   // 上面留白，不贴木牌边
         }
 
-        void Engrave(System.Action next)
+        // —— 黑市骰贩：营火之后 ——
+        readonly HashSet<string> _bought = new HashSet<string>();
+        void Shop(System.Action next) { _bought.Clear(); ShopPage(next); }
+        void ShopPage(System.Action next)
         {
+            ui.SetChips(_chips);
+            ui.SetIntent("黑市骰贩", "用筹码买东西");
+            var items = new List<(string id, string name, string desc, int cost, System.Action buy)>
+            {
+                ("meat", "腐肉", $"回 10 血（现在 {_hp}/{_maxHp}）", 12, () => { _chips -= 12; _bought.Add("meat"); _hp = Mathf.Min(_maxHp, _hp + 10); ui.SetPlayer(_hp, _maxHp); ShopPage(next); }),
+                ("bone", "骨片", "你的骰刻一面（特殊面或数字）", 25, () => Engrave(() => ShopPage(next), () => { _chips -= 25; _bought.Add("bone"); })),
+                ("die", "一颗特殊骰", "两颗里挑一颗，换掉一颗普通骰", 20, () => PickSpecialDie("骰贩的货", "挑一颗：", () => ShopPage(next), 2, () => { _chips -= 20; _bought.Add("die"); })),
+                ("pact", "血契", $"最大血 +5（{_maxHp} → {_maxHp + 5}）", 30, () => { _chips -= 30; _bought.Add("pact"); _maxHp += 5; _hp += 5; ui.SetPlayer(_hp, _maxHp); ShopPage(next); }),
+            };
+            var choices = new List<(string, string, System.Action)>();
+            foreach (var it in items)
+            {
+                if (it.id == "die" && !boot.specialDice.Any(d => !_pub.Any(p => p.displayName == d.displayName))) continue;
+                if (_bought.Contains(it.id)) { choices.Add(($"{it.name}　（已买）", it.desc, () => { })); continue; }
+                bool ok = _chips >= it.cost;
+                choices.Add(($"{it.name}　{it.cost} 筹码", ok ? it.desc : $"{it.desc}\n筹码不够", ok ? it.buy : () => { }));
+            }
+            choices.Add(("离开", "往下一层走", () => { ui.CloseModal(); next(); }));
+            ui.Modal("黑市骰贩", $"一个没有脸的商人，摊子上摆满了骨头和骰子。\n你有 <b>{_chips}</b> 筹码，每样只卖一个。", choices.ToArray());
+        }
+
+        // —— 随机事件：第 1、3、5 层之后 ——
+        DieDefinition _ghostDieCache;
+        DieDefinition _ghostDie => _ghostDieCache ? _ghostDieCache : (_ghostDieCache = MakeD6("鬼魂的骰子", DieLook.Bone));
+        static DieDefinition MakeD6(string name, DieLook look)
+        {
+            var d = ScriptableObject.CreateInstance<DieDefinition>();
+            d.displayName = name; d.look = look; d.faces = Face.Numbers(1, 2, 3, 4, 5, 6);
+            return d;
+        }
+
+        void NextEvent(System.Action next)
+        {
+            if (_events.Count == 0) { next(); return; }
+            int ev = _events[0]; _events.RemoveAt(0);
+            tray.Clear();
+            System.Action leave = () => { ui.CloseModal(); next(); };
+            switch (ev)
+            {
+                case 0: EvShrine(next, leave); break;
+                case 1: EvGhost(next, leave); break;
+                case 2: EvWell(next, leave); break;
+                case 3: EvAltar(next, leave); break;
+                case 4: EvRemains(next, leave); break;
+                default: EvWheel(next, leave); break;
+            }
+        }
+
+        void Hurt(int n) { _hp = Mathf.Max(1, _hp - n); ui.SetPlayer(_hp, _maxHp); sfx.Hurt(); ui.Flash(new Color(.8f, .1f, .1f)); }
+        void Chips(int n) { _chips = Mathf.Max(0, _chips + n); ui.SetChips(_chips); }
+        void Result(string title, string body, System.Action next) => ui.Modal(title, body, ("继续", null, () => { ui.CloseModal(); next(); }));
+
+        /// 事件里的掷骰：真的丢在骰盘上
+        IEnumerator EventRoll(List<(DieDefinition def, bool core, bool foe)> specs, System.Action<List<DieView>> done)
+        {
+            ui.CloseModal(); tray.Clear();
+            var list = new List<DieView>();
+            foreach (var sp in specs) list.Add(sp.foe ? tray.AddFoe(sp.def, boot.Mat(sp.def.look)) : tray.Add(sp.def, sp.core, boot.Mat(sp.def.look)));
+            ui.Narrate(Pick(NarrRoll));
+            bool fin = false;
+            yield return tray.Throw(list, () => fin = true);
+            while (!fin) yield return null;
+            yield return new WaitForSeconds(.7f);
+            done(list);
+        }
+
+        void EvShrine(System.Action next, System.Action leave)
+        {
+            int n = _core.faces.Count, need = n / 2 + 1;
+            ui.SetIntent("残缺的赌神像", "");
+            ui.Modal("残缺的赌神像", $"一尊缺了半张脸的神像，手里捧着一个空碗。碗边刻着：「掷吧」。\n\n掷你的骰（d{n}）：掷到 <b>{need} 以上</b>得 20 筹码；掷不到扣 5 血。（百搭算成功，其他特殊面算失败）",
+                ("掷你的骰", $"成功 +20 筹码 / 失败 -5 血", () => StartCoroutine(EventRoll(new List<(DieDefinition, bool, bool)> { (_core, true, false) }, l =>
+                {
+                    var f = l[0].TopFace; bool win = f.kind == FaceKind.Wild || (f.IsNumber && f.value >= need);
+                    if (win) { Chips(20); sfx.Perfect(); Result("神像笑了", $"你掷出 {(f.IsNumber ? f.value.ToString() : Face.Name(f.kind))}。碗里多了 20 筹码。", next); }
+                    else { Hurt(5); Result("神像不满意", $"你掷出 {(f.IsNumber ? f.value.ToString() : Face.Name(f.kind))}。碗边的刀口割了你一下，-5 血。", next); }
+                }))),
+                ("离开", null, leave));
+        }
+
+        void EvGhost(System.Action next, System.Action leave)
+        {
+            ui.SetIntent("鬼魂赌徒", "");
+            ui.Modal("鬼魂赌徒", "一个半透明的赌徒坐在桌边，推过来一颗骰子：「比大小。赢了，我教你刻骰子；输了，我要你的血。」\n\n各掷一颗 d6：你大 → 免费刻一面；他大 → -8 血；平手什么都不发生。",
+                ("跟他比", "赢：免费刻一面 / 输：-8 血", () => StartCoroutine(EventRoll(new List<(DieDefinition, bool, bool)> { (boot.publicDie, false, false), (_ghostDie, false, true) }, l =>
+                {
+                    int me = l[0].TopFace.value, him = l[1].TopFace.value;
+                    if (me > him) { sfx.Perfect(); ui.Modal("你赢了", $"你 {me} 对 他 {him}。鬼魂叹了口气，递给你一块骨片。", ("去刻", null, () => Engrave(next))); }
+                    else if (me < him) { Hurt(8); Result("你输了", $"你 {me} 对 他 {him}。他伸手穿过你的胸口，-8 血。", next); }
+                    else Result("平手", $"你 {me} 对 他 {him}。鬼魂笑着散掉了。", next);
+                }))),
+                ("离开", null, leave));
+        }
+
+        void EvWell(System.Action next, System.Action leave)
+        {
+            ui.SetIntent("贪婪之井", "");
+            var ch = new List<(string, string, System.Action)>();
+            if (_chips >= 10) ch.Add(("丢 10 筹码", $"回 10 血（现在 {_hp}/{_maxHp}）", () => { Chips(-10); _hp = Mathf.Min(_maxHp, _hp + 10); ui.SetPlayer(_hp, _maxHp); Result("井水涌上来", "你喝了一口，伤口合上了。+10 血。", next); }));
+            if (_chips >= 20) ch.Add(("丢 20 筹码", $"最大血 +5（{_maxHp} → {_maxHp + 5}）", () => { Chips(-20); _maxHp += 5; _hp += 5; ui.SetPlayer(_hp, _maxHp); Result("井底有东西在看你", "你觉得身体变重了一点。最大血 +5。", next); }));
+            ch.Add(("离开", null, leave));
+            ui.Modal("贪婪之井", $"一口深不见底的井，井底传来筹码碰撞的声音。\n你有 <b>{_chips}</b> 筹码。" + (_chips < 10 ? "\n（你的筹码不够丢）" : ""), ch.ToArray());
+        }
+
+        void EvAltar(System.Action next, System.Action leave)
+        {
+            ui.SetIntent("血之祭坛", "");
+            bool any = boot.specialDice.Any(d => !_pub.Any(p => p.displayName == d.displayName));
+            var ch = new List<(string, string, System.Action)>();
+            if (any && _hp > 6) ch.Add(("割手献血", "-6 血，换一颗特殊骰（两颗里挑一颗）", () => { Hurt(6); PickSpecialDie("祭坛吐出两颗骰子", "挑一颗：", next, 2); }));
+            ch.Add(("离开", null, leave));
+            ui.Modal("血之祭坛", "石台上的凹槽还是湿的。只要一点血，它就会吐出骰子。" + (!any ? "\n（祭坛是空的，你已经有全部的特殊骰）" : _hp <= 6 ? "\n（你的血太少了）" : ""), ch.ToArray());
+        }
+
+        void EvRemains(System.Action next, System.Action leave)
+        {
+            ui.SetIntent("骰匠的遗骸", "");
+            ui.Modal("骰匠的遗骸", "一具握着刻刀的骸骨。刀还很利。\n\n让它在你的骰上随便刻一刀：随机一面变成随机特殊面（可能是好东西，也可能是骷髅）。",
+                ("让它刻", "免费，但完全随机", () =>
+                {
+                    var pool = new[] { FaceKind.Boom, FaceKind.Eye, FaceKind.Wild, FaceKind.Thorn, FaceKind.Skull };
+                    var k = pool[Random.Range(0, pool.Length)];
+                    int i = Random.Range(0, _core.faces.Count);
+                    var before = new List<Face>(_core.faces);
+                    string old = _core.faces[i].IsNumber ? _core.faces[i].value.ToString() : Face.Name(_core.faces[i].kind);
+                    _core.faces[i] = Face.Of(k); ShowCore();
+                    if (k == FaceKind.Skull) sfx.Skull(); else sfx.Perfect();
+                    ui.Modal(k == FaceKind.Skull ? "刻到骷髅……" : "刻好了", $"你的骰上的「{old}」变成了「{Face.Of(k).Label}」{Face.Name(k)}：{Face.Desc(k)}");
+                    ui.AddModalFaceRow(before, DieLook.Core, "之前", 40f);
+                    ui.AddModalFaceRow(_core.faces, DieLook.Core, "现在", 40f);
+                    ui.AddModalChoice("继续", null, () => { ui.CloseModal(); next(); });
+                }),
+                ("离开", null, leave));
+        }
+
+        void EvWheel(System.Action next, System.Action leave)
+        {
+            ui.SetIntent("命运之轮", "");
+            ui.Modal("命运之轮", "一个生锈的轮盘，指针停在一颗骰子上。\n\n掷一颗 d6：\n·\u00A01–2 → -6 血\n·\u00A03–4 → +15 筹码\n·\u00A05–6 → 你的骰免费升一阶",
+                ("掷", null, () => StartCoroutine(EventRoll(new List<(DieDefinition, bool, bool)> { (boot.publicDie, false, false) }, l =>
+                {
+                    int v = l[0].TopFace.value;
+                    if (v <= 2) { Hurt(6); Result($"掷出 {v}", "轮盘的齿轮咬住了你的手，-6 血。", next); }
+                    else if (v <= 4 || _core.faces.Count >= 12) { Chips(15); Result($"掷出 {v}", "轮盘吐出一把筹码，+15。", next); }
+                    else { sfx.Perfect(); UpgradeCore(next); }
+                }))),
+                ("离开", null, leave));
+        }
+
+        System.Action _onEngraved;   // 刻完才扣钱（商店）
+        void Engrave(System.Action next, System.Action onEngraved = null)
+        {
+            _onEngraved = onEngraved;
             var pool = new List<FaceKind> { FaceKind.Boom, FaceKind.Eye, FaceKind.Wild, FaceKind.Thorn, FaceKind.Skull };
             var picks = pool.OrderBy(_ => Random.value).Take(3).ToList();
             var choices = picks.Select(k => ($"「{Face.Of(k).Label}」{Face.Name(k)}", Face.Desc(k), (System.Action)(() => ChooseSlot(k, next)))).ToList();
@@ -641,7 +808,7 @@ namespace DiceCombat
             {
                 var f = nums[i];
                 ui.Modal($"刻上 {f.value}", "点你的骰上要换掉的那一面。");
-                ui.AddModalFaceSlots(_core.faces, DieLook.Core, j => { _core.faces[j] = f; ShowCore(); next(); });
+                ui.AddModalFaceSlots(_core.faces, DieLook.Core, j => { _core.faces[j] = f; _onEngraved?.Invoke(); _onEngraved = null; ShowCore(); next(); });
             });
         }
 
@@ -651,6 +818,7 @@ namespace DiceCombat
             ui.AddModalFaceSlots(_core.faces, DieLook.Core, i =>
             {
                 _core.faces[i] = Face.Of(k);
+                _onEngraved?.Invoke(); _onEngraved = null;
                 ShowCore();
                 next();
             });
@@ -670,7 +838,7 @@ namespace DiceCombat
         void ShowRules()
         {
             ui.Modal("规则", "一回合：掷先手骰（大的先出手，平手算你）→ 后手的人看着对方的骰子再掷 → 掷 3 颗（你的骰 + 2 普通骰）→ 选骰重掷（最多 2 次，第 2 次掉 2 血）→ 点骰子分成「盾」「砸骰」和「招式」→ 出招\n\n" +
-                "先手：伤害先打出去；先手打死或击倒他，他这回合就出不了手。\n后手：看得到他掷了什么，还能<b>砸骰</b>——用一颗点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。小骰子砸不碎大骰子（d6 砸不动 d12）。\n\n血量：会带到下一层，每打赢一层回 6 血。\n你的骰：打赢 Boss（第 2、4 层）升一阶 d6 → d8 → d10 → d12，点数更大，但比较难凑招式。\n营火（第 2、4 层之后）：回 15 血 / 你的骰升一阶 / 刻一面，三选一。\n\n" +
+                "先手：伤害先打出去；先手打死或击倒他，他这回合就出不了手。\n后手：看得到他掷了什么，还能<b>砸骰</b>——用一颗点数不比它小的骰子砸碎他一颗骰子，拆掉他的招式。小骰子砸不碎大骰子（d6 砸不动 d12）。\n\n血量：会带到下一层，每打赢一层回 6 血。\n筹码：普通层赢了 12、Boss 25。第 1、3、5 层之后有随机事件，营火之后有黑市骰贩。\n你的骰：打赢 Boss（第 2、4 层）升一阶 d6 → d8 → d10 → d12，点数更大，但比较难凑招式。\n营火（第 2、4 层之后）：回 15 血 / 你的骰升一阶 / 刻一面，三选一。\n\n" +
                 "他的招式表和特质：点上面的立绘查看。\n\n" +
                 "散点：普通攻击，伤害 = 最大一颗（怪物的 +2、+1 是它们自己的特质）\n对子：重击，对子点数 ×2，无视护甲\n顺子：连续的点数，连击 3 下（7-8-9 也算）\n豹子：处决，总点数 ×1.5，击倒一回合\n\n" +
                 "盾：点数 = 挡掉的伤害，但不能组招式\n完美格挡：盾刚好等于他的伤害 → 下回合你的骰 +1\n拼招：只有你<b>后手</b>（看得到他的骰子）、又不拿盾时才会拼招：等级高的赢，同级比伤害，输的被打断。你先手时不拼招，你的招式先打出去\n\n" +
