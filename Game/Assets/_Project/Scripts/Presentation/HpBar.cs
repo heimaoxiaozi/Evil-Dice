@@ -16,7 +16,7 @@ namespace DiceCombat
 
         public static HpBar Build(RectTransform parent, float x0, float y0, float x1, float y1, Color fillCol, bool player, Font font)
         {
-            var frame = UIKit.Panel("HpBar", parent, new Color32(0x5A, 0x64, 0x6E, 0xFF), false);   // 2026-12-21：细铁框（照样本） UIKit.Anchor(frame.rectTransform, x0, y0, x1, y1);
+            var frame = UIKit.Panel("HpBar", parent, new Color32(0x5A, 0x64, 0x6E, 0xFF), false); UIKit.Anchor(frame.rectTransform, x0, y0, x1, y1);   // 2026-12-21：细铁框（照样本）
             var b = frame.gameObject.AddComponent<HpBar>();
             b._frame = frame; b._frameCol = frame.color; b._base = fillCol; b._player = player;
             // 内框：一圈暗色，再一圈细亮线，像铁框
