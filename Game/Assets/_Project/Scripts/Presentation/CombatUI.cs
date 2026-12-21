@@ -62,8 +62,8 @@ namespace DiceCombat
             var cbtn = _chips.gameObject.AddComponent<Button>(); cbtn.transition = Selectable.Transition.None;
             cbtn.onClick.AddListener(() => onStatus?.Invoke());
             _chips.enabled = false; _chips.raycastTarget = false;   // 2026-12-21 精修：骰子/护符数量收进 ⚙
-            var gear = UIKit.MakeButton("Gear", top, "⚙", null, Btn, Parch, () => onSettings?.Invoke()); UIKit.Anchor((RectTransform)gear.transform, .755f, .875f, .855f, .99f);
-            gear.GetComponentInChildren<Text>().fontSize = 46; gear.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleCenter;
+            var gear = UIKit.MakeButton("Gear", top, "设置", null, Btn, Parch, () => onSettings?.Invoke()); UIKit.Anchor((RectTransform)gear.transform, .73f, .875f, .855f, .99f);
+            gear.GetComponentInChildren<Text>().fontSize = 30; gear.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleCenter;
             Stretch0(gear.GetComponentInChildren<Text>().rectTransform);
             var rules = UIKit.MakeButton("Rules", top, "?", null, Btn, Parch, () => onRules?.Invoke()); UIKit.Anchor((RectTransform)rules.transform, .87f, .875f, .97f, .99f);
             rules.GetComponentInChildren<Text>().fontSize = 44; rules.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleCenter;
@@ -432,7 +432,7 @@ namespace DiceCombat
         public void SetPlayerBar(int hp, int max, string suffix) { _php = hp; _pmax = max; _pBar.Set(hp, max, 0, suffix); }
         public void SetFoe(string name, string floor, string portraitId, Color tint, int hp, int max, int armor, string tags)
         {
-            _eName.text = $"<b>{name}</b>";
+            _eName.text = name;
             _eName.verticalOverflow = VerticalWrapMode.Overflow;
             _eFloor.text = floor;
             _eBar.Set(hp, max, armor);
@@ -524,7 +524,7 @@ namespace DiceCombat
                 int r = i / 2, col = i % 2;
                 float top = 1 - tileH - r * h;
                 var rt = CardBase(c, new Vector2(col * .5f + .006f, top - h + .01f), new Vector2((col + 1) * .5f - .006f, top - .01f));
-                var t = UIKit.Title(UIKit.Label("T", rt, $"<b>{c.title}</b>", 34, Txt, TextAnchor.UpperLeft)); UIKit.Anchor(t.rectTransform, 0, .52f, 1, 1);
+                var t = UIKit.Title(UIKit.Label("T", rt, c.title, 34, Txt, TextAnchor.UpperLeft)); UIKit.Anchor(t.rectTransform, 0, .52f, 1, 1);
                 t.rectTransform.offsetMin = new Vector2(26, 0); t.rectTransform.offsetMax = new Vector2(-56, -8);
                 t.horizontalOverflow = HorizontalWrapMode.Overflow;
                 bool wide = c.slotLabels != null && c.slotLabels.Exists(x => x.Length > 1);
@@ -756,7 +756,7 @@ namespace DiceCombat
                 var btn = UIKit.MakeButton("Btn", _buttons, b.text, b.sub, b.primary ? new Color32(0x9A, 0x70, 0x2A, 0xFF) : Btn, Txt, b.act);
                 var lab = btn.GetComponentInChildren<Text>(); lab.fontSize = L2;
                 UIKit.Title(lab);
-                lab.text = string.IsNullOrEmpty(b.sub) ? $"<b>{b.text}</b>" : $"<b>{b.text}</b>\n<size=28><color=#{(b.primary ? "F3DCA8" : "AEB9C3")}>{b.sub}</color></size>";
+                lab.text = string.IsNullOrEmpty(b.sub) ? b.text : $"{b.text}\n<size=28><color=#{(b.primary ? "F3DCA8" : "AEB9C3")}>{b.sub}</color></size>";
                 _btnPool.Add(btn);
             }
         }
@@ -1070,7 +1070,7 @@ namespace DiceCombat
         // —— 打击感 ——
         public void Float(string text, Color c, float y01, int size = 64)
         {
-            var t = UIKit.Title(UIKit.Label("Float", _floatLayer, $"<b>{text}</b>", size, c));
+            var t = UIKit.Title(UIKit.Label("Float", _floatLayer, text, size, c));
             t.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
             UIKit.Anchor(t.rectTransform, .2f, y01 - .04f, .8f, y01 + .04f);
             StartCoroutine(FloatAnim(t));
