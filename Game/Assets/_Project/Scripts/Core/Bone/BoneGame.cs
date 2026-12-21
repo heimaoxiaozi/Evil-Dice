@@ -83,7 +83,7 @@ namespace DiceCombat.Bone
         {
             ["暴"] = "暴击：这颗放进的卡效果 ×2", ["毒"] = "毒：用掉时敌人中毒 2", ["盾"] = "盾：用掉时盾 +3", ["万"] = "万能：放进任何格子都行",
         };
-        public static readonly Dictionary<string, string> School = new Dictionary<string, string> { ["heavy"] = "重击", ["poison"] = "毒", ["counter"] = "反击", ["magic"] = "改骰子" };
+        public static readonly Dictionary<string, string> School = new Dictionary<string, string> { ["heavy"] = "力量", ["poison"] = "毒", ["counter"] = "反击", ["magic"] = "改骰子" };
 
         static Slot S(char t, int min = 0, int max = 0) => new Slot(t, min, max);
         public static readonly Dictionary<string, CardDef> Cards = new Dictionary<string, CardDef>();
