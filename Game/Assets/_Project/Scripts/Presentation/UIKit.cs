@@ -26,6 +26,11 @@ namespace DiceCombat
             }
         }
 
+        static Font _serif;
+        /// 粗衬线字（思源宋体 Black 子集，OFL）：标题、卡名、大数字。没有就用黑体。
+        public static Font Serif => _serif ??= (Resources.Load<Font>("Fonts/NotoSerifSC-Black") ?? Font);
+        public static Text Title(Text t) { if (t) t.font = Serif; return t; }
+
         public static Sprite Round => _round ??= MakeRound(64, 18);
         public static Sprite Circle => _circle ??= MakeRound(64, 32);
 

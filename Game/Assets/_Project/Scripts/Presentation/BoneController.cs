@@ -36,6 +36,9 @@ namespace DiceCombat
             ui.onStatus = ShowBag;
             ui.onRules = () => Help(false);
             ui.onPortrait = ShowFoe;
+            ui.onSettings = ShowSettings;
+            tray.SetTheme(new Color(.13f, .12f, .115f), new Color(.15f, .135f, .12f));   // 黑石祭坛（偏暖）
+            tray.Altar();
             string url = Application.absoluteURL ?? "";
             if (url.Contains("test=fight")) { NewRun("judge"); return; }
             ShowHome();
@@ -146,6 +149,7 @@ namespace DiceCombat
             sfx?.Roll(all.Count);
             bool done = false; yield return tray.Throw(all, () => done = true);
             while (!done) yield return null;
+            ui.DustFx(all.Where(x => x).Select(x => x.transform.position).ToList());
             g.ApplyRoll(rolled.Select(x => (x.b, Mathf.Clamp(x.v.TopIndex(), 0, 5))).ToList());
             for (int i = 0; i < rolled.Count; i++) _views[g.dice[i].id] = rolled[i].v;
             if (stashView) _views[stash.id] = stashView;
@@ -222,12 +226,12 @@ namespace DiceCombat
         /// 把 _sel 里的骰子放进卡片（手点和自动放都走这里）。回传 true = 卡片发动了
         bool DoPlace(string id)
         {
-            int hpBefore = g.foe.hp;
+            int hpBefore = g.foe.hp; bool brk0 = g.broken; var lock0 = g.foe.lockNow;
             var before = _sel.Select(x => (id: x, d: g.Die(x))).Where(x => x.d != null && !x.d.used).ToList();
             var pos = before.ToDictionary(x => x.id, x => _views.TryGetValue(x.id, out var vv) && vv ? vv.transform.position : Vector3.zero);
             bool fired = g.Place(id, _sel, out var msg);
             foreach (var (did, d) in before)
-                if (!_sel.Contains(did) && (d.used || fired)) ui.FlyToCard(pos[did], id, DieCol(d.type), g.Eff(d).ToString());
+                if (!_sel.Contains(did) && (d.used || fired)) { ui.FlyToCard(pos[did], id, DieCol(d.type), g.Eff(d).ToString()); StartCoroutine(Later(.28f, () => ui.PlaceFx(id))); }
             if (msg != null) ui.SetHint(msg); else if (!fired) ui.SetHint("还差格子没放满。");
             if (fired)
             {
@@ -235,11 +239,14 @@ namespace DiceCombat
                 if (g.foe.hp < hpBefore)
                 {
                     int dmg = hpBefore - g.foe.hp;
-                    sfx?.Hit(dmg >= 12); ui.Shake(dmg >= 12 ? 14 : 6); sfx?.Enemy(g.Def.sound, "hurt", .7f);
+                    sfx?.Hit(dmg >= 12); sfx?.Enemy(g.Def.sound, "hurt", .7f);
+                    StartCoroutine(Later(.3f, () => ui.HitFx(dmg >= 12)));
                     ui.FlyToFoe(id, "-" + dmg, dmg >= 12 ? new Color(1f, .8f, .35f) : new Color(1f, .5f, .42f));
                     StartCoroutine(Later(.35f, () => ui.PortraitHit(dmg >= 12)));
                 }
                 else { sfx?.Block(); ui.SparkFx(.78f); }
+                if (!brk0 && g.broken) StartCoroutine(Later(.45f, () => ui.BreakFx()));
+                if (lock0 != null && g.foe.lockNow != lock0) StartCoroutine(Later(.3f, () => ui.LockFx()));
                 ui.SetHint("");
             }
             SyncDice(); RefreshAll();
@@ -343,7 +350,7 @@ namespace DiceCombat
             g.Ultimate(); sfx?.Bell(); ui.SparkFx(.55f);
             ui.SetLog(g.log);
             SyncDice(); RefreshAll();
-            if (g.foe.hp < before) { sfx?.Hit(true); ui.Shake(16); ui.PortraitHit(true); }
+            if (g.foe.hp < before) { sfx?.Hit(true); ui.HitFx(true); ui.PortraitHit(true); }
             if (g.foe.hp <= 0) StartCoroutine(Killed(false));
         }
 
@@ -355,13 +362,14 @@ namespace DiceCombat
         IEnumerator EndTurnCo()
         {
             _busy = true; _sel.Clear(); ui.SetButtons(); ui.SetHint("");
-            int hp0 = g.hp, foeHp0 = g.foe.hp, shield0 = g.shield;
+            int hp0 = g.hp, foeHp0 = g.foe.hp, shield0 = g.shield, soul0 = g.soul;
             var name = g.foe.name; var sound = g.Def.sound; int foeMax = g.foe.max;
+            var burnPos = g.dice.Where(d => !d.used && !d.locked && _views.TryGetValue(d.id, out var bv) && bv && bv.gameObject.activeSelf).Select(d => _views[d.id].transform.position).ToList();
             bool dead = g.EndTurn();
             SyncDice();
+            if (burnPos.Count > 0 && soul0 < 5) { sfx?.Play("padlock", .25f); yield return ui.SoulFx(burnPos, soul0); }
             // —— 怪物回合：一件一件演 ——
             var evs = g.foeEvents.ToList();
-            string soulTxt() => new string('●', g.soul) + new string('○', 5 - g.soul);
             ui.Float($"{name}的回合", new Color(1f, .82f, .45f), .6f, 64);
             yield return new WaitForSeconds(.55f);
             int blockedSum = 0, hurtSum = 0;
@@ -377,11 +385,11 @@ namespace DiceCombat
                         yield return new WaitForSeconds(.2f);
                         ui.ClawFx(.6f);
                         if (e.trap > 0) { ui.Float($"陷阱 -{e.trap}", new Color(.95f, .85f, .55f), .84f, 52); ui.PortraitHit(false); }
-                        if (e.blocked > 0) { ui.Float($"挡 {e.blocked}", new Color(.5f, .72f, 1f), .7f, 62); sfx?.Block(); ui.SparkFx(.72f); blockedSum += e.blocked; }
+                        if (e.blocked > 0) { ui.Float($"挡 {e.blocked}", new Color(.5f, .72f, 1f), .7f, 62); sfx?.Block(); ui.ShieldFx(); blockedSum += e.blocked; }
                         if (e.dmg > 0) { ui.Float($"-{e.dmg}", new Color(1f, .3f, .25f), .74f, 84); sfx?.Hurt(); ui.Shake(14); ui.Flash(new Color(.8f, .1f, .05f)); hurtSum += e.dmg; }
                         if (e.text == "穿盾") ui.Float("穿盾！", new Color(1f, .6f, .3f), .66f, 50);
                         if (e.reflect > 0) { ui.Float($"反弹 -{e.reflect}", new Color(.7f, .85f, 1f), .86f, 52); ui.PortraitHit(false); }
-                        ui.SetPlayerBar(Mathf.Max(0, e.hp), g.maxHp, $"<color=#ffd36a>　{soulTxt()}</color>");
+                        ui.SetPlayerBar(Mathf.Max(0, e.hp), g.maxHp, "");
                         ui.SetFoeHp(e.foeHp, foeMax, e.foeArmor);
                         yield return new WaitForSeconds(.5f);
                         break;
@@ -389,8 +397,8 @@ namespace DiceCombat
                     case "armor": ui.Float($"护甲 +{e.n}", new Color(.6f, .75f, 1f), .84f, 56); ui.SetFoeHp(e.foeHp, foeMax, e.foeArmor); yield return new WaitForSeconds(.45f); break;
                     case "status": ui.Float(e.text, new Color(.8f, .62f, 1f), .7f, 54); yield return new WaitForSeconds(.45f); break;
                     case "broken": ui.Float($"「{e.text}」被打断！", new Color(1f, .83f, .4f), .7f, 56); yield return new WaitForSeconds(.45f); break;
-                    case "foePoison": ui.Float($"中毒 -{e.n}", new Color(.62f, .9f, .42f), .86f, 56); ui.PortraitHit(false); ui.SetFoeHp(e.foeHp, foeMax, e.foeArmor); yield return new WaitForSeconds(.45f); break;
-                    case "myPoison": ui.Float($"中毒 -{e.n}", new Color(.62f, .9f, .42f), .74f, 56); ui.SetPlayerBar(Mathf.Max(0, e.hp), g.maxHp, $"<color=#ffd36a>　{soulTxt()}</color>"); yield return new WaitForSeconds(.45f); break;
+                    case "foePoison": ui.Float($"中毒 -{e.n}", new Color(.62f, .9f, .42f), .86f, 56); ui.PortraitHit(false); ui.PoisonFx(true); ui.SetFoeHp(e.foeHp, foeMax, e.foeArmor); yield return new WaitForSeconds(.45f); break;
+                    case "myPoison": ui.Float($"中毒 -{e.n}", new Color(.62f, .9f, .42f), .74f, 56); ui.PoisonFx(false); ui.SetPlayerBar(Mathf.Max(0, e.hp), g.maxHp, ""); yield return new WaitForSeconds(.45f); break;
                 }
             }
             // 总结写在战报那一行
@@ -492,7 +500,7 @@ namespace DiceCombat
             if (e.affix != null) tags.Add($"<color=#ffb070>{BoneData.Affixes[e.affix].name}</color>");
             if (e.phase2) tags.Add("<color=#ff8a6a>生气</color>");
             tags.Add($"<color=#ff9a7a>怒 {new string('▮', e.rage)}{new string('▯', e.rageMax - e.rage)}</color>");
-            string floor = $"{g.stage + 1}/{BoneData.Foes.Count}" + (f.elite ? " 精英" : f.boss ? " Boss" : "") + $" · 回合 {g.turn}";
+            string floor = $"第 {g.stage + 1}/{BoneData.Foes.Count} 场" + (f.elite ? " · 精英" : f.boss ? " · Boss" : "") + $"<size=24><color=#93A1AD>　回合 {g.turn}</color></size>";
             var tint = f.boss ? new Color(.6f, .45f, .2f) : f.elite ? new Color(.3f, .5f, .35f) : new Color(.45f, .4f, .3f);
             ui.SetFoe(e.name, floor, PortraitOf(f), tint, e.hp, e.max, e.armor, "");
             var ft = new List<(string, string, Color)>();
@@ -500,11 +508,12 @@ namespace DiceCombat
             if (e.minion > 0) ft.Add(("summon", e.minion.ToString(), new Color(.85f, .85f, .85f)));
             if (e.poison > 0) ft.Add(("drop", e.poison + (e.plague ? "∞" : ""), new Color(.62f, .82f, .42f)));
             if (e.frozen) ft.Add(("ice", "减半", new Color(.6f, .85f, 1f)));
-            if (e.affix != null) ft.Add(("skull", BoneData.Affixes[e.affix].name, new Color(1f, .7f, .45f)));
+            if (e.affix != null) ft.Add(e.affix == "armored" ? ("armor", "+4/回合", new Color(.6f, .75f, 1f)) : ("skull", BoneData.Affixes[e.affix].name, new Color(1f, .7f, .45f)));
             if (e.lockNow != null) ft.Add(("lock", e.lockNow.n.ToString(), new Color(1f, .83f, .4f)));
             ft.Add(("rage", $"{e.rage}/{e.rageMax}", e.rage >= e.rageMax ? new Color(1f, .3f, .2f) : new Color(1f, .6f, .48f)));
             ui.SetTags(true, ft);
             ui.SetRageGlow(e.rage >= e.rageMax || it0IsUlt());
+            ui.SetIntentUlt(it0IsUlt() && !g.broken);
             ui.SetTopRight($"骰子 {g.bag.Count} · 护符 {g.charms.Count}");
             ui.SetAutoToggle(_fullAuto ? "全自动：开" : "全自动：关", _fullAuto, ToggleFullAuto, _fast ? "×2" : "×1", () => { _fast = !_fast; Time.timeScale = _fullAuto && _fast ? 2f : 1f; sfx?.Click(); RefreshAll(); });
             // 意图
@@ -520,7 +529,8 @@ namespace DiceCombat
             ui.SetNext("下回合：" + string.Join(" + ", e.nxt.Select(m => m.txt)) + (e.rage >= e.rageMax ? "　<color=#ff8a6a>怒气满了！</color>" : ""));
             // 你
             string soul = new string('●', g.soul) + new string('○', 5 - g.soul);
-            ui.SetPlayerBar(Mathf.Max(0, g.hp), g.maxHp, $"<color=#ffd36a>　{soul}</color>");
+            ui.SetPlayerBar(Mathf.Max(0, g.hp), g.maxHp, "");
+            ui.SetOrbs(g.soul);
             ui.SetHero($"<b>你</b>\n<size=30><color=#ffc070>{soul}</color></size>\n<size=20>能量 {g.soul}/5 · 点我看骰子</size>");
             var pt = new List<(string, string, Color)>();
             if (g.shield > 0) pt.Add(("def", g.shield.ToString(), new Color(.56f, .72f, .93f)));
@@ -591,15 +601,28 @@ namespace DiceCombat
                 cv.lit = !_busy && !usedUp && (sel.Count == 0 || cv.on);   // 选了骰子：放不下的卡变暗
                 cv.icon = CardIcon(c);
                 if (usedUp) cv.text = "这回合用过了";
-                else if (c.school != null) cv.title = $"{c.name}<size=18>  {BoneData.School[c.school]}</size>";
+                cv.tile = c.basic;
                 list.Add(cv);
             }
-            var st = new CombatUI.CardView { id = BoneGame.StashId, title = "保留", col = new Color32(0x93, 0xA1, 0xAD, 0xFF), lit = !_busy && g.stash == null && (sel.Count == 0 || sel.Count == 1), slotLabels = new List<string> { "任" }, icon = "stash" };
+            var st = new CombatUI.CardView { id = BoneGame.StashId, title = "保留", col = new Color32(0x93, 0xA1, 0xAD, 0xFF), lit = !_busy && g.stash == null && (sel.Count == 0 || sel.Count == 1), slotLabels = new List<string> { "任意" }, icon = "stash", tile = true };
             st.slots.Add((DiceCombat.Sym.None, g.stash != null ? g.stash.val.ToString() : null));
             st.text = g.stash != null ? $"留着 {g.stash.Text}，下回合还在" : "放一颗，带到下回合";
             st.on = g.stash == null && sel.Count == 1;
             list.Add(st);
             ui.SetCards(list);
+        }
+
+        // ================= ⚙ 设置 =================
+        void ShowSettings()
+        {
+            if (g == null || ui.ModalOpen) return;
+            ui.Modal("设置", $"骰子 {g.bag.Count} 颗 · 护符 {g.charms.Count} 个",
+                (_fullAuto ? "全自动：开" : "全自动：关", "电脑帮你一直打（Boss 战不能用）", () => { ui.CloseModal(); ToggleFullAuto(); }),
+                (_fast ? "全自动速度：×2" : "全自动速度：×1", "点一下切换", () => { _fast = !_fast; Time.timeScale = _fullAuto && _fast ? 2f : 1f; ui.CloseModal(); RefreshAll(); }),
+                ("你的骰子和卡片", null, () => { ui.CloseModal(); ShowBag(); }),
+                (SoundOn ? "音效：开" : "音效：关", null, () => { PlayerPrefs.SetInt(SoundKey, SoundOn ? 0 : 1); PlayerPrefs.Save(); AudioListener.volume = SoundOn ? 1f : 0f; ui.CloseModal(); }),
+                ("怎么玩", null, () => { ui.CloseModal(); Help(false); }));
+            ui.SetDismissable(true);
         }
 
         // ================= 看资料 =================

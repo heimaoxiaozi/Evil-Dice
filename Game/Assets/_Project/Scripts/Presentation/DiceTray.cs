@@ -61,6 +61,35 @@ namespace DiceCombat
             Box("GlassR", new Vector3(halfWidth + 0.15f, 3f, 0), new Vector3(0.3f, 6f, halfDepth * 2 + 0.6f), null, false);
         }
 
+        /// 黑石祭坛：骰子底下一圈淡金符文圈 + 正上方一盏暖光（2026-12-21 精修）
+        public void Altar()
+        {
+            if (transform.Find("AltarRing")) return;
+            var cl = transform.Find("CopperLine"); if (cl) cl.gameObject.SetActive(false);   // 祭坛模式不要中间那条铜线
+            int N = 512; var t = new Texture2D(N, N, TextureFormat.RGBA32, false); t.wrapMode = TextureWrapMode.Clamp;
+            var px = new Color[N * N];
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+            {
+                float u = (x + .5f) / N * 2 - 1, v = (y + .5f) / N * 2 - 1, r = Mathf.Sqrt(u * u + v * v), ang = Mathf.Atan2(v, u);
+                float a = 0;
+                a += Mathf.Clamp01(1 - Mathf.Abs(r - .94f) * 90f) * .55f;                                     // 外圈
+                a += Mathf.Clamp01(1 - Mathf.Abs(r - .86f) * 120f) * .35f;                                    // 内圈
+                float dash = Mathf.Repeat(ang / (Mathf.PI * 2) * 48f, 1f) < .55f ? 1f : 0f;
+                a += Mathf.Clamp01(1 - Mathf.Abs(r - .7f) * 140f) * .3f * dash;                               // 虚线圈
+                float tick = Mathf.Repeat(ang / (Mathf.PI * 2) * 12f, 1f); tick = Mathf.Min(tick, 1 - tick);
+                if (r > .86f && r < .94f) a += Mathf.Clamp01(1 - tick * 90f) * .5f;                           // 12 道刻痕
+                a += Mathf.Pow(Mathf.Clamp01(1 - r / .9f), 2f) * .18f;                                         // 中间一团暖光
+                px[y * N + x] = new Color(1f, .74f, .38f, Mathf.Clamp01(a));
+            }
+            t.SetPixels(px); t.Apply();
+            var sr = Flat("AltarRing", MakeSprite(t), new Vector3(0, .02f, MyZ), new Vector2(5.4f, 5.4f));
+            sr.color = new Color(1, 1, 1, .5f);
+            var l = new GameObject("AltarLight").AddComponent<Light>();
+            l.transform.SetParent(transform, false); l.transform.localPosition = new Vector3(0, 2.2f, MyZ);
+            l.type = LightType.Point; l.color = new Color(1f, .72f, .42f); l.intensity = 4f; l.range = 5f; l.shadows = LightShadows.None;
+            l.gameObject.AddComponent<CandleFlicker>();
+        }
+
         // —— 场地小工具 ——
         /// 每一层换地板颜色（他的地盘、你的地盘）。
         public void SetTheme(Color foe, Color mine)
