@@ -62,12 +62,13 @@ namespace DiceCombat
             var cbtn = _chips.gameObject.AddComponent<Button>(); cbtn.transition = Selectable.Transition.None;
             cbtn.onClick.AddListener(() => onStatus?.Invoke());
             _chips.enabled = false; _chips.raycastTarget = false;   // 2026-12-21 精修：骰子/护符数量收进 ⚙
-            var gear = UIKit.MakeButton("Gear", top, "设置", null, Btn, Parch, () => onSettings?.Invoke()); UIKit.Anchor((RectTransform)gear.transform, .73f, .875f, .855f, .99f);
-            gear.GetComponentInChildren<Text>().fontSize = 30; gear.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleCenter;
-            Stretch0(gear.GetComponentInChildren<Text>().rectTransform);
-            var rules = UIKit.MakeButton("Rules", top, "?", null, Btn, Parch, () => onRules?.Invoke()); UIKit.Anchor((RectTransform)rules.transform, .87f, .875f, .97f, .99f);
-            rules.GetComponentInChildren<Text>().fontSize = 44; rules.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleCenter;
-            Stretch0(rules.GetComponentInChildren<Text>().rectTransform);
+            var gear = UIKit.MakeButton("Gear", top, "", null, Btn, Parch, () => onSettings?.Invoke());
+            RoundIcon(gear, .8f);
+            var gi = UIKit.Panel("G", gear.transform, new Color(.85f, .88f, .9f), false); gi.sprite = GearSp; gi.raycastTarget = false; UIKit.Stretch(gi.rectTransform, 16, 16, 16, 16);
+            var rules = UIKit.MakeButton("Rules", top, "?", null, Btn, Parch, () => onRules?.Invoke());
+            RoundIcon(rules, .91f);
+            var rlab = UIKit.Title(rules.GetComponentInChildren<Text>()); rlab.text = "?"; rlab.fontSize = 40; rlab.alignment = TextAnchor.MiddleCenter;
+            Stretch0(rlab.rectTransform);
             // 你：金框 + 你的骰（点一下看骰子和招式）
             var hero = UIKit.InkPanel("Hero", top, new Color(.13f, .16f, .19f, 1f)); UIKit.Anchor(hero.rectTransform, .03f, .32f, .3f, .86f);
             UIKit.Frame(hero.transform, new Color(1f, .82f, .45f), 10f, 1.1f);
@@ -93,17 +94,18 @@ namespace DiceCombat
             _eArmor = UIKit.Label("Armor", top, "", 24, new Color(.62f, .74f, .9f), TextAnchor.MiddleLeft); UIKit.Anchor(_eArmor.rectTransform, .5f, .0f, .6f, .03f);
             _trait = UIKit.Label("Trait", top, "", 22, Muted); UIKit.Anchor(_trait.rectTransform, .62f, .86f, .97f, .875f); _trait.enabled = false;
             // 意图泡泡（中间）
-            var intentCard = UIKit.Panel("IntentCard", top, Parch, false);
-            var parchSp = UIKit.Sliced("parch", new Vector4(20, 20, 20, 20)); if (parchSp) { intentCard.sprite = parchSp; intentCard.type = Image.Type.Sliced; intentCard.color = new Color(.9f, .93f, .96f); }
+            var intentCard = UIKit.Panel("IntentCard", top, new Color32(0x26, 0x1F, 0x1D, 0xFF), true);   // 2026-12-21：暗石底（照样本）
             var cardRt = intentCard.rectTransform; UIKit.Anchor(cardRt, .03f, .37f, .49f, .86f); _intentCard = intentCard;
-            intentCard.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .8f);
-            _intentHead = UIKit.Title(UIKit.Label("IntentHead", cardRt, "", 46, new Color(.48f, .1f, .08f), TextAnchor.MiddleCenter)); UIKit.Anchor(_intentHead.rectTransform, .05f, .55f, .95f, .95f);
-            _intent = UIKit.Label("Intent", cardRt, "", 26, new Color(.16f, .19f, .23f), TextAnchor.UpperCenter); UIKit.Anchor(_intent.rectTransform, .05f, .04f, .95f, .55f);
+            { var io = intentCard.gameObject.AddComponent<Outline>(); io.effectColor = new Color32(0x6A, 0x3E, 0x32, 0xFF); io.effectDistance = new Vector2(3, -3); }
+            { var ish = intentCard.gameObject.AddComponent<Shadow>(); ish.effectColor = new Color(0, 0, 0, .6f); ish.effectDistance = new Vector2(0, -8); }
+            { var ihi = UIKit.Panel("Hi", intentCard.transform, new Color(1, 1, 1, .06f), false); UIKit.Anchor(ihi.rectTransform, 0, 1, 1, 1); ihi.rectTransform.offsetMin = new Vector2(10, -3); ihi.rectTransform.offsetMax = new Vector2(-10, -1); }
+            _intentHead = UIKit.Title(UIKit.Label("IntentHead", cardRt, "", 46, new Color(1f, .42f, .31f), TextAnchor.MiddleCenter)); UIKit.Anchor(_intentHead.rectTransform, .05f, .55f, .95f, .95f);
+            _intent = UIKit.Label("Intent", cardRt, "", 26, new Color(.9f, .84f, .81f), TextAnchor.UpperCenter); UIKit.Anchor(_intent.rectTransform, .05f, .04f, .95f, .55f);
             _intent.lineSpacing = 1.1f;
-            _intentIcon = UIKit.Panel("IntentIcon", cardRt, new Color(.48f, .1f, .08f), false); _intentIcon.raycastTarget = false;
+            _intentIcon = UIKit.Panel("IntentIcon", cardRt, new Color(1f, .4f, .28f), false); _intentIcon.raycastTarget = false;
             { var irt = _intentIcon.rectTransform; irt.anchorMin = irt.anchorMax = new Vector2(.5f, .86f); irt.sizeDelta = new Vector2(58, 58); }
             _intentIcon.enabled = false;
-            _brkBg = UIKit.Panel("BrkBg", cardRt, new Color(.55f, .45f, .3f), false); UIKit.Anchor(_brkBg.rectTransform, .08f, .02f, .92f, .06f);
+            _brkBg = UIKit.Panel("BrkBg", cardRt, new Color(0, 0, 0, .6f), false); UIKit.Anchor(_brkBg.rectTransform, .08f, .02f, .92f, .06f);
             _brkFill = UIKit.Panel("BrkFill", _brkBg.transform, new Color(.66f, .2f, .16f), false); _brkFill.type = Image.Type.Filled; _brkFill.fillMethod = Image.FillMethod.Horizontal; _brkFill.sprite = null; UIKit.Stretch(_brkFill.rectTransform);
             _brkBg.gameObject.SetActive(false);
             _intent.verticalOverflow = VerticalWrapMode.Overflow;
@@ -120,10 +122,11 @@ namespace DiceCombat
             lbtn.onClick.AddListener(ShowLogSheet);
             _preview = UIKit.Label("Preview", bot, "", 36, Parch); UIKit.Anchor(_preview.rectTransform, .03f, .885f, .97f, .94f);
             _preview.horizontalOverflow = HorizontalWrapMode.Overflow; _preview.verticalOverflow = VerticalWrapMode.Truncate;
+            _preview.enabled = false;   // 2026-12-21：样本没有这一行
             _hint = UIKit.Label("Hint", bot, "", 30, new Color(.78f, .71f, .58f), TextAnchor.MiddleCenter); UIKit.Anchor(_hint.rectTransform, .03f, .845f, .97f, .885f); _hint.fontSize = 26;
             _hint.enabled = false;   // 2026-12-21 精修：提示跟战报合成一行
             _hint.horizontalOverflow = HorizontalWrapMode.Overflow; _hint.verticalOverflow = VerticalWrapMode.Overflow;
-            _cards = UIKit.Rect("Cards", bot); UIKit.Anchor(_cards, .02f, .165f, .98f, .88f);
+            _cards = UIKit.Rect("Cards", bot); UIKit.Anchor(_cards, .02f, .165f, .98f, .93f);
             _buttons = UIKit.Rect("Buttons", bot); UIKit.Anchor(_buttons, .03f, .015f, .97f, .155f);
             var hl = _buttons.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 18; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true; hl.childControlWidth = true; hl.childControlHeight = true;
             _core = UIKit.Label("Core", bot, "", L3, Muted, TextAnchor.MiddleLeft); UIKit.Anchor(_core.rectTransform, 0, 0, 0, 0); _core.enabled = false;
@@ -249,7 +252,7 @@ namespace DiceCombat
         public void SetBreak(float p, bool broken)
         {
             _brkBg.gameObject.SetActive(p >= 0);
-            if (p >= 0) { _brkFill.fillAmount = Mathf.Clamp01(p); _brkFill.color = broken ? new Color(.3f, .6f, .25f) : new Color(.66f, .2f, .16f); }
+            if (p >= 0) { _brkFill.fillAmount = Mathf.Clamp01(p); _brkFill.color = broken ? new Color(.45f, .8f, .35f) : new Color(1f, .62f, .3f); }
         }
         // 小标签（图标 + 字）：怪物在血条下面，你在你的血条下面
         RectTransform _foeTags, _myTags;
@@ -524,25 +527,53 @@ namespace DiceCombat
                 int r = i / 2, col = i % 2;
                 float top = 1 - tileH - r * h;
                 var rt = CardBase(c, new Vector2(col * .5f + .006f, top - h + .01f), new Vector2((col + 1) * .5f - .006f, top - .01f));
-                var t = UIKit.Title(UIKit.Label("T", rt, c.title, 34, Txt, TextAnchor.UpperLeft)); UIKit.Anchor(t.rectTransform, 0, .52f, 1, 1);
-                t.rectTransform.offsetMin = new Vector2(26, 0); t.rectTransform.offsetMax = new Vector2(-56, -8);
+                var t = UIKit.Title(UIKit.Label("T", rt, c.title, 34, Txt, TextAnchor.UpperLeft)); UIKit.Anchor(t.rectTransform, 0, .6f, 1, 1);
+                t.rectTransform.offsetMin = new Vector2(26, 0); t.rectTransform.offsetMax = new Vector2(-56, -10);
                 t.horizontalOverflow = HorizontalWrapMode.Overflow;
+                var d = UIKit.Label("D", rt, c.text ?? "", 24, Muted, TextAnchor.MiddleLeft);
+                UIKit.Anchor(d.rectTransform, 0, .38f, 1, .62f);
+                d.rectTransform.offsetMin = new Vector2(26, 0); d.rectTransform.offsetMax = new Vector2(-10, 0);
+                d.horizontalOverflow = HorizontalWrapMode.Wrap; d.verticalOverflow = VerticalWrapMode.Truncate;
+                d.resizeTextForBestFit = true; d.resizeTextMinSize = 18; d.resizeTextMaxSize = 24;
+                d.raycastTarget = false;
                 bool wide = c.slotLabels != null && c.slotLabels.Exists(x => x.Length > 1);
                 int cw = wide ? 100 : 62; float x0 = 26;
                 for (int k = 0; k < c.slots.Count; k++)
                 {
                     var (sy, face) = c.slots[k];
                     string empty = c.slotLabels != null && k < c.slotLabels.Count ? c.slotLabels[k] : Face.SymName(sy);
-                    Socket(rt, c.col, face, empty, Vector2.zero, Vector2.zero, new Vector2(x0 + k * (cw + 8), 10), new Vector2(cw, 56));
+                    Socket(rt, c.col, face, empty, Vector2.zero, Vector2.zero, new Vector2(x0 + k * (cw + 10), 12), new Vector2(cw, 54));
                 }
-                float slotW = x0 + c.slots.Count * (cw + 8) + 4;
-                var d = UIKit.Label("D", rt, c.text ?? "", 24, Muted, TextAnchor.MiddleLeft);
-                UIKit.Anchor(d.rectTransform, 0, 0, 1, .52f);
-                d.rectTransform.offsetMin = new Vector2(c.slots.Count == 0 ? 26 : slotW, 6); d.rectTransform.offsetMax = new Vector2(-10, 0);
-                d.horizontalOverflow = HorizontalWrapMode.Wrap; d.verticalOverflow = VerticalWrapMode.Truncate;
-                d.raycastTarget = false;
             }
         }
+        /// 顶栏的圆形石头按钮（照样本）
+        void RoundIcon(Button b, float x)
+        {
+            var rt = (RectTransform)b.transform; rt.anchorMin = rt.anchorMax = new Vector2(x, .932f); rt.sizeDelta = new Vector2(84, 84);
+            var img = b.GetComponent<Image>(); img.sprite = UIKit.Circle; img.type = Image.Type.Simple; img.color = new Color32(0x26, 0x2E, 0x36, 0xFF);
+            var o = b.gameObject.AddComponent<Outline>(); o.effectColor = new Color32(0x5A, 0x66, 0x72, 0xFF); o.effectDistance = new Vector2(2, -2);
+        }
+        /// 石头按钮：圆角暗石 + 细边 + 上缘高光 + 底下影子；主按钮是金色
+        static void StoneBtn(Button b, bool primary)
+        {
+            var img = b.GetComponent<Image>(); img.sprite = UIKit.Round; img.type = Image.Type.Sliced;
+            img.color = primary ? new Color32(0x8A, 0x63, 0x22, 0xFF) : new Color32(0x2E, 0x37, 0x41, 0xFF);
+            var o = b.gameObject.AddComponent<Outline>(); o.effectColor = primary ? new Color32(0xD8, 0xA8, 0x4A, 0xFF) : new Color32(0x4D, 0x59, 0x66, 0xFF); o.effectDistance = new Vector2(2, -2);
+            var sh = b.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, .7f); sh.effectDistance = new Vector2(0, -7);
+            var hi = UIKit.Panel("Hi", b.transform, new Color(1, 1, 1, primary ? .16f : .09f), false); hi.raycastTarget = false;
+            UIKit.Anchor(hi.rectTransform, 0, 1, 1, 1); hi.rectTransform.offsetMin = new Vector2(12, -4); hi.rectTransform.offsetMax = new Vector2(-12, -1);
+            hi.transform.SetAsFirstSibling();
+        }
+        static Sprite _gear;
+        static Sprite GearSp => _gear ??= MakeTex(96, (u, v) =>
+        {
+            float r = Mathf.Sqrt(u * u + v * v), ang = Mathf.Atan2(v, u);
+            float tooth = Mathf.Repeat(ang / (Mathf.PI * 2) * 8f, 1f); tooth = Mathf.Min(tooth, 1 - tooth);
+            float outer = tooth < .2f ? .92f : .7f;
+            float a = Mathf.Clamp01((outer - r) * 40f) * Mathf.Clamp01((r - .3f) * 40f);
+            return a;
+        });
+
         /// 一张卡的底：暗石 + 上缘高光 + 下缘厚度 + 左边发光色条 + 右上图标
         RectTransform CardBase(CardView c, Vector2 aMin, Vector2 aMax)
         {
@@ -755,7 +786,7 @@ namespace DiceCombat
             {
                 var btn = UIKit.MakeButton("Btn", _buttons, b.text, b.sub, b.primary ? new Color32(0x9A, 0x70, 0x2A, 0xFF) : Btn, Txt, b.act);
                 var lab = btn.GetComponentInChildren<Text>(); lab.fontSize = L2;
-                UIKit.Title(lab);
+                UIKit.Title(lab); StoneBtn(btn, b.primary);
                 lab.text = string.IsNullOrEmpty(b.sub) ? b.text : $"{b.text}\n<size=28><color=#{(b.primary ? "F3DCA8" : "AEB9C3")}>{b.sub}</color></size>";
                 _btnPool.Add(btn);
             }

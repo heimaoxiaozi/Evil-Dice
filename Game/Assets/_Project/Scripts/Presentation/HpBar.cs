@@ -16,11 +16,11 @@ namespace DiceCombat
 
         public static HpBar Build(RectTransform parent, float x0, float y0, float x1, float y1, Color fillCol, bool player, Font font)
         {
-            var frame = UIKit.Panel("HpBar", parent, new Color32(0x6E, 0x52, 0x34, 0xFF), false); UIKit.Anchor(frame.rectTransform, x0, y0, x1, y1);
+            var frame = UIKit.Panel("HpBar", parent, new Color32(0x5A, 0x64, 0x6E, 0xFF), false);   // 2026-12-21：细铁框（照样本） UIKit.Anchor(frame.rectTransform, x0, y0, x1, y1);
             var b = frame.gameObject.AddComponent<HpBar>();
             b._frame = frame; b._frameCol = frame.color; b._base = fillCol; b._player = player;
             // 内框：一圈暗色，再一圈细亮线，像铁框
-            var inner = UIKit.Panel("Inner", frame.transform, new Color32(0x2A, 0x1E, 0x14, 0xFF), false); UIKit.Stretch(inner.rectTransform, 4, 4, 4, 4);
+            var inner = UIKit.Panel("Inner", frame.transform, new Color32(0x0A, 0x0C, 0x0E, 0xFF), false); UIKit.Stretch(inner.rectTransform, 3, 3, 3, 3);
             var slot = UIKit.Panel("Slot", inner.transform, new Color(.06f, .04f, .035f), false); UIKit.Stretch(slot.rectTransform, 3, 3, 3, 3);
             Image Fill(string n, Color c)
             {
@@ -40,7 +40,7 @@ namespace DiceCombat
             b._armor.gameObject.SetActive(false);
             // 两端的骷髅扣件
             var sk = DieView.Icon(FaceKind.Skull);
-            foreach (var x in new[] { 0f, 1f })
+            foreach (var x in new float[0])   // 两端骷髅拿掉（2026-12-21，照样本）
             {
                 var cap = UIKit.Panel("Cap", frame.transform, player ? new Color(1f, .82f, .45f) : Color.white, false);
                 cap.sprite = sk; cap.preserveAspect = true; cap.raycastTarget = false;

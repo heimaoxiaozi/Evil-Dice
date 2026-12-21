@@ -83,7 +83,7 @@ namespace DiceCombat
             }
             t.SetPixels(px); t.Apply();
             var sr = Flat("AltarRing", MakeSprite(t), new Vector3(0, .02f, MyZ), new Vector2(5.4f, 5.4f));
-            sr.color = new Color(1, 1, 1, .5f);
+            sr.color = new Color(1, 1, 1, .2f);
             var l = new GameObject("AltarLight").AddComponent<Light>();
             l.transform.SetParent(transform, false); l.transform.localPosition = new Vector3(0, 2.2f, MyZ);
             l.type = LightType.Point; l.color = new Color(1f, .72f, .42f); l.intensity = 4f; l.range = 5f; l.shadows = LightShadows.None;

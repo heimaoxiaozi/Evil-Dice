@@ -37,7 +37,7 @@ namespace DiceCombat
             ui.onRules = () => Help(false);
             ui.onPortrait = ShowFoe;
             ui.onSettings = ShowSettings;
-            tray.SetTheme(new Color(.13f, .12f, .115f), new Color(.15f, .135f, .12f));   // 黑石祭坛（偏暖）
+            tray.SetTheme(new Color(.085f, .08f, .075f), new Color(.1f, .09f, .08f));   // 黑石祭坛（偏暖）
             tray.Altar();
             string url = Application.absoluteURL ?? "";
             if (url.Contains("test=fight")) { NewRun("judge"); return; }
@@ -523,7 +523,7 @@ namespace DiceCombat
             var subs = new List<string>();
             foreach (var m in it) if (!string.IsNullOrEmpty(m.sub)) subs.Add(m.sub);
             var brk = it[0].brk;
-            if (brk > 0) subs.Add(g.broken ? "<color=#3a7a2a><b>已打断！</b></color>" : $"<color=#8a2a1a><b>打断 {brk}</b></color>：已打 {g.dmgTurn}/{brk}");
+            if (brk > 0) subs.Add(g.broken ? "<color=#8fd07a><b>已打断！</b></color>" : $"<color=#ffb38a><b>打断 {brk}</b></color>：已打 {g.dmgTurn}/{brk}");
             ui.SetBreak(brk > 0 ? (float)g.dmgTurn / brk : -1f, g.broken);
             ui.SetIntent(g.broken && brk > 0 ? "<color=#888888>" + head + "</color>" : head, string.Join("\n", subs));
             ui.SetNext("下回合：" + string.Join(" + ", e.nxt.Select(m => m.txt)) + (e.rage >= e.rageMax ? "　<color=#ff8a6a>怒气满了！</color>" : ""));
