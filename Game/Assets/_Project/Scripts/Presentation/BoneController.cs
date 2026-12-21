@@ -74,20 +74,20 @@ namespace DiceCombat
         // ================= 说明、选大招 =================
         void Help(bool first)
         {
-            ui.Modal("怎么玩", "<b>怪物不掷骰</b>：它这回合要做什么，上面一直亮着，还会预告下回合。\n\n" +
-                "<b>你掷骰</b>：开局 4 颗——<color=#e8605a>攻</color>、<color=#e8605a>攻</color>、<color=#6fa2e0>防</color>、<color=#b48ae8>魔</color>。以后会拿到重骰（3 4 5 5 6 6）、轻骰（1 1 2 2 3 4），还能刻符文面（暴击、毒、盾、万能）。\n\n" +
-                "<b>放进卡片</b>：点骰子，再点卡片，放满马上生效。<b>每张卡一回合只能放一次</b>（基本卡也是）。格子上写着条件，例如「攻≥5」。\n\n" +
-                "<color=#e8605a>攻</color>伤害高但会被护甲挡；<color=#6fa2e0>防</color>挡伤害、反弹、陷阱；<color=#b48ae8>魔</color>是魔法伤害（穿甲），还能改骰子、上毒。\n\n" +
-                "<b>魂火</b>：挨打、一张卡打出 10 以上、打断、回合结束时没用的骰子（每颗 +1）。满 5 点放大招，一场一次。重掷第 1 次免费，之后每次花 1 魂火。\n\n" +
-                "<b>破势</b>：意图写「破势 7」，这回合打它 7 以上就打断。<b>骨锁</b>：放两颗骰子，合计正好那个数字就打开。<b>留骰格</b>：一颗骰子带到下回合。\n\n" +
-                "怪物的招式会随机、会看你的状态出招；你每张卡打到它，怒气 +1，满了放大招（提前一回合预告）。\n\n<size=22><color=#8d7b63>图标：game-icons.net（Lorc、Delapouite、Skoll、sbed、Carl Olsen、Willdabeast，CC BY 3.0）。怪物像素图：Dungeon Crawl Stone Soup（CC0）。</color></size>",
+            ui.Modal("怎么玩", "<b>怪物不掷骰</b>：它这回合要做什么，上面一直写着，还会写下回合。\n\n" +
+                "<b>你掷骰</b>：开局 4 颗——<color=#e8605a>攻</color>、<color=#e8605a>攻</color>、<color=#6fa2e0>防</color>、<color=#b48ae8>魔</color>。以后会拿到重骰（3 4 5 5 6 6）、轻骰（1 1 2 2 3 4），还能给骰子加符文（暴击、毒、盾、万能）。\n\n" +
+                "<b>放进卡片</b>：点骰子，再点卡片，放满马上生效。<b>每张卡一回合只能用一次</b>。格子上写着条件，例如「攻 5 以上」。\n\n" +
+                "<color=#e8605a>攻</color>伤害高，但会被护甲挡；<color=#6fa2e0>防</color>加盾、打回去、放陷阱；<color=#b48ae8>魔</color>无视护甲，还能改骰子、放毒。\n\n" +
+                "<b>能量</b>：挨打、一张卡打出 10 以上、打断、回合结束没用的骰子（每颗 +1）。满 5 格放大招，一场一次。重掷第 1 次免费，之后每次花 1 能量。\n\n" +
+                "<b>打断 7</b>：这回合打它 7 以上，它这招就取消。<b>数字锁</b>：两颗骰子加起来正好是那个数字，就打开。<b>保留</b>：留一颗骰子到下回合。\n\n" +
+                "怪物会看你的情况出招。你每张卡打到它，它怒气 +1，满了会放大招（前一回合会先写出来）。\n\n<size=22><color=#8d7b63>图标：game-icons.net（Lorc、Delapouite、Skoll、sbed、Carl Olsen、Willdabeast，CC BY 3.0）。怪物像素图：Dungeon Crawl Stone Soup（CC0）。</color></size>",
                 (first ? "开始" : "知道了", null, () => { ui.CloseModal(); if (first) PickUlt(); }));
             ui.SetDismissable(!first);
         }
         void PickUlt()
         {
             var opts = BoneData.Ults.Select(kv => (kv.Value.name, kv.Value.desc, (System.Action)(() => { ui.CloseModal(); sfx?.Click(); NewRun(kv.Key); }))).ToArray();
-            ui.Modal("选一个大招", "魂火满 5 点可以放，一场一次，每场魂火从 0 开始。", opts);
+            ui.Modal("选一个大招", "能量满 5 格可以放，一场一次，每场能量从 0 开始。", opts);
         }
         void NewRun(string ult)
         {
@@ -109,7 +109,7 @@ namespace DiceCombat
             RefreshAll();
             ui.SetButtons();
             var f = g.Def; var e = g.foe;
-            string af = e.affix != null ? $"\n\n词缀「{BoneData.Affixes[e.affix].name}」：{BoneData.Affixes[e.affix].desc}" : "";
+            string af = e.affix != null ? $"\n\n特性「{BoneData.Affixes[e.affix].name}」：{BoneData.Affixes[e.affix].desc}" : "";
             ui.Modal($"第 {g.stage + 1} 场 · {f.name}", $"{f.intro}{af}\n\n{f.name}：{f.hp} 血", ("开打", null, () => { ui.CloseModal(); sfx?.Enemy(f.sound, "roar"); StartCoroutine(Turn()); }));
         }
 
@@ -192,7 +192,7 @@ namespace DiceCombat
             if (_busy || ui.ModalOpen) return;
             var id = _views.FirstOrDefault(kv => kv.Value == v).Key;
             var d = g.Die(id); if (d == null || d.used) return;
-            if (d.locked) { ui.SetHint("这颗被骨锁锁住了，这回合用不了。"); SealFx.Rattle(v); return; }
+            if (d.locked) { ui.SetHint("这颗被锁住了，这回合用不了。"); SealFx.Rattle(v); return; }
             sfx?.Click();
             if (!_sel.Remove(id)) _sel.Add(id);
             ui.SetHint(_sel.Count > 0 ? (string.IsNullOrEmpty(d.rune) ? "" : $"「{d.rune}」{BoneData.Runes[d.rune]}。") + "点一张卡放进去，或按「重掷」。" : "");
@@ -204,8 +204,8 @@ namespace DiceCombat
             if (_busy || ui.ModalOpen || g == null) { if (!string.IsNullOrEmpty(id) && g != null) ShowCard(id); return; }
             if (id == BoneGame.StashId)
             {
-                if (g.stash != null) { ui.SetHint("留骰格已经有一颗了。"); return; }
-                if (_sel.Count != 1) { ui.SetHint("选一颗骰子，再点留骰格：它会带到下回合。"); return; }
+                if (g.stash != null) { ui.SetHint("保留格已经有一颗了。"); return; }
+                if (_sel.Count != 1) { ui.SetHint("选一颗骰子，再点保留：它会留到下回合。"); return; }
                 var d = g.Die(_sel[0]);
                 if (g.PutStash(d)) { _sel.Clear(); ui.SetHint($"留下 {d.Text}，下回合还在。"); sfx?.Play("padlock", .4f); }
                 SyncDice(); RefreshAll(); return;
@@ -275,7 +275,7 @@ namespace DiceCombat
             }
             if (g.foe.hp > 0 && g.AutoWantsUlt(false)) { int b0 = g.foe.hp; g.Ultimate(); sfx?.Bell(); ui.SetLog(g.log); if (g.foe.hp < b0) ui.PortraitHit(true); SyncDice(); if (g.foe.hp <= 0) StartCoroutine(Killed(false)); }
             if (g.foe.hp > 0) { _busy = false; RefreshAll(); }
-            if (!full && plan.Count == 0) ui.SetHint("这回合没有好的放法，骰子留着烧成魂火吧。");
+            if (!full && plan.Count == 0) ui.SetHint("这回合没有好的放法，没用的骰子会变成能量。");
         }
         void ToggleFullAuto()
         {
@@ -292,7 +292,7 @@ namespace DiceCombat
         {
             if (!_fullAuto || g == null || g.foe == null || g.foe.hp <= 0) yield break;
             if (g.hp < g.maxHp * .3f) { StopFullAuto("你的血少于 30%，换你来。"); yield break; }
-            if (g.Intents.Any(m => m.id == "ult")) { StopFullAuto("他要放大招了，这回合你来决定。"); yield break; }
+            if (g.Intents.Any(m => m.id == "ult")) { StopFullAuto("它要放大招了，这回合你来决定。"); yield break; }
             yield return new WaitForSeconds(.8f);   // 掷完骰先停一下，看清点数
             yield return AutoCo(true);
             if (!_fullAuto || g.foe.hp <= 0 || _busy) yield break;
@@ -308,10 +308,10 @@ namespace DiceCombat
         {
             if (ui.ModalOpen) return;
             ui.nextSheet = true;
-            if (id == BoneGame.StashId) { ui.Modal("留骰格", "选一颗骰子再点这里，它会留到下回合（不用重掷）。\n小心：食尸鬼会吃掉你留的骰子。", ("知道了", null, () => ui.CloseModal())); ui.SetDismissable(true); return; }
+            if (id == BoneGame.StashId) { ui.Modal("保留", "选一颗骰子再点这里，它会留到下回合。\n小心：食尸鬼会吃掉你留的骰子。", ("知道了", null, () => ui.CloseModal())); ui.SetDismissable(true); return; }
             var c = g?.Card(id) ?? BoneData.Cards.GetValueOrDefault(id);
             if (c == null) return;
-            string school = c.school != null ? "流派：" + BoneData.School[c.school] : id == BoneGame.LockId ? "骨锁：不算卡片次数" : "基本卡";
+            string school = c.school != null ? "流派：" + BoneData.School[c.school] : id == BoneGame.LockId ? "数字锁：不算卡片次数" : "基本卡";
             ui.Modal(c.name, $"{c.desc}\n\n格子：{string.Join("、", c.slots.Select(s => s.Label))}\n{school}。每张卡一回合放一次。", ("知道了", null, () => ui.CloseModal()));
             ui.SetDismissable(true);
         }
@@ -320,7 +320,7 @@ namespace DiceCombat
         {
             if (_busy) return;
             if (_sel.Count == 0) { ui.SetHint("先点选要重掷的骰子。"); return; }
-            if (!g.PayReroll()) { ui.SetHint("没有魂火了，不能再重掷。"); return; }
+            if (!g.PayReroll()) { ui.SetHint("能量不够，不能再重掷。"); return; }
             StartCoroutine(RerollCo(_sel.ToList()));
         }
         IEnumerator RerollCo(List<int> ids)
@@ -487,10 +487,10 @@ namespace DiceCombat
             var e = g.foe; var f = e.def;
             var tags = new List<string>();
             if (e.minion > 0) tags.Add($"<color=#cccccc>骷髅 {e.minion}</color>");
-            if (e.poison > 0) tags.Add($"<color=#9ed06a>中毒 {e.poison}{(e.plague ? "·瘟疫" : "")}</color>");
+            if (e.poison > 0) tags.Add($"<color=#9ed06a>中毒 {e.poison}{(e.plague ? "·不退" : "")}</color>");
             if (e.frozen) tags.Add("<color=#9cd4ff>冰冻</color>");
             if (e.affix != null) tags.Add($"<color=#ffb070>{BoneData.Affixes[e.affix].name}</color>");
-            if (e.phase2) tags.Add("<color=#ff8a6a>狂怒</color>");
+            if (e.phase2) tags.Add("<color=#ff8a6a>生气</color>");
             tags.Add($"<color=#ff9a7a>怒 {new string('▮', e.rage)}{new string('▯', e.rageMax - e.rage)}</color>");
             string floor = $"{g.stage + 1}/{BoneData.Foes.Count}" + (f.elite ? " 精英" : f.boss ? " Boss" : "") + $" · 回合 {g.turn}";
             var tint = f.boss ? new Color(.6f, .45f, .2f) : f.elite ? new Color(.3f, .5f, .35f) : new Color(.45f, .4f, .3f);
@@ -514,14 +514,14 @@ namespace DiceCombat
             var subs = new List<string>();
             foreach (var m in it) if (!string.IsNullOrEmpty(m.sub)) subs.Add(m.sub);
             var brk = it[0].brk;
-            if (brk > 0) subs.Add(g.broken ? "<color=#3a7a2a><b>已打断！</b></color>" : $"<color=#8a2a1a><b>破势 {brk}</b></color>：已打 {g.dmgTurn}/{brk}");
+            if (brk > 0) subs.Add(g.broken ? "<color=#3a7a2a><b>已打断！</b></color>" : $"<color=#8a2a1a><b>打断 {brk}</b></color>：已打 {g.dmgTurn}/{brk}");
             ui.SetBreak(brk > 0 ? (float)g.dmgTurn / brk : -1f, g.broken);
             ui.SetIntent(g.broken && brk > 0 ? "<color=#888888>" + head + "</color>" : head, string.Join("\n", subs));
             ui.SetNext("下回合：" + string.Join(" + ", e.nxt.Select(m => m.txt)) + (e.rage >= e.rageMax ? "　<color=#ff8a6a>怒气满了！</color>" : ""));
             // 你
             string soul = new string('●', g.soul) + new string('○', 5 - g.soul);
             ui.SetPlayerBar(Mathf.Max(0, g.hp), g.maxHp, $"<color=#ffd36a>　{soul}</color>");
-            ui.SetHero($"<b>你</b>\n<size=30><color=#ffc070>{soul}</color></size>\n<size=20>魂火 {g.soul}/5 · 点我看骰子</size>");
+            ui.SetHero($"<b>你</b>\n<size=30><color=#ffc070>{soul}</color></size>\n<size=20>能量 {g.soul}/5 · 点我看骰子</size>");
             var pt = new List<(string, string, Color)>();
             if (g.shield > 0) pt.Add(("def", g.shield.ToString(), new Color(.56f, .72f, .93f)));
             if (g.trap > 0) pt.Add(("trap", g.trap.ToString(), new Color(.9f, .8f, .6f)));
@@ -538,7 +538,7 @@ namespace DiceCombat
             if (g.pPoison > 0) mt.Add($"<color=#9ed06a>中毒 {g.pPoison}</color>");
             if (g.curse > 0) mt.Add($"<color=#c79cff>诅咒 {g.curse}</color>");
             if (g.lockNext > 0) mt.Add("<color=#aaaaaa>下回合锁骰</color>");
-            if (g.ultOn) mt.Add("<color=#ffb050>审判 ×2</color>");
+            if (g.ultOn) mt.Add("<color=#ffb050>双倍 ×2</color>");
             foreach (var c in g.charms) mt.Add($"<color=#e0b45c>{BoneData.Charms[c].name}</color>");
             // 护符写在「你」的资料里（点「你」看）
             RefreshCards();
@@ -551,7 +551,7 @@ namespace DiceCombat
                 if (g.dmgTurn > 0) pv.Add($"<color=#ff8a7a>伤害 {g.dmgTurn}</color>");
                 if (g.shield > 0) pv.Add($"<color=#8fb8ec>盾 {g.shield}</color>");
                 int inc = g.Intents.Where(m => m.k == "atk").Sum(m => m.Total);
-                if (inc > 0) pv.Add($"他要打 {inc}");
+                if (inc > 0) pv.Add($"它要打 {inc}");
                 if (brk > 0 && !g.broken) pv.Add($"打断还差 {brk - g.dmgTurn}");
                 ui.SetPreview((pv.Count > 0 ? "这回合：" + string.Join(" · ", pv) : "这回合还没出手") + (left == 0 ? "　<size=28>骰子用完了</size>" : ""));
             }
@@ -561,8 +561,8 @@ namespace DiceCombat
                 var u = BoneData.Ults[g.ult];
                 ui.SetButtons(("自动", "帮你放", false, AutoOnce),
                               ("重掷", g.RerollCostText, false, Reroll),
-                              (u.name, g.ultFight ? "这场用过了" : $"魂火 {g.soul}/5", false, Ult),
-                              ("结束回合", left > 0 ? $"魂火 +{left}" : "他出手", true, EndTurn));
+                              (u.name, g.ultFight ? "这场用过了" : $"能量 {g.soul}/5", false, Ult),
+                              ("结束回合", left > 0 ? $"能量 +{left}" : "换它出手", true, EndTurn));
                 ui.GlowButton(g.CanUlt ? 2 : -1);
             }
         }
@@ -594,7 +594,7 @@ namespace DiceCombat
                 else if (c.school != null) cv.title = $"{c.name}<size=18>  {BoneData.School[c.school]}</size>";
                 list.Add(cv);
             }
-            var st = new CombatUI.CardView { id = BoneGame.StashId, title = "留骰格", col = new Color32(0x93, 0xA1, 0xAD, 0xFF), lit = !_busy && g.stash == null && (sel.Count == 0 || sel.Count == 1), slotLabels = new List<string> { "任" }, icon = "stash" };
+            var st = new CombatUI.CardView { id = BoneGame.StashId, title = "保留", col = new Color32(0x93, 0xA1, 0xAD, 0xFF), lit = !_busy && g.stash == null && (sel.Count == 0 || sel.Count == 1), slotLabels = new List<string> { "任" }, icon = "stash" };
             st.slots.Add((DiceCombat.Sym.None, g.stash != null ? g.stash.val.ToString() : null));
             st.text = g.stash != null ? $"留着 {g.stash.Text}，下回合还在" : "放一颗，带到下回合";
             st.on = g.stash == null && sel.Count == 1;
@@ -611,7 +611,7 @@ namespace DiceCombat
             string cards = string.Join("\n", g.cards.Select(c => $"·\u00A0{BoneData.Cards[c].name}：{BoneData.Cards[c].desc}"));
             string charms = g.charms.Count == 0 ? "还没有（精英会掉）" : string.Join("\n", g.charms.Select(c => $"·\u00A0{BoneData.Charms[c].name}：{BoneData.Charms[c].desc}"));
             var u = BoneData.Ults[g.ult];
-            ui.Modal("你的骰子和招式", $"<b>骰子</b>\n{bag}\n\n<b>招式卡</b>（最多 5 张）\n{cards}\n\n<b>护符</b>\n{charms}\n\n<b>大招</b>：{u.name}——{u.desc}", ("知道了", null, () => ui.CloseModal()));
+            ui.Modal("你的骰子和卡片", $"<b>骰子</b>\n{bag}\n\n<b>卡片</b>（最多 5 张）\n{cards}\n\n<b>护符</b>\n{charms}\n\n<b>大招</b>：{u.name}——{u.desc}", ("知道了", null, () => ui.CloseModal()));
             ui.SetDismissable(true);
         }
         void ShowFoe()
@@ -620,9 +620,9 @@ namespace DiceCombat
             ui.nextSheet = true;
             var e = g.foe; var f = e.def;
             string moves = string.Join("\n", f.moves.Select(m => $"·\u00A0{m.txt}" + (m.sub != null ? $"（{m.sub}）" : "")));
-            string lk = e.lockNow != null ? $"\n\n<b>骨锁 {e.lockNow.n}</b>：{e.lockNow.txt}" : "";
-            string af = e.affix != null ? $"\n\n<b>词缀 {BoneData.Affixes[e.affix].name}</b>：{BoneData.Affixes[e.affix].desc}" : "";
-            ui.Modal(f.name, $"{f.intro}\n\n<b>招式</b>\n{moves}\n·\u00A0拼命：{f.desperate?.txt}\n·\u00A0怒气大招：{f.ult.txt}{lk}{af}", ("知道了", null, () => ui.CloseModal()));
+            string lk = e.lockNow != null ? $"\n\n<b>数字锁 {e.lockNow.n}</b>：{e.lockNow.txt}" : "";
+            string af = e.affix != null ? $"\n\n<b>特性 {BoneData.Affixes[e.affix].name}</b>：{BoneData.Affixes[e.affix].desc}" : "";
+            ui.Modal(f.name, $"{f.intro}\n\n<b>招式</b>\n{moves}\n·\u00A0血少时：{f.desperate?.txt}\n·\u00A0怒气满时：{f.ult.txt}{lk}{af}", ("知道了", null, () => ui.CloseModal()));
             ui.SetDismissable(true);
         }
     }

@@ -32,7 +32,7 @@ namespace DiceCombat.Bone
     {
         public char t; public int min, max;
         public Slot(char t, int min = 0, int max = 0) { this.t = t; this.min = min; this.max = max; }
-        public string Label => BoneData.SlotName(t) + (min > 0 ? "≥" + min : "") + (max > 0 ? "≤" + max : "");
+        public string Label => BoneData.SlotName(t) + (min > 0 && max > 0 ? $" {min}~{max}" : min > 0 ? $" {min}+" : max > 0 ? $" 1~{max}" : "");
     }
 
     public class CardDef
@@ -77,13 +77,13 @@ namespace DiceCombat.Bone
     {
         public static string TName(BType t) => t == BType.Atk ? "攻" : t == BType.Def ? "防" : "魔";
         public static string KName(BKind k) => k == BKind.Heavy ? "·重" : k == BKind.Light ? "·轻" : "";
-        public static string SlotName(char c) => c == 'a' ? "攻" : c == 'd' ? "防" : c == 'm' ? "魔" : "任";
+        public static string SlotName(char c) => c == 'a' ? "攻" : c == 'd' ? "防" : c == 'm' ? "魔" : "任意";
         public static int[] Faces(BKind k) => k == BKind.Heavy ? new[] { 3, 4, 5, 5, 6, 6 } : k == BKind.Light ? new[] { 1, 1, 2, 2, 3, 4 } : new[] { 1, 2, 3, 4, 5, 6 };
         public static readonly Dictionary<string, string> Runes = new Dictionary<string, string>
         {
-            ["暴"] = "暴击：这颗放进的卡效果 ×2", ["毒"] = "毒：用掉时他中毒 2", ["盾"] = "盾：用掉时盾 +3", ["万"] = "万能：可以放进任何符号的格子",
+            ["暴"] = "暴击：这颗放进的卡效果 ×2", ["毒"] = "毒：用掉时敌人中毒 2", ["盾"] = "盾：用掉时盾 +3", ["万"] = "万能：放进任何格子都行",
         };
-        public static readonly Dictionary<string, string> School = new Dictionary<string, string> { ["heavy"] = "重击", ["poison"] = "毒", ["counter"] = "反击", ["magic"] = "魔法改骰" };
+        public static readonly Dictionary<string, string> School = new Dictionary<string, string> { ["heavy"] = "重击", ["poison"] = "毒", ["counter"] = "反击", ["magic"] = "改骰子" };
 
         static Slot S(char t, int min = 0, int max = 0) => new Slot(t, min, max);
         public static readonly Dictionary<string, CardDef> Cards = new Dictionary<string, CardDef>();
@@ -97,38 +97,38 @@ namespace DiceCombat.Bone
         {
             C("slash", "斩击", null, 'a', "伤害 = 点数", new[] { S('a') }, (g, v, d) => g.Hit(v[0]), basic: true);
             C("block", "格挡", null, 'd', "盾 = 点数", new[] { S('d') }, (g, v, d) => g.Shield(v[0]), basic: true);
-            C("bolt", "魔弹", null, 'm', "魔法伤害 = 点数，无视护甲", new[] { S('m') }, (g, v, d) => g.Hit(v[0], true), basic: true);
+            C("bolt", "魔弹", null, 'm', "伤害 = 点数，无视护甲", new[] { S('m') }, (g, v, d) => g.Hit(v[0], true), basic: true);
             // 重击
-            C("cleave", "重劈", "heavy", 'a', "攻 ≥ 5：伤害 ×2", new[] { S('a', 5) }, (g, v, d) => g.Hit(v[0] * 2));
-            C("thunder", "雷霆", "heavy", 'a', "两颗攻都 ≥ 5：伤害 20", new[] { S('a', 5), S('a', 5) }, (g, v, d) => g.Hit(20));
-            C("execute", "处决", "heavy", 'a', "他血低于 30%：点数 ×3；否则 = 点数", new[] { S('a') }, (g, v, d) => g.Hit(g.foe.hp < g.foe.max * .3 ? v[0] * 3 : v[0]));
-            C("twin", "连刺", "heavy", 'a', "两颗攻点数一样：各 ×2", new[] { S('a'), S('a') }, (g, v, d) => { g.Hit(v[0] * 2); g.Hit(v[1] * 2); }, (g, v, d) => v[0] == v[1] ? null : "两颗点数要一样");
-            C("sacri", "献祭之刃", "heavy", 'a', "两颗攻合计 ≥ 10：伤害 = 合计 × 1.5", new[] { S('a'), S('a') }, (g, v, d) => g.Hit((int)Math.Round((v[0] + v[1]) * 1.5)), (g, v, d) => v[0] + v[1] >= 10 ? null : "合计要 10 以上");
+            C("cleave", "重击", "heavy", 'a', "攻 5 以上：伤害 ×2", new[] { S('a', 5) }, (g, v, d) => g.Hit(v[0] * 2));
+            C("thunder", "雷霆", "heavy", 'a', "两颗攻都 5 以上：伤害 20", new[] { S('a', 5), S('a', 5) }, (g, v, d) => g.Hit(20));
+            C("execute", "处决", "heavy", 'a', "敌人血少于 30%：伤害 ×3", new[] { S('a') }, (g, v, d) => g.Hit(g.foe.hp < g.foe.max * .3 ? v[0] * 3 : v[0]));
+            C("twin", "连刺", "heavy", 'a', "两颗攻一样：各打 ×2", new[] { S('a'), S('a') }, (g, v, d) => { g.Hit(v[0] * 2); g.Hit(v[1] * 2); }, (g, v, d) => v[0] == v[1] ? null : "两颗要一样");
+            C("sacri", "双刀", "heavy", 'a', "两颗攻加起来 10 以上：伤害 ×1.5", new[] { S('a'), S('a') }, (g, v, d) => g.Hit((int)Math.Round((v[0] + v[1]) * 1.5)), (g, v, d) => v[0] + v[1] >= 10 ? null : "合计要 10 以上");
             // 毒
-            C("venom", "毒刃", "poison", 'a', "攻 ≤ 2：中毒 3（点数 2 就 4）", new[] { S('a', 0, 2) }, (g, v, d) => g.PoisonFoe(2 + v[0]));
-            C("corrode", "腐蚀", "poison", 'm', "魔：他的中毒层数翻倍", new[] { S('m') }, (g, v, d) => g.PoisonFoe(g.foe.poison, true));
-            C("plague", "瘟疫", "poison", 'm', "魔 ≤ 3：这一场他的中毒不再每回合减少", new[] { S('m', 0, 3) }, (g, v, d) => { g.foe.plague = true; g.Log("瘟疫：毒不会退了"); });
+            C("venom", "毒刀", "poison", 'a', "攻 1 或 2：敌人中毒 = 点数 +2", new[] { S('a', 0, 2) }, (g, v, d) => g.PoisonFoe(2 + v[0]));
+            C("corrode", "毒加倍", "poison", 'm', "敌人的毒 ×2", new[] { S('m') }, (g, v, d) => g.PoisonFoe(g.foe.poison, true));
+            C("plague", "毒不退", "poison", 'm', "魔 3 以下：这一场毒不会每回合减少", new[] { S('m', 0, 3) }, (g, v, d) => { g.foe.plague = true; g.Log("毒不会退了"); });
             // 反击 / 陷阱
-            C("riposte", "盾反", "counter", 'd', "盾 = 点数，这回合被打时反弹挡住的一半", new[] { S('d') }, (g, v, d) => { g.Shield(v[0]); g.reflect = Math.Max(g.reflect, .5f); });
-            C("trap", "尖刺陷阱", "counter", 'd', "他下次攻击时，自己受到 点数×2", new[] { S('d') }, (g, v, d) => { int n = v[0] * 2 * g.Mult; g.trap += n; g.Log($"陷阱埋好了（{n}）"); });
-            C("thorn", "荆棘墙", "counter", 'd', "两颗防：盾 = 合计，被打时反弹挡住的 1.5 倍", new[] { S('d'), S('d') }, (g, v, d) => { g.Shield(v[0] + v[1]); g.reflect = 1.5f; });
-            C("bonewall", "骨墙", "counter", 'd', "两颗防合计 ≥ 9：盾 = 合计，这一场以后每回合开场多 3 盾", new[] { S('d'), S('d') }, (g, v, d) => { g.Shield(v[0] + v[1]); g.boneWall += 3; g.Log($"骨墙：以后每回合开场盾 +{g.boneWall}"); }, (g, v, d) => v[0] + v[1] >= 9 ? null : "合计要 9 以上");
-            C("guard", "铁壁", "counter", 'd', "两颗防：盾 = 合计 +3，一半留到下回合", new[] { S('d'), S('d') }, (g, v, d) => { int s = (v[0] + v[1] + 3) * g.Mult; g.shield += s; g.carry += s / 2; g.Float($"盾 +{s}", FloatKind.Shield); });
+            C("riposte", "反击盾", "counter", 'd', "加盾。被打时，挡下的一半打回去", new[] { S('d') }, (g, v, d) => { g.Shield(v[0]); g.reflect = Math.Max(g.reflect, .5f); });
+            C("trap", "陷阱", "counter", 'd', "敌人下次攻击时，受到 点数 ×2", new[] { S('d') }, (g, v, d) => { int n = v[0] * 2 * g.Mult; g.trap += n; g.Log($"陷阱埋好了（{n}）"); });
+            C("thorn", "尖刺盾", "counter", 'd', "两颗防：加盾。被打时，挡下的 1.5 倍打回去", new[] { S('d'), S('d') }, (g, v, d) => { g.Shield(v[0] + v[1]); g.reflect = 1.5f; });
+            C("bonewall", "厚盾", "counter", 'd', "两颗防加起来 9 以上：加盾，这场以后每回合多 3 盾", new[] { S('d'), S('d') }, (g, v, d) => { g.Shield(v[0] + v[1]); g.boneWall += 3; g.Log($"骨墙：以后每回合开场盾 +{g.boneWall}"); }, (g, v, d) => v[0] + v[1] >= 9 ? null : "合计要 9 以上");
+            C("guard", "双盾", "counter", 'd', "两颗防：盾 = 加起来 +3，一半留到下回合", new[] { S('d'), S('d') }, (g, v, d) => { int s = (v[0] + v[1] + 3) * g.Mult; g.shield += s; g.carry += s / 2; g.Float($"盾 +{s}", FloatKind.Shield); });
             // 魔法改骰
-            C("fate", "改命", "magic", 'm', "魔 + 任一颗：把那颗翻到背面（2→5），退回给你", new[] { S('m'), S('*') }, (g, v, d) => { var x = d[1]; g.SetVal(x, 7 - x.val + g.Crystal); x.used = false; g.Log($"改命：变成 {x.val}"); });
-            C("split", "劈骰", "magic", '*', "一颗 ≥ 2：拆成两颗（5→3+2）", new[] { S('*', 2) }, (g, v, d) => { var x = d[0]; int a = (x.val + 1) / 2 + g.Crystal, b = x.val / 2; g.NewDie(x.type, a); g.NewDie(x.type, b); g.Log($"劈开：{a} + {b}"); });
-            C("hone", "磨刀石", "magic", '*', "一颗 ≤ 4：+2 后退回来", new[] { S('*', 0, 4) }, (g, v, d) => { g.SetVal(d[0], d[0].val + 2 + g.Crystal); d[0].used = false; g.Log($"磨利：{d[0].val}"); });
-            C("copy", "复制", "magic", 'm', "魔 ≥ 3 + 任一颗：那颗退回，再多一颗一样的", new[] { S('m', 3), S('*') }, (g, v, d) => { var x = d[1]; x.used = false; var c = g.NewDie(x.type, x.val + g.Crystal); g.Log($"复制出一颗 {c.Text}"); });
-            C("fuse", "熔骨炉", "magic", '*', "两颗同色：熔成一颗，点数相加，放回盘上（可以超过 6）", new[] { S('*'), S('*') },
-                (g, v, d) => { var t = d[0].rune == "万" ? d[1].type : d[0].type; var x = g.NewDie(t, v[0] + v[1] + g.Crystal); g.Log($"熔成一颗 {x.Text}"); },
+            C("fate", "翻面", "magic", 'm', "把一颗骰子翻面：1↔6、2↔5、3↔4", new[] { S('m'), S('*') }, (g, v, d) => { var x = d[1]; g.SetVal(x, 7 - x.val + g.Crystal); x.used = false; g.Log($"改命：变成 {x.val}"); });
+            C("split", "拆骰", "magic", '*', "一颗 2 以上：拆成两颗（5→3+2）", new[] { S('*', 2) }, (g, v, d) => { var x = d[0]; int a = (x.val + 1) / 2 + g.Crystal, b = x.val / 2; g.NewDie(x.type, a); g.NewDie(x.type, b); g.Log($"劈开：{a} + {b}"); });
+            C("hone", "加 2", "magic", '*', "一颗 4 以下：+2 后拿回来", new[] { S('*', 0, 4) }, (g, v, d) => { g.SetVal(d[0], d[0].val + 2 + g.Crystal); d[0].used = false; g.Log($"磨利：{d[0].val}"); });
+            C("copy", "复制", "magic", 'm', "魔 3 以上 + 一颗：那颗拿回来，再多一颗一样的", new[] { S('m', 3), S('*') }, (g, v, d) => { var x = d[1]; x.used = false; var c = g.NewDie(x.type, x.val + g.Crystal); g.Log($"复制出一颗 {c.Text}"); });
+            C("fuse", "合骰", "magic", '*', "两颗同色：合成一颗，点数相加（可以超过 6）", new[] { S('*'), S('*') },
+                (g, v, d) => { var t = d[0].rune == "万" ? d[1].type : d[0].type; var x = g.NewDie(t, v[0] + v[1] + g.Crystal); g.Log($"合成一颗 {x.Text}"); },
                 (g, v, d) => d[0].type == d[1].type || d[0].rune == "万" || d[1].rune == "万" ? null : "两颗要同色");
-            C("seven", "七星", "magic", '*', "两颗合计正好 7：魂火 +2，再多掷一颗骰子", new[] { S('*'), S('*') },
-                (g, v, d) => { g.AddSoul(2); var b = g.bag[g.rng.Next(g.bag.Count)]; var f = b.Faces[g.rng.Next(6)]; var x = g.NewDie(b.t, f); g.Log($"七星：魂火 +2，多了一颗 {x.Text}"); },
-                (g, v, d) => v[0] + v[1] == 7 ? null : "合计要正好 7");
+            C("seven", "凑 7", "magic", '*', "两颗加起来 = 7：能量 +2，再多一颗骰子", new[] { S('*'), S('*') },
+                (g, v, d) => { g.AddSoul(2); var b = g.bag[g.rng.Next(g.bag.Count)]; var f = b.Faces[g.rng.Next(6)]; var x = g.NewDie(b.t, f); g.Log($"凑 7：能量 +2，多了一颗 {x.Text}"); },
+                (g, v, d) => v[0] + v[1] == 7 ? null : "加起来要 = 7");
             // 魔法攻击
-            C("fire", "火球", "magic", 'm', "两颗魔合计 ≥ 7：魔法伤害 14", new[] { S('m'), S('m') }, (g, v, d) => g.Hit(14, true), (g, v, d) => v[0] + v[1] >= 7 ? null : "合计要 7 以上");
-            C("ice", "冰锥", "magic", 'm', "魔 ≥ 4：魔法伤害 = 点数，他这回合攻击减半", new[] { S('m', 4) }, (g, v, d) => { g.foe.frozen = true; g.Hit(v[0], true); });
-            C("chain", "连锁闪电", "magic", 'm', "魔：打 3 下，每下 = 点数的一半（向上取整），穿甲", new[] { S('m') }, (g, v, d) => { int n = (v[0] + 1) / 2; g.Hit(n, true); g.Hit(n, true); g.Hit(n, true); });
+            C("fire", "火球", "magic", 'm', "两颗魔加起来 7 以上：伤害 14，无视护甲", new[] { S('m'), S('m') }, (g, v, d) => g.Hit(14, true), (g, v, d) => v[0] + v[1] >= 7 ? null : "加起来要 7 以上");
+            C("ice", "冰冻", "magic", 'm', "魔 4 以上：伤害 = 点数，敌人这回合攻击减半", new[] { S('m', 4) }, (g, v, d) => { g.foe.frozen = true; g.Hit(v[0], true); });
+            C("chain", "闪电", "magic", 'm', "打 3 下，每下 = 点数一半，无视护甲", new[] { S('m') }, (g, v, d) => { int n = (v[0] + 1) / 2; g.Hit(n, true); g.Hit(n, true); g.Hit(n, true); });
 
             Pool = Cards.Keys.Where(k => !Cards[k].basic && !StartCards.Contains(k)).ToList();
         }
@@ -139,18 +139,18 @@ namespace DiceCombat.Bone
             ["anvil"] = ("铁砧", "heavy", "攻骰掷出 6 视为 8"),
             ["sac"] = ("毒囊", "poison", "每次上毒多 1 层"),
             ["spike"] = ("骨刺", "counter", "每次挡住攻击，反弹 2"),
-            ["crystal"] = ("水晶", "magic", "改骰类的卡（改命、劈骰、磨刀石、复制、熔骨炉）结果再 +1"),
+            ["crystal"] = ("水晶", "magic", "改骰子的卡（翻面、拆骰、加 2、复制、合骰）结果再 +1"),
         };
         public static readonly Dictionary<string, (string name, string desc)> Ults = new Dictionary<string, (string, string)>
         {
-            ["judge"] = ("骨之审判", "这回合之后放的卡，效果 ×2"),
-            ["wall"] = ("亡者之墙", "盾 +25，这回合挡住的全部反弹"),
-            ["harvest"] = ("灵魂收割", "盘上剩下的骰子点数合计 ×2，魔法伤害（用掉它们）"),
+            ["judge"] = ("双倍", "这回合之后放的卡，效果 ×2"),
+            ["wall"] = ("大盾", "盾 +25，这回合挡下的全部打回去"),
+            ["harvest"] = ("全部打出", "剩下的骰子点数加起来 ×2，无视护甲"),
         };
         public static readonly Dictionary<string, (string name, string desc)> Affixes = new Dictionary<string, (string, string)>
         {
-            ["armored"] = ("坚甲", "每回合结束护甲 +4"), ["frenzy"] = ("狂暴", "每过一回合，伤害 +1"),
-            ["leech"] = ("吸血", "打中你会回同样多的血"), ["split"] = ("分裂", "第一次倒下会以 40% 血爬起来"),
+            ["armored"] = ("每回合加护甲", "每回合结束护甲 +4"), ["frenzy"] = ("越打越痛", "每过一回合，伤害 +1"),
+            ["leech"] = ("吸血", "打中你，回同样多的血"), ["split"] = ("会复活一次", "第一次倒下，会用 40% 血站起来"),
         };
 
         static Move M(string id, string k, int n, string txt, int w = 1, int x = 1, string sub = null) => new Move { id = id, k = k, n = n, x = x, txt = txt, sub = sub, w = w };
@@ -158,54 +158,54 @@ namespace DiceCombat.Bone
         public static readonly List<FoeDef> Foes = new List<FoeDef>
         {
             new FoeDef { id = "ghoul", name = "食尸鬼", portrait = "ghoul", sound = "ghoul", hp = 32, rageMax = 4,
-                lockA = new LockDef { n = 6, eff = "noHeal", txt = "它再也啃不动了：不能回血" },
+                lockA = new LockDef { n = 6, eff = "noHeal", txt = "它不能回血" },
                 moves = new List<Move> {
-                    new Move { id = "bite", k = "atk", n = 7, txt = "咬 7", sub = "你留了骰子的话：吃掉它，回 3 血", eat = true, w = 3 },
-                    M("tear", "atk", 4, "撕咬 4 × 2", 2, 2),
-                    new Move { id = "gnaw", k = "heal", n = 6, txt = "啃食：回 6 血", w = 2, when = (e, g) => e.hp < e.max * .7 },
-                    new Move { id = "guard", k = "armor", n = 5, txt = "缩起来：护甲 5", sub = "你上回合打得太狠", w = 6, when = (e, g) => e.lastTaken >= 12 },
+                    new Move { id = "bite", k = "atk", n = 7, txt = "咬 7", sub = "你有保留的骰子：吃掉它，回 3 血", eat = true, w = 3 },
+                    M("tear", "atk", 4, "咬 4 × 2", 2, 2),
+                    new Move { id = "gnaw", k = "heal", n = 6, txt = "回血 6", w = 2, when = (e, g) => e.hp < e.max * .7 },
+                    new Move { id = "guard", k = "armor", n = 5, txt = "护甲 5", sub = "你上回合打太痛了", w = 6, when = (e, g) => e.lastTaken >= 12 },
                 },
-                desperate = M("frenzy", "atk", 10, "拼命狂咬 10"),
-                ult = new Move { id = "ult", k = "atk", n = 12, txt = "尸毒狂啃 12", sub = "还让你中毒 3", poison = 3, brk = 7 },
-                intro = "墓窖里啃骨头的东西。它要做什么，上面一直亮着。\n它身上有一把骨锁 6：放两颗骰子，合计正好 6 就能打开，它以后不能回血。" },
+                desperate = M("frenzy", "atk", 10, "狂咬 10"),
+                ult = new Move { id = "ult", k = "atk", n = 12, txt = "大招：咬 12", sub = "你还会中毒 3", poison = 3, brk = 7 },
+                intro = "会咬人、会回血。它要做什么，上面一直写着。\n打开数字锁 6（两颗骰子加起来 = 6），它就不能回血。" },
             new FoeDef { id = "archer", name = "骷髅弓手", portrait = "archer", sound = "exec", hp = 30, rageMax = 5,
-                lockA = new LockDef { n = 8, eff = "weakShoot", txt = "弓弦断了：射箭伤害减半" },
+                lockA = new LockDef { n = 8, eff = "weakShoot", txt = "射箭伤害减半" },
                 moves = new List<Move> {
-                    new Move { id = "shot", k = "atk", n = 10, txt = "射击 10", sub = "你的盾 ≥ 8 时改用穿甲箭 8（无视盾）", bow = true, pierceIf = 8, w = 3 },
+                    new Move { id = "shot", k = "atk", n = 10, txt = "射击 10", sub = "你的盾 8 以上：改射 8，无视盾", bow = true, pierceIf = 8, w = 3 },
                     new Move { id = "volley", k = "atk", n = 4, x = 3, txt = "连射 4 × 3", bow = true, w = 2 },
                     new Move { id = "aim", k = "aim", txt = "瞄准", sub = "下回合射 18", brk = 7, w = 2 },
-                    M("back", "armor", 6, "后退：护甲 6", 2),
-                    new Move { id = "back2", k = "armor", n = 8, txt = "后退：护甲 8", sub = "你上回合打得太狠", w = 6, when = (e, g) => e.lastTaken >= 12 },
+                    M("back", "armor", 6, "护甲 6", 2),
+                    new Move { id = "back2", k = "armor", n = 8, txt = "护甲 8", sub = "你上回合打太痛了", w = 6, when = (e, g) => e.lastTaken >= 12 },
                 },
-                afterAim = new Move { id = "snipe", k = "atk", n = 18, txt = "狙击 18", bow = true },
+                afterAim = new Move { id = "snipe", k = "atk", n = 18, txt = "大箭 18", bow = true },
                 desperate = new Move { id = "last", k = "atk", n = 8, x = 2, txt = "最后两箭 8 × 2", bow = true },
                 ult = new Move { id = "ult", k = "atk", n = 7, x = 3, txt = "箭雨 7 × 3", bow = true, brk = 8 },
-                intro = "它瞄准的那一回合，打它 7 以上就能打断。护甲挡普通伤害，魔法伤害穿过去。\n你盾太厚的话，它会改用穿甲箭。" },
+                intro = "它瞄准的那回合，打它 7 以上就能打断。\n护甲会挡攻，魔不会被挡。你盾太厚，它会射无视盾的箭。" },
             new FoeDef { id = "witch", name = "沼泽女巫", portrait = "witch", sound = "witch", hp = 60, elite = true, rageMax = 5,
-                lockA = new LockDef { n = 9, eff = "noHex", txt = "法杖裂了：诅咒、毒雾、偷魂失效" },
+                lockA = new LockDef { n = 9, eff = "noHex", txt = "不能诅咒、放毒、偷能量" },
                 moves = new List<Move> {
                     new Move { id = "curse", k = "curse", txt = "诅咒", sub = "你最大的骰子 −2（2 回合）", w = 2, when = (e, g) => g.curse <= 0 },
                     new Move { id = "fog", k = "poison", n = 4, txt = "毒雾", sub = "你中毒 4", w = 2 },
-                    M("hit", "atk", 10, "杖击 10", 3),
+                    M("hit", "atk", 10, "打 10", 3),
                     M("claw", "atk", 5, "抓 5 × 2", 2, 2),
-                    new Move { id = "soul", k = "soulsteal", n = 2, txt = "偷魂", sub = "你的魂火 −2，她回 6 血", w = 5, when = (e, g) => g.soul >= 3 },
+                    new Move { id = "soul", k = "soulsteal", n = 2, txt = "偷能量", sub = "你的能量 −2，她回 6 血", w = 5, when = (e, g) => g.soul >= 3 },
                 },
-                desperate = M("dsp", "atk", 6, "垂死尖啸 6 × 2", 1, 2),
-                ult = new Move { id = "ult", k = "atk", n = 14, txt = "沼泽吞噬 14", sub = "还锁住你 1 颗骰子", lockDie = true, brk = 9 },
-                intro = "精英。会诅咒你的骰子、放毒；你魂火攒多了，她会来偷。" },
+                desperate = M("dsp", "atk", 6, "尖叫 6 × 2", 1, 2),
+                ult = new Move { id = "ult", k = "atk", n = 14, txt = "大招 14", sub = "还会锁住你 1 颗骰子", lockDie = true, brk = 9 },
+                intro = "精英。会让你的骰子变小、会放毒。你能量多，她会来偷。" },
             new FoeDef { id = "boneking", name = "骨王", portrait = "gambler", sound = "gambler", hp = 100, boss = true, rageMax = 6,
-                lockA = new LockDef { n = 11, eff = "noSummon", txt = "召唤阵碎了：不能再叫骷髅，现有的也碎掉" },
-                lockB = new LockDef { n = 10, eff = "stun", txt = "锁链缠住他：下回合什么都做不了" },
+                lockA = new LockDef { n = 11, eff = "noSummon", txt = "不能再叫骷髅，现有的也碎掉" },
+                lockB = new LockDef { n = 10, eff = "stun", txt = "下回合它动不了" },
                 moves = new List<Move> {
-                    new Move { id = "summon", k = "summon", txt = "召唤骷髅", sub = "骷髅 8 血，先替他挡伤害", w = 4, when = (e, g) => e.minion <= 0 && !e.flags.Contains("noSummon") },
+                    new Move { id = "summon", k = "summon", txt = "召唤骷髅", sub = "骷髅 8 血，先帮它挡伤害", w = 4, when = (e, g) => e.minion <= 0 && !e.flags.Contains("noSummon") },
                     new Move { id = "sweep", k = "atk", n = 14, txt = "横扫 14", brk = 10, w = 3 },
-                    new Move { id = "bind", k = "lock", txt = "骨锁", sub = "下回合锁你 1 颗骰", w = 2 },
+                    new Move { id = "bind", k = "lock", txt = "锁骰子", sub = "下回合锁你 1 颗骰子", w = 2 },
                     M("twin", "atk", 8, "双斩 8 × 2", 3, 2),
-                    new Move { id = "spear", k = "atk", n = 10, txt = "骨矛 10", sub = "你的盾 ≥ 10 时无视盾", pierceIf = 10, w = 2 },
+                    new Move { id = "spear", k = "atk", n = 10, txt = "长矛 10", sub = "你的盾 10 以上：无视盾", pierceIf = 10, w = 2 },
                 },
-                desperate = new Move { id = "end", k = "atk", n = 18, txt = "灭世一击 18", brk = 12 },
-                ult = new Move { id = "ult", k = "summon", big = 12, n = 8, txt = "亡灵大军", sub = "召唤 12 血骷髅，再横扫 8", brk = 12 },
-                intro = "Boss。血剩一半后每回合做两件事。" },
+                desperate = new Move { id = "end", k = "atk", n = 18, txt = "大斩 18", brk = 12 },
+                ult = new Move { id = "ult", k = "summon", big = 12, n = 8, txt = "大招：骷髅大军", sub = "叫出 12 血骷髅，再横扫 8", brk = 12 },
+                intro = "Boss。血少于一半后，每回合做两件事。" },
         };
     }
 
@@ -304,7 +304,7 @@ namespace DiceCombat.Bone
                 var top = dice.OrderByDescending(d => d.val).First(); SetVal(top, Math.Max(1, top.val - 2)); curse--;
                 AddLog($"诅咒：你最大的骰子 −2（变 {top.val}）");
             }
-            if (lockNext > 0 && dice.Count > 0) { var d = Pick(dice); d.locked = true; lockNext = 0; AddLog("骨锁：你有一颗骰子被锁住了"); onDieChanged?.Invoke(d); }
+            if (lockNext > 0 && dice.Count > 0) { var d = Pick(dice); d.locked = true; lockNext = 0; AddLog("你有一颗骰子被锁住了"); onDieChanged?.Invoke(d); }
         }
         /// 模拟用：直接随机掷
         public void RollAll() { var r = BeginTurn(); ApplyRoll(r.Select(b => (b, rng.Next(6))).ToList()); }
@@ -340,8 +340,8 @@ namespace DiceCombat.Bone
             if (id == LockId)
             {
                 var L = foe.lockNow; if (L == null) return null;
-                return new CardDef { id = LockId, name = $"骨锁 {L.n}", kind = '*', desc = $"两颗合计正好 {L.n}：{L.txt}", slots = new[] { new Slot('*'), new Slot('*') },
-                    check = (g, v, d) => v[0] + v[1] == L.n ? null : $"合计要正好 {L.n}", fire = (g, v, d) => g.OpenLock() };
+                return new CardDef { id = LockId, name = $"数字锁 {L.n}", kind = '*', desc = $"两颗加起来 = {L.n}：{L.txt}", slots = new[] { new Slot('*'), new Slot('*') },
+                    check = (g, v, d) => v[0] + v[1] == L.n ? null : $"加起来要 = {L.n}", fire = (g, v, d) => g.OpenLock() };
             }
             return BoneData.Cards.TryGetValue(id, out var c) ? c : null;
         }
@@ -354,7 +354,7 @@ namespace DiceCombat.Bone
         void OpenLock()
         {
             var L = foe.lockNow; foe.flags.Add(L.eff); if (L.eff == "noSummon") foe.minion = 0;
-            Float("骨锁打开！", FloatKind.Big); Log($"骨锁打开：{L.txt}"); AddSoul(1); foe.lockNow = null;
+            Float("锁打开了！", FloatKind.Big); Log($"锁打开了：{L.txt}"); AddSoul(1); foe.lockNow = null;
         }
         public bool SlotOk(Slot s, BDie d)
         {
@@ -413,7 +413,7 @@ namespace DiceCombat.Bone
             d.used = true; stash = d; return true;
         }
 
-        public string RerollCostText => freeReroll > 0 ? "这次免费" : "花 1 魂火";
+        public string RerollCostText => freeReroll > 0 ? "这次免费" : "花 1 能量";
         public bool PayReroll()
         {
             if (freeReroll > 0) { freeReroll--; return true; }
@@ -432,13 +432,13 @@ namespace DiceCombat.Bone
             if (!CanUlt) return;
             soul = 0; ultFight = true;
             Float(BoneData.Ults[ult].name + "！", FloatKind.Big);
-            if (ult == "judge") { ultOn = true; Log("骨之审判：之后放的卡效果 ×2"); }
-            else if (ult == "wall") { shield += 25; reflect = Math.Max(reflect, 1f); Log("亡者之墙：盾 +25，挡住的全部反弹"); }
+            if (ult == "judge") { ultOn = true; Log("双倍：之后放的卡效果 ×2"); }
+            else if (ult == "wall") { shield += 25; reflect = Math.Max(reflect, 1f); Log("大盾：盾 +25，挡下的全部打回去"); }
             else
             {
                 var left = dice.Where(d => !d.used && !d.locked).ToList(); int sum = left.Sum(Eff);
                 foreach (var d in left) d.used = true;
-                cardDmg = 0; Hit(sum * 2, true); Log($"灵魂收割：{sum} × 2");
+                cardDmg = 0; Hit(sum * 2, true); Log($"全部打出：{sum} × 2");
             }
         }
 
@@ -450,7 +450,7 @@ namespace DiceCombat.Bone
             foreach (var k in fill.Keys.ToList()) TakeBack(k);
             log = ""; foeEvents.Clear();
             int burn = LeftDice;
-            if (burn > 0) { AddSoul(burn); AddLog($"烧掉 {burn} 颗骰子 → 魂火 +{burn}"); }
+            if (burn > 0) { AddSoul(burn); AddLog($"没用的 {burn} 颗骰子 → 能量 +{burn}"); }
             if (foe.poison > 0)
             {
                 foe.hp = Math.Max(0, foe.hp - foe.poison); AddLog($"{foe.name}中毒 −{foe.poison}"); Ev("foePoison", null, foe.poison);
@@ -458,14 +458,14 @@ namespace DiceCombat.Bone
                 if (foe.hp <= 0) return true;
             }
             var acts = Intents;
-            if (foe.flags.Contains("stun")) { foe.flags.Remove("stun"); AddLog($"{foe.name}被锁链缠住，什么都没做"); Ev("status", "被锁住，动不了"); }
+            if (foe.flags.Contains("stun")) { foe.flags.Remove("stun"); AddLog($"{foe.name}动不了"); Ev("status", "动不了"); }
             else for (int i = 0; i < acts.Count; i++)
             {
                 var it = acts[i];
                 if (i == 0 && broken && it.brk > 0)
                 {
                     AddLog($"「{it.txt}」被打断"); Ev("broken", it.txt);
-                    if (it.id == "aim") foe.nxt = foe.nxt.Select(m => m.id == "snipe" ? new Move { id = "miss", k = "atk", n = 3, txt = "慌乱射击 3", bow = true } : m).ToList();
+                    if (it.id == "aim") foe.nxt = foe.nxt.Select(m => m.id == "snipe" ? new Move { id = "miss", k = "atk", n = 3, txt = "乱射 3", bow = true } : m).ToList();
                     continue;
                 }
                 Ev("move", it.txt);
@@ -473,14 +473,14 @@ namespace DiceCombat.Bone
             }
             if (foe.hp <= 0) return true;
             foe.lastTaken = dmgTurn; foe.turnCount++;
-            if (foe.affix == "armored") { foe.armor += 4; AddLog("坚甲：护甲 +4"); }
+            if (foe.affix == "armored") { foe.armor += 4; AddLog("护甲 +4"); }
             foe.cur = foe.nxt; foe.nxt = PickTurn();
             if (pPoison > 0) { hp -= pPoison; AddLog($"你中毒 −{pPoison}"); Ev("myPoison", null, pPoison); pPoison--; }
             if (foe.Boss && !foe.phase2 && foe.hp <= foe.max / 2)
             {
                 foe.phase2 = true; foe.cur = PickTurn(); foe.nxt = PickTurn();
                 if (foe.lockNext != null) { foe.lockNow = new LockDef { n = foe.lockNext.n, eff = foe.lockNext.eff, txt = foe.lockNext.txt }; foe.lockNext = null; }
-                AddLog($"{foe.name}狂怒：之后每回合做两件事！身上多了一把新骨锁");
+                AddLog($"{foe.name}狂怒：之后每回合做两件事！多了一把新锁");
             }
             return false;
         }
@@ -493,7 +493,7 @@ namespace DiceCombat.Bone
                 case "atk":
                 {
                     int n = it.n; bool pierce = false;
-                    if (it.pierceIf > 0 && shield >= it.pierceIf) { pierce = true; if (it.bow) n = 8; AddLog(it.bow ? "你盾太厚，它换了穿甲箭" : "骨矛穿透了你的盾"); }
+                    if (it.pierceIf > 0 && shield >= it.pierceIf) { pierce = true; if (it.bow) n = 8; AddLog(it.bow ? "你盾太厚，它射了无视盾的箭" : "它无视了你的盾"); }
                     if (it.bow && e.flags.Contains("weakShoot")) n = (n + 1) / 2;
                     if (e.affix == "frenzy") n += e.turnCount;
                     if (e.frozen) n = (n + 1) / 2;
@@ -503,30 +503,30 @@ namespace DiceCombat.Bone
                     if (it.lockDie) { lockNext = 1; AddLog("你有一颗骰子会被锁住"); }
                     break;
                 }
-                case "heal": if (e.flags.Contains("noHeal")) { AddLog("它啃不动了"); Ev("status", "啃不动了"); break; } e.hp = Math.Min(e.max, e.hp + it.n); AddLog($"{e.name}回了 {it.n} 血"); Ev("heal", null, it.n); break;
-                case "aim": AddLog("它拉满了弓"); break;
+                case "heal": if (e.flags.Contains("noHeal")) { AddLog("它不能回血"); Ev("status", "不能回血"); break; } e.hp = Math.Min(e.max, e.hp + it.n); AddLog($"{e.name}回了 {it.n} 血"); Ev("heal", null, it.n); break;
+                case "aim": AddLog("它在瞄准"); break;
                 case "armor": e.armor += it.n; AddLog($"{e.name}护甲 +{it.n}"); Ev("armor", null, it.n); break;
                 case "curse": if (e.flags.Contains("noHex")) { AddLog("诅咒失效"); break; } curse = 2; AddLog("你被诅咒了"); Ev("status", "诅咒！"); break;
                 case "poison": if (e.flags.Contains("noHex")) { AddLog("毒雾失效"); break; } pPoison += it.n; AddLog($"你中毒 {it.n}"); Ev("status", $"中毒 {it.n}"); break;
-                case "soulsteal": if (e.flags.Contains("noHex")) { AddLog("偷魂失效"); break; } soul = Math.Max(0, soul - it.n); e.hp = Math.Min(e.max, e.hp + 6); AddLog($"偷魂：你魂火 −{it.n}，她回 6 血"); Ev("status", $"魂火 −{it.n}"); break;
+                case "soulsteal": if (e.flags.Contains("noHex")) { AddLog("偷能量失效"); break; } soul = Math.Max(0, soul - it.n); e.hp = Math.Min(e.max, e.hp + 6); AddLog($"偷能量：你能量 −{it.n}，她回 6 血"); Ev("status", $"魂火 −{it.n}"); break;
                 case "summon":
-                    if (e.flags.Contains("noSummon")) AddLog("召唤阵碎了，什么都没爬出来");
-                    else { e.minion = it.big > 0 ? it.big : 8; AddLog($"骷髅爬了出来（{e.minion} 血）"); Ev("status", "骷髅爬出来了"); }
+                    if (e.flags.Contains("noSummon")) AddLog("叫不出骷髅了");
+                    else { e.minion = it.big > 0 ? it.big : 8; AddLog($"骷髅出来了（{e.minion} 血）"); Ev("status", "骷髅出来了"); }
                     if (it.big > 0) HurtMe(it.n, false);
                     break;
-                case "lock": lockNext = 1; AddLog("骨锁缠上了你的骰子"); Ev("status", "下回合锁你一颗骰"); break;
+                case "lock": lockNext = 1; AddLog("下回合会锁你一颗骰子"); Ev("status", "下回合锁你一颗骰子"); break;
             }
         }
         public int lastHurt;
         void HurtMe(int n, bool pierce)
         {
             var e = foe; int trapHit = 0, refl = 0;
-            if (trap > 0) { e.hp = Math.Max(0, e.hp - trap); AddLog($"陷阱扎中他 −{trap}"); trapHit = trap; trap = 0; }
+            if (trap > 0) { e.hp = Math.Max(0, e.hp - trap); AddLog($"陷阱打中它 −{trap}"); trapHit = trap; trap = 0; }
             int blocked = pierce ? 0 : Math.Min(shield, n); shield -= blocked; int dmg = n - blocked;
             if (blocked > 0)
             {
                 int r = reflect > 0 ? (int)Math.Ceiling(blocked * reflect) : 0; if (Has("spike")) r += 2;
-                if (r > 0) { e.hp = Math.Max(0, e.hp - r); AddLog($"反弹 −{r}"); refl = r; }
+                if (r > 0) { e.hp = Math.Max(0, e.hp - r); AddLog($"打回去 −{r}"); refl = r; }
             }
             if (dmg > 0)
             {
@@ -544,7 +544,7 @@ namespace DiceCombat.Bone
             if (foe.affix == "split" && !foe.splitDone)
             {
                 foe.splitDone = true; foe.hp = (int)Math.Round(foe.max * .4); foe.poison = 0;
-                AddLog($"分裂！{foe.name}以 {foe.hp} 血爬了起来"); Float("分裂！", FloatKind.Big);
+                AddLog($"{foe.name}复活了！{foe.hp} 血"); Float("复活了！", FloatKind.Big);
                 return false;
             }
             return true;
@@ -581,7 +581,7 @@ namespace DiceCombat.Bone
                 for (int i = 0; i < 3 && pool.Count > 0; i++)
                 {
                     var c = Weighted(pool, k => W(BoneData.Cards[k].school)); pool.Remove(c); var cd = BoneData.Cards[c];
-                    opts.Add(new Reward { title = $"招式卡：{cd.name}（{BoneData.School[cd.school]}）", sub = cd.desc, take = () => cards.Add(c) });
+                    opts.Add(new Reward { title = $"新卡：{cd.name}（{BoneData.School[cd.school]}）", sub = cd.desc, take = () => cards.Add(c) });
                 }
             }
             if (bag.Count < 6)
@@ -591,7 +591,7 @@ namespace DiceCombat.Bone
             }
             {
                 var rune = Pick(BoneData.Runes.Keys.ToList()); var b = Pick(bag); var faces = b.Faces; int fi = Array.IndexOf(faces, faces.Min());
-                opts.Add(new Reward { title = $"刻符文「{rune}」：{b.Name}骰的 {faces[fi]} 面", sub = BoneData.Runes[rune], take = () => b.runes[fi] = rune });
+                opts.Add(new Reward { title = $"加符文「{rune}」：{b.Name}骰的 {faces[fi]} 面", sub = BoneData.Runes[rune], take = () => b.runes[fi] = rune });
             }
             opts.Add(new Reward { title = "回 12 血", sub = $"现在 {hp}/{maxHp}", take = () => hp = Math.Min(maxHp, hp + 12) });
             return opts;
